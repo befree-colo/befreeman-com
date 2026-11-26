@@ -7,7 +7,7 @@ Ensures recruiters, search engines, and link-preview services can read Brian's c
 ## Requirements
 
 ### Requirement: Pre-rendered content pages
-The home page and every achievement detail page SHALL be served as pre-rendered HTML that contains that page's primary career content, readable without JavaScript.
+The home page, every achievement detail page, and the Patents page SHALL be served as pre-rendered HTML that contains that page's primary career content, readable without JavaScript.
 
 #### Scenario: Crawler fetches the home page without JavaScript
 - **WHEN** a client without JavaScript requests `/`
@@ -16,6 +16,10 @@ The home page and every achievement detail page SHALL be served as pre-rendered 
 #### Scenario: Crawler fetches an achievement page
 - **WHEN** a client without JavaScript requests `/achievements/<id>`
 - **THEN** the HTML response contains that achievement's title, summary, and impact statements
+
+#### Scenario: Crawler fetches the Patents page
+- **WHEN** a client without JavaScript requests `/patents`
+- **THEN** the HTML response contains every patent's title, publication number, and Google Patents link
 
 ### Requirement: Progressive enhancement over pre-rendered content
 When JavaScript runs, interactive remotes SHALL take over their pre-rendered sections without changing the facts shown, and without layout shift beyond the Core Web Vitals "good" CLS threshold.
