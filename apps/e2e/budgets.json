@@ -1,8 +1,8 @@
 {
-  "$comment": "Uncompressed transfer bytes as served by the local compose server (Cloudflare compresses in production). Set ~15% above the sizes measured on 2026-11-13; raise deliberately, never to silence a regression.",
+  "$comment": "Uncompressed transfer bytes as served by the local compose server (Cloudflare compresses in production). Set ~15% above the sizes measured on 2026-11-13; home re-measured on 2026-11-30 (57128 stylesheet bytes) after it gained the patents preview, whose fragment links the patents stylesheet. Raise deliberately, never to silence a regression.",
   "cls": 0.1,
   "pages": {
-    "home": { "scriptBytes": 690000, "stylesheetBytes": 54000 },
+    "home": { "scriptBytes": 690000, "stylesheetBytes": 66000 },
     "achievements": { "scriptBytes": 690000, "stylesheetBytes": 54000 },
     "timeline": { "scriptBytes": 575000, "stylesheetBytes": 54000 },
     "skills": { "scriptBytes": 785000, "stylesheetBytes": 54000 }
