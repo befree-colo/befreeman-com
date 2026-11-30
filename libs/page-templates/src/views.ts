@@ -54,12 +54,12 @@ function achievementCard(a: Achievement, roles: Map<string, Role>, skills: Map<s
   return html`<li>
     <a
       href="/achievements/${a.id}"
-      class="group block h-full rounded-lg bg-surface-raised p-6 text-ink no-underline shadow-md ring-1 ring-border transition-transform duration-token-base ease-standard hover:-translate-y-1 hover:ring-accent"
+      class="group flex h-full flex-col rounded-lg bg-surface-raised p-6 text-ink no-underline shadow-md ring-1 ring-border transition-transform duration-token-base ease-standard hover:-translate-y-1 hover:ring-accent"
     >
       <h3 class="font-display text-xl font-bold group-hover:text-accent">${a.title}</h3>
       ${role ? html`<p class="mt-1 text-sm text-ink-muted">${role.title} · ${role.company}</p>` : ''}
       <p class="mt-3 text-ink-muted">${a.summary}</p>
-      <ul class="mt-4 flex flex-wrap gap-2" aria-label="Technologies">
+      <ul class="mt-auto flex flex-wrap gap-2 pt-4" aria-label="Technologies">
         ${a.skills.map(
           (id) => html`<li class="rounded-pill bg-surface-sunken px-3 py-1 text-xs text-ink">${skills.get(id)?.name ?? id}</li>`,
         )}

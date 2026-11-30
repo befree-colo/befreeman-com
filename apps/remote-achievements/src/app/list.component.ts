@@ -29,7 +29,7 @@ import { STORE } from './store';
     <ul class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="achievement-list">
       @for (a of store.visible(); track a.id) {
         <li [attr.data-entity-id]="a.id" [attr.data-focused]="store.isFocused(a) ? 'true' : null">
-          <bf-card variant="raised" [href]="'/achievements/' + a.id" [highlighted]="store.isFocused(a)" (click)="store.navigate('/achievements/' + a.id, $event)">
+          <bf-card class="block h-full" variant="raised" [href]="'/achievements/' + a.id" [highlighted]="store.isFocused(a)" (click)="store.navigate('/achievements/' + a.id, $event)">
             <span slot="heading">{{ a.title }}</span>
             @if (store.roles().get(a.role); as role) {
               <span class="block text-sm">{{ role.title }} · {{ role.company }}</span>
