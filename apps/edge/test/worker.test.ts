@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { signPreview } from '@befreeman/mfe-contract/preview';
 import type { DeploymentManifest } from '@befreeman/mfe-contract/manifest';
 import worker from '../src/index';
@@ -15,13 +15,28 @@ const live: DeploymentManifest = {
   remotes: {
     timeline: { version: '1.0.0-a', entry: '/remotes/timeline/1.0.0-a/remoteEntry.js', type: 'module', scope: 'bf_timeline', framework: 'vue' },
     skills: { version: '1.0.0-a', entry: '/remotes/skills/1.0.0-a/remoteEntry.js', type: 'script', scope: 'bf_skills', framework: 'react' },
+    patents: { version: '1.0.0-p', entry: '/remotes/patents/1.0.0-p/remoteEntry.js', type: 'module', scope: 'bf_patents', framework: 'svelte' },
   },
 };
+
+const SLOT_PAGE =
+  '<!doctype html><html><head><title>Patents</title><meta name="bf-slots" content="patents:page"></head>' +
+  '<body><main><div class="bf-slot" data-slot="patents" data-view="page"></div></main></body></html>';
+const HOME_PAGE =
+  '<!doctype html><html><head><title>Home</title><meta name="bf-slots" content="patents:summary"></head>' +
+  '<body><main><section data-slot="timeline"><div data-prerendered>timeline</div></section>' +
+  '<div class="bf-slot" data-slot="patents" data-view="summary"></div></main></body></html>';
+const fragmentFor = (version: string, view: string, body: string) =>
+  `<div class="bf-remote-host" data-remote="patents" data-version="${version}" data-view="${view}" data-js="visible">` +
+  `<template shadowrootmode="open"><link rel="stylesheet" href="/remotes/patents/${version}/styles.css">` +
+  `<div class="bf-remote-root" data-ssr>${body}</div></template></div>`;
 
 const assets = {
   fetch: async (req: Request) => {
     const path = new URL(req.url).pathname;
     if (path === '/' || path === '/skills') return new Response('<!doctype html><title>page</title>', { headers: { 'content-type': 'text/html' } });
+    if (path === '/patents') return new Response(SLOT_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    if (path === '/home-with-preview') return new Response(HOME_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
     return new Response('<!doctype html><title>404</title>', { status: 404, headers: { 'content-type': 'text/html' } });
   },
 } as unknown as Fetcher;
@@ -255,5 +270,97 @@ describe('canonical host: www and http redirects (site-hosting)', () => {
     expect((await get('https://befreeman.com/')).status).toBe(200);
     expect((await get('https://befreeman-edge-staging.example.workers.dev/')).status).toBe(200);
     expect((await get('http://localhost:8787/')).status).toBe(200);
+  });
+});
+
+describe('remote-rendered slots', () => {
+  beforeEach(async () => {
+    await env.ARTIFACTS.put('remotes/patents/1.0.0-p/remoteEntry.js', 'export {};');
+    await env.ARTIFACTS.put('remotes/patents/1.1.0-q/remoteEntry.js', 'export {};');
+    await env.ARTIFACTS.put('fragments/patents/1.0.0-p/c1/page.html', fragmentFor('1.0.0-p', 'page', '<p>live page</p>'));
+    await env.ARTIFACTS.put('fragments/patents/1.0.0-p/c1/summary.html', fragmentFor('1.0.0-p', 'summary', '<p>live summary</p>'));
+    await env.ARTIFACTS.put('fragments/patents/1.1.0-q/c1/page.html', fragmentFor('1.1.0-q', 'page', '<p>candidate page</p>'));
+  });
+
+  it('fills an empty slot with the live fragment and preloads its stylesheet', async () => {
+    const res = await call('/patents');
+    const html = await res.text();
+    expect(res.status).toBe(200);
+    expect(html).toContain('<div class="bf-slot" data-slot="patents" data-view="page"><div class="bf-remote-host" data-remote="patents" data-version="1.0.0-p"');
+    expect(html).toContain('<p>live page</p>');
+    expect(html).toContain('<link rel="preload" href="/remotes/patents/1.0.0-p/styles.css" as="style"></head>');
+    expect(res.headers.get('x-bf-fragment-missing')).toBeNull();
+    expect(res.headers.get('content-security-policy')).toContain("script-src 'self'");
+  });
+
+  it('fills only remote-rendered slots and leaves other markup alone', async () => {
+    const html = await (await call('/home-with-preview')).text();
+    expect(html).toContain('<section data-slot="timeline"><div data-prerendered>timeline</div></section>');
+    expect(html).toContain('<p>live summary</p>');
+  });
+
+  it('serves a signed preview with the candidate fragments, privately', async () => {
+    const q = new URLSearchParams(await signPreview([{ name: 'patents', version: '1.1.0-q' }], 'test-secret')).toString();
+    const res = await call(`/patents?${q}`);
+    expect(await res.text()).toContain('<p>candidate page</p>');
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(await (await call('/patents')).text()).toContain('<p>live page</p>');
+  });
+
+  it('serves pages without remote-rendered slots byte-for-byte unchanged', async () => {
+    const res = await call('/');
+    expect(await res.text()).toBe('<!doctype html><title>page</title>');
+    expect(res.headers.get('etag')).toBeNull();
+  });
+
+  it('serves the page with an empty slot and reports a missing fragment', async () => {
+    await env.ARTIFACTS.delete('fragments/patents/1.0.0-p/c1/page.html');
+    const errors: unknown[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((m: unknown) => void errors.push(m));
+    // Use a content version whose fragments were never rendered (and so are not cached either).
+    const next = structuredClone(live);
+    next.content = { version: 'c9', url: '/content/content.c9.json' };
+    await env.MANIFESTS.put(LIVE_MANIFEST_KEY, JSON.stringify(next));
+    const res = await call('/patents');
+    spy.mockRestore();
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('<div class="bf-slot" data-slot="patents" data-view="page"></div>');
+    expect(res.headers.get('x-bf-fragment-missing')).toBe('patents/page');
+    expect(JSON.parse(String(errors[0]))).toMatchObject({ event: 'fragment-missing', remote: 'patents', version: '1.0.0-p', content: 'c9', view: 'page' });
+  });
+
+  it('revalidates with an ETag that changes when the manifest changes', async () => {
+    const first = await call('/patents');
+    const etag = first.headers.get('etag');
+    expect(first.headers.get('cache-control')).toBe('no-cache');
+    expect(etag).toMatch(/^"[0-9a-f]{24}"$/);
+    expect((await call('/patents', { headers: { 'if-none-match': etag! } })).status).toBe(304);
+
+    await env.ARTIFACTS.put('fragments/patents/1.1.0-q/c1/page.html', fragmentFor('1.1.0-q', 'page', '<p>candidate page</p>'));
+    const next = structuredClone(live);
+    next.remotes['patents'] = { ...live.remotes['patents']!, version: '1.1.0-q', entry: '/remotes/patents/1.1.0-q/remoteEntry.js' };
+    await env.MANIFESTS.put(LIVE_MANIFEST_KEY, JSON.stringify(next));
+    const after = await call('/patents', { headers: { 'if-none-match': etag! } });
+    expect(after.status).toBe(200);
+    expect(after.headers.get('etag')).not.toBe(etag);
+  });
+});
+
+describe('/fragments artifacts', () => {
+  it('serves a fragment as an immutable HTML artifact', async () => {
+    await env.ARTIFACTS.put('fragments/patents/1.0.0-p/c1/page.html', '<div>f</div>');
+    const res = await call('/fragments/patents/1.0.0-p/c1/page.html');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/html');
+    expect(res.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    expect(await res.text()).toBe('<div>f</div>');
+  });
+
+  it('404s a missing fragment without caching, and refuses other paths', async () => {
+    const miss = await call('/fragments/patents/9.9.9-none/c1/summary.html');
+    expect(miss.status).toBe(404);
+    expect(miss.headers.get('cache-control')).toBe('no-store');
+    expect((await call('/fragments/patents/1.0.0-p/c1/other.html')).status).toBe(404);
+    expect([400, 404]).toContain((await call('/fragments/patents/%2e%2e/c1/page.html')).status);
   });
 });

@@ -1,5 +1,5 @@
 
-import { patentNumber } from '@befreeman/page-templates';
+import { patentNumber } from '@befreeman/content';
 import { expect, loadBundle, test } from './fixtures';
 
 const bundle = loadBundle();

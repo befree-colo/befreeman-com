@@ -9,7 +9,7 @@ async function settle(page: import('@playwright/test').Page) {
   await waitForShell(page);
   for (const slot of await page.locator('[data-slot]').all()) {
     await slot.scrollIntoViewIfNeeded();
-    await expect(slot).toHaveAttribute('data-remote-state', /mounted|failed/, { timeout: 15_000 });
+    await expect(slot).toHaveAttribute('data-remote-state', /mounted|static|failed/, { timeout: 15_000 });
   }
   // Let entrance animations finish so contrast is measured on final colors.
   await page.evaluate(async () => {

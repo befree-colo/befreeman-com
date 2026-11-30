@@ -337,3 +337,33 @@ describe('production receives what staging verified', () => {
     expect(await staging.manifests.get(LIVE)).toBe(stagingLive);
   });
 });
+
+describe('deploy with a remote-rendered remote', () => {
+  const RENDER_MJS = `export default { views: { page: { js: 'visible' } }, styles: [], render: (view, { content }) => view + ':' + content.version };`;
+  const withSsr = async (head: string) => {
+    await mkdir(join(tmp, head, 'patents', 'ssr'), { recursive: true });
+    await writeFile(join(tmp, head, 'patents', 'ssr', 'render.mjs'), RENDER_MJS);
+  };
+
+  it('a run releasing patents and content leaves fragments for the new patents and the new content', async () => {
+    const first = await harness({ stores: staging, head: 'aaaaaaa1111', all: true });
+    await withSsr('aaaaaaa1111');
+    await deploy(first.deps);
+    expect(await staging.artifacts.exists('fragments/patents/1.0.0-aaaaaaa/c1/page.html')).toBe(true);
+
+    const seen: boolean[] = [];
+    const smoke: SmokeCheck = async (overrides) => {
+      const v = overrides[0]?.version;
+      seen.push(await staging.artifacts.exists(`fragments/patents/${v}/c1/page.html`));
+      return [];
+    };
+    const second = await harness({ stores: staging, head: 'bbbbbbb2222', affected: ['remote-patents', 'content'], contentVersion: 'c2', smoke });
+    await withSsr('bbbbbbb2222');
+    await deploy(second.deps);
+    expect(seen).toEqual([true]);
+    const live = await readLive(staging);
+    expect(live?.remotes['patents']?.version).toBe('1.0.0-bbbbbbb');
+    expect(live?.content.version).toBe('c2');
+    expect(await staging.artifacts.exists('fragments/patents/1.0.0-bbbbbbb/c2/page.html')).toBe(true);
+  });
+});

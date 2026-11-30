@@ -1,13 +1,16 @@
 import type { Achievement, CareerContentBundle, Role, Skill } from '@befreeman/content';
 import { formatYearMonth, html, raw } from './html';
 import type { SafeHtml } from './html';
-import { patentsList } from './patents';
+import { isRemoteRendered } from '@befreeman/mfe-contract/render';
+import type { ViewName } from '@befreeman/mfe-contract/render';
 import type { RemoteName, RouteMatch } from './routes';
 
 /*
  * Static, crawlable markup shared by the pre-renderer and the shell's client-side
  * navigation. Each remote section is a "slot": its static fallback lives in
  * [data-prerendered] and stays visible if the interactive remote fails.
+ * A remote-rendered remote's slot is empty, marked with the view it shows: the
+ * Worker (or, on in-app navigation, the shell) fills it with the remote's fragment.
  */
 
 const SLOT_MIN_HEIGHT: Record<RemoteName, string> = {
@@ -17,7 +20,11 @@ const SLOT_MIN_HEIGHT: Record<RemoteName, string> = {
   patents: 'min-h-[40rem]',
 };
 
-function slot(name: RemoteName, inner: SafeHtml, labelledBy?: string): SafeHtml {
+function slot(name: RemoteName, inner: SafeHtml, labelledBy?: string, view: ViewName = 'page'): SafeHtml {
+  if (isRemoteRendered(name)) {
+    const height = view === 'summary' ? 'min-h-[18rem]' : SLOT_MIN_HEIGHT[name];
+    return html`<div class="bf-slot relative ${height}" data-slot="${name}" data-view="${view}"></div>`;
+  }
   return html`<div
     class="bf-slot relative ${SLOT_MIN_HEIGHT[name]}"
     data-slot="${name}"
@@ -201,7 +208,8 @@ export function routeView(route: RouteMatch, b: CareerContentBundle): SafeHtml {
         <section id="skills" class="py-20" aria-labelledby="skills-heading">
           ${sectionHead('skills-heading', 'Toolbox', 'Skills', 'What I work with, and where I have proven it.')}
           ${slot('skills', skillsList(b))}
-        </section>`;
+        </section>
+        <section id="patents" class="py-20">${slot('patents', html``, undefined, 'summary')}</section>`;
     case 'achievements':
       return route.subPath
         ? html`<div class="py-16">${slot('achievements', achievementDetail(b, route.subPath))}</div>`
@@ -219,16 +227,9 @@ export function routeView(route: RouteMatch, b: CareerContentBundle): SafeHtml {
         ${sectionHead('skills-heading', 'Toolbox', 'Skills', 'What I work with, and where I have proven it.', 1)}
         ${slot('skills', skillsList(b))}
       </div>`;
-    case 'patents': {
-      const n = b.patents.length;
-      return html`<div class="py-16">
-        ${slot(
-          'patents',
-          html`${sectionHead('patents-heading', 'Inventions', 'Patents', `${n} issued U.S. patent${n === 1 ? '' : 's'}, each linked to its public record on Google Patents.`, 1)}
-            ${patentsList(b)}`,
-        )}
-      </div>`;
-    }
+    case 'patents':
+      // Remote-rendered: the patents remote supplies the heading and list.
+      return html`<div class="py-16">${slot('patents', html``)}</div>`;
     case 'not-found':
       return notFound();
   }

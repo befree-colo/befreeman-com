@@ -1,13 +1,21 @@
 import { chromium } from '@playwright/test';
 import { signPreview } from '@befreeman/mfe-contract/preview';
 import { REMOTE_REGISTRY, isRegisteredRemote } from '@befreeman/mfe-contract/registry';
+import { isRemoteRendered } from '@befreeman/mfe-contract/render';
 import type { SmokeCheck } from './release';
 
 /**
  * Pre-promotion smoke check against a deployed site (staging or `wrangler dev`):
  * load each affected remote's page with a signed preview override, and require
  * that the override applied, the remote mounted, and nothing logged an error.
+ * A remote-rendered remote must also arrive with its page fragment filled in.
  */
+export function fragmentFailures(name: string, headers: Record<string, string>): string[] {
+  if (!isRemoteRendered(name)) return [];
+  const missing = headers['x-bf-fragment-missing'];
+  return missing ? [`${name}: page served without its fragment (${missing})`] : [];
+}
+
 export function playwrightSmoke(baseUrl: string, secret: string, timeoutMs = 20_000): SmokeCheck {
   return async (overrides, remotes) => {
     const query = new URLSearchParams(await signPreview(overrides, secret, 900)).toString();
@@ -25,7 +33,8 @@ export function playwrightSmoke(baseUrl: string, secret: string, timeoutMs = 20_
         page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
         page.on('pageerror', (e) => errors.push(String(e)));
         try {
-          await page.goto(`${baseUrl}${REMOTE_REGISTRY[name].page}?${query}`, { waitUntil: 'domcontentloaded' });
+          const res = await page.goto(`${baseUrl}${REMOTE_REGISTRY[name].page}?${query}`, { waitUntil: 'domcontentloaded' });
+          failures.push(...fragmentFailures(name, res?.headers() ?? {}));
           const preview = await page.evaluate(async () => (await fetch('/mfe-manifest.json', { cache: 'no-store' })).headers.get('x-bf-preview'));
           if (preview !== 'applied') failures.push(`${name}: preview override not applied (${preview ?? 'no header'})`);
           const slot = page.locator(`[data-slot="${name}"]`);

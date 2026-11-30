@@ -1,0 +1,13 @@
+import { describe, expect, it } from 'vitest';
+import { fragmentFailures } from './smoke';
+
+describe('smoke: remote-rendered fragments', () => {
+  it('fails a remote-rendered remote whose page arrived without its fragment', () => {
+    expect(fragmentFailures('patents', { 'x-bf-fragment-missing': 'patents/page' })).toEqual(['patents: page served without its fragment (patents/page)']);
+  });
+
+  it('passes when the fragment was filled, and ignores remotes that are not remote-rendered', () => {
+    expect(fragmentFailures('patents', {})).toEqual([]);
+    expect(fragmentFailures('timeline', { 'x-bf-fragment-missing': 'timeline/page' })).toEqual([]);
+  });
+});

@@ -30,11 +30,14 @@ export async function waitForShell(page: import('@playwright/test').Page): Promi
 
 export { expect, dist };
 
-/** Scroll every remote slot into view (they mount lazily) and wait until each is mounted. */
+/**
+ * Scroll every remote slot into view (they mount lazily) and wait until each is mounted,
+ * or static (a remote-rendered view that loads no JavaScript).
+ */
 export async function waitForRemotes(page: import('@playwright/test').Page): Promise<void> {
   const slots = await page.locator('[data-slot]').all();
   for (const slot of slots) {
     await slot.scrollIntoViewIfNeeded();
-    await expect(slot).toHaveAttribute('data-remote-state', 'mounted', { timeout: 15_000 });
+    await expect(slot).toHaveAttribute('data-remote-state', /^(mounted|static)$/, { timeout: 15_000 });
   }
 }

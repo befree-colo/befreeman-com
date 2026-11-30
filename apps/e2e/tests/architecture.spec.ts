@@ -27,10 +27,12 @@ test.describe('architecture view', () => {
     for (const name of HOME_REMOTES) {
       const r = manifest.remotes[name]!;
       const slot = page.locator(`[data-slot="${name}"]`);
-      await expect(slot).toHaveAttribute('data-remote-state', 'mounted');
+      // The patents preview is remote-rendered with no JavaScript: static, not mounted.
+      const isStatic = name === 'patents';
+      await expect(slot).toHaveAttribute('data-remote-state', isStatic ? 'static' : 'mounted');
       const label = slot.locator(':scope > .bf-arch-label');
       await expect(label).toBeVisible();
-      await expect(label).toHaveText(`${name} · ${r.framework} · ${r.version}`);
+      await expect(label).toHaveText(`${name} · ${r.framework} · ${r.version}${isStatic ? ' · static' : ''}`);
       expect(await slot.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('dashed');
     }
     await expect(page.locator('[data-arch-shell]')).toHaveText(`shell · host · ${manifest.shell?.version ?? 'dev'}`);

@@ -4,6 +4,7 @@ import type { RemoteStatus } from './mounts';
 /**
  * Visitor-toggleable view that outlines every remote and labels it with its name,
  * framework, and deployed version (or "unavailable" with the attempted version).
+ * A remote-rendered view that loads no JavaScript is labeled "static".
  */
 export class ArchitectureView {
   private enabled = false;
@@ -49,10 +50,8 @@ export class ArchitectureView {
       const framework = entry?.framework ?? status?.framework ?? 'unknown';
       const version = entry?.version ?? status?.version ?? 'n/a';
       label.dataset['state'] = status?.state ?? 'pending';
-      label.textContent =
-        status?.state === 'failed'
-          ? `${name} · unavailable · tried ${version}`
-          : `${name} · ${framework} · ${version}${status?.state === 'mounted' ? '' : ' · loading'}`;
+      const suffix = status?.state === 'mounted' ? '' : status?.state === 'static' ? ' · static' : ' · loading';
+      label.textContent = status?.state === 'failed' ? `${name} · unavailable · tried ${version}` : `${name} · ${framework} · ${version}${suffix}`;
     }
   }
 }

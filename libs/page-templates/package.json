@@ -4,5 +4,5 @@
   "private": true,
   "type": "module",
   "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@befreeman/content": "workspace:*" }
+  "dependencies": { "@befreeman/content": "workspace:*", "@befreeman/mfe-contract": "workspace:*" }
 }

@@ -3,8 +3,7 @@ import { buildBundle } from '@befreeman/content/node';
 import type { CareerContentBundle } from '@befreeman/content';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { esc, formatDate, formatYearMonth, html, raw } from './html';
-import { patentNumber, patentUrl } from './patents';
-import { matchRoute, normalizePath, prerenderPaths } from './routes';
+import { matchRoute, normalizePath, prerenderPaths, remoteRenderedSlots } from './routes';
 import { routeView } from './views';
 import { pageTitle } from './chrome';
 
@@ -34,11 +33,22 @@ describe('routes', () => {
     expect([m.kind, m.owner, m.subPath]).toEqual([kind, owner, subPath]);
   });
 
-  it('home hosts all three remotes; owned routes host one', () => {
-    expect(matchRoute('/').slots).toEqual(['achievements', 'timeline', 'skills']);
-    expect(matchRoute('/skills').slots).toEqual(['skills']);
+  it('home hosts every remote as a summary; owned routes host their page', () => {
+    expect(matchRoute('/').slots).toEqual([
+      { name: 'achievements', view: 'summary' },
+      { name: 'timeline', view: 'summary' },
+      { name: 'skills', view: 'summary' },
+      { name: 'patents', view: 'summary' },
+    ]);
+    expect(matchRoute('/skills').slots).toEqual([{ name: 'skills', view: 'page' }]);
     expect(matchRoute('/x').slots).toEqual([]);
-    expect(matchRoute('/patents').slots).toEqual(['patents']);
+    expect(matchRoute('/patents').slots).toEqual([{ name: 'patents', view: 'page' }]);
+  });
+
+  it('lists the remote-rendered slots of a route', () => {
+    expect(remoteRenderedSlots(matchRoute('/'))).toEqual(['patents:summary']);
+    expect(remoteRenderedSlots(matchRoute('/patents'))).toEqual(['patents:page']);
+    expect(remoteRenderedSlots(matchRoute('/skills'))).toEqual([]);
   });
 
   it('normalizes paths and lists pre-render paths', () => {
@@ -60,12 +70,6 @@ describe('html helpers', () => {
     expect(formatDate('2012-07-10')).toBe('Jul 10, 2012');
   });
 
-  it('formats patent numbers and Google Patents links', () => {
-    expect(patentNumber('US12530268B2')).toBe('US 12,530,268 B2');
-    expect(patentNumber('US8218532B1')).toBe('US 8,218,532 B1');
-    expect(patentUrl('US12530268B2')).toBe('https://patents.google.com/patent/US12530268B2/en');
-  });
-
   it('formats year-months', () => {
     expect(formatYearMonth('2021-06')).toBe('Jun 2021');
     expect(formatYearMonth(null)).toBe('Present');
@@ -73,14 +77,18 @@ describe('html helpers', () => {
 });
 
 describe('views', () => {
-  it('home contains hero, featured achievements, every role, and every skill, with three slots', () => {
+  it('home contains hero, featured achievements, every role, and every skill, with four slots', () => {
     const out = routeView(matchRoute('/'), bundle).__html;
     expect(out).toContain(esc(bundle.profile.name));
     expect(out).toContain(esc(bundle.profile.headline));
     for (const a of bundle.achievements.filter((x) => x.featured)) expect(out).toContain(`/achievements/${a.id}`);
     for (const r of bundle.roles) expect(out).toContain(esc(r.title));
     for (const s of bundle.skills) expect(out).toContain(esc(s.name));
-    expect(out.match(/data-slot="/g)).toHaveLength(3);
+    expect(out.match(/data-slot="/g)).toHaveLength(4);
+    // The patents preview is remote-rendered: an empty summary slot after skills, with no shell heading.
+    expect(out).toContain('data-slot="patents" data-view="summary"></div>');
+    expect(out.indexOf('data-slot="skills"')).toBeLessThan(out.indexOf('data-slot="patents"'));
+    for (const p of bundle.patents) expect(out).not.toContain(esc(p.title));
   });
 
   it('achievement detail shows title, summary, impact, metrics, and the case study', () => {
@@ -98,26 +106,13 @@ describe('views', () => {
     expect(routeView(matchRoute('/achievements/ghost'), bundle).__html).toContain('Achievement not found');
   });
 
-  it('patents page lists every patent newest first, linked to Google Patents and its role', () => {
+  it('patents page is an empty remote-rendered slot: the shell renders no patents markup', () => {
     const out = routeView(matchRoute('/patents'), bundle).__html;
-    expect(bundle.patents).toHaveLength(12);
-    expect(out).toContain('12 issued U.S. patents');
     expect(out.match(/data-slot="[a-z]+"/g)).toEqual(['data-slot="patents"']);
-    // The section heading belongs to the remote, so the fallback keeps it inside the slot.
-    expect(out.indexOf('data-slot="patents"')).toBeLessThan(out.indexOf('<h1 id="patents-heading"'));
-    let last = -1;
-    for (const p of bundle.patents) {
-      const at = out.indexOf(`id="${p.id}"`);
-      expect(at).toBeGreaterThan(last);
-      last = at;
-      const entry = out.slice(at, out.indexOf('</li>', at));
-      expect(entry).toContain(esc(p.title));
-      expect(entry).toContain(patentNumber(p.number));
-      expect(entry).toContain(`href="${patentUrl(p.number)}" target="_blank" rel="noopener noreferrer"`);
-      expect(entry).toContain('(opens Google Patents in a new tab)');
-      expect(entry).toContain(`href="/timeline#${p.role}"`);
-    }
-    expect(out).toContain('href="/timeline#avaya-software-engineer-1999"');
+    expect(out).toMatch(/<div class="bf-slot relative min-h-\[40rem\]" data-slot="patents" data-view="page"><\/div>/);
+    expect(out).not.toContain('data-prerendered');
+    expect(out).not.toContain('patents-heading');
+    for (const p of bundle.patents) expect(out).not.toContain(esc(p.title));
     expect(pageTitle(matchRoute('/patents'), bundle)).toBe(`Patents · ${bundle.profile.name}`);
   });
 

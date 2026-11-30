@@ -5,16 +5,23 @@
  *
  *   PORT=4300 tsx apps/e2e/src/compose-server.ts
  *
+ * Remote-rendered remotes: fragments are rendered on demand from each remote's local
+ * `ssr/render.mjs` (version `local` only) and filled into pre-rendered pages the way
+ * the Worker does, using the shared `fillSlotsText`.
+ *
  * Env:
- *   BF_REMOTE_OVERRIDES  JSON object merged into manifest.remotes (e.g. point a remote at a missing entry)
+ *   BF_REMOTE_OVERRIDES  JSON object merged into manifest.remotes (e.g. point a remote at a missing entry,
+ *                        or at a version other than `local`, which has no fragments)
  */
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { REMOTE_REGISTRY } from '@befreeman/mfe-contract/registry';
+import { fillSlotsText, fragmentEnvelope, isViewName, parseSlotsMeta, remoteAssetUrl } from '@befreeman/mfe-contract/render';
+import type { RenderEntry, ViewName } from '@befreeman/mfe-contract/render';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const DIST = join(ROOT, 'dist');
@@ -72,6 +79,77 @@ function localManifest() {
   };
 }
 
+const entries = new Map<string, Promise<RenderEntry | null>>();
+const fragments = new Map<string, Promise<string | null>>();
+
+/** A local remote's server-render entry, or null when it has none. */
+function renderEntry(name: string): Promise<RenderEntry | null> {
+  let entry = entries.get(name);
+  if (!entry) {
+    const r = REMOTES[name as keyof typeof REMOTES];
+    const file = r ? join(DIST, r.dir, 'ssr/render.mjs') : null;
+    entry =
+      file && existsSync(file)
+        ? import(pathToFileURL(file).href).then((m: { default: RenderEntry }) => m.default)
+        : Promise.resolve(null);
+    entries.set(name, entry);
+  }
+  return entry;
+}
+
+/** Render a fragment exactly as the release tool stores it; only the `local` build of the live content exists. */
+function renderFragment(name: string, version: string, contentVersion: string, view: ViewName): Promise<string | null> {
+  const key = `${name}/${version}/${contentVersion}/${view}`;
+  let out = fragments.get(key);
+  if (!out) {
+    out = (async () => {
+      const manifest = localManifest();
+      if (version !== 'local' || contentVersion !== manifest.content.version) return null;
+      const entry = await renderEntry(name);
+      const spec = entry?.views[view];
+      if (!entry || !spec) return null;
+      const content = JSON.parse(await readFile(join(DIST, 'libs/content', manifest.content.url.replace(/^\/content\//, '')), 'utf8')) as unknown;
+      const page = name in REMOTES ? REMOTES[name as keyof typeof REMOTES].page : '/';
+      const route = { path: view === 'summary' ? '/' : page, subPath: '', query: new URLSearchParams() };
+      const html = await entry.render(view, { content, route });
+      return fragmentEnvelope({ name, version, view, js: spec.js, styles: entry.styles.map((s) => remoteAssetUrl(name, version, s)), html });
+    })();
+    fragments.set(key, out);
+  }
+  return out;
+}
+
+/** Fill a pre-rendered page's remote-rendered slots under the local manifest; reports misses like the Worker. */
+async function fillPage(html: string, path: string): Promise<{ html: string; missing: string[] }> {
+  const slots = parseSlotsMeta(html);
+  if (!slots.length) return { html, missing: [] };
+  const manifest = localManifest();
+  const found = new Map<string, string>();
+  const missing: string[] = [];
+  for (const { name, view } of slots) {
+    const remote = manifest.remotes[name] as { version?: string } | undefined;
+    const fragment = remote?.version ? await renderFragment(name, remote.version, manifest.content.version, view) : null;
+    if (fragment) found.set(`${name}/${view}`, fragment);
+    else {
+      missing.push(`${name}/${view}`);
+      console.error(JSON.stringify({ event: 'fragment-missing', remote: name, version: remote?.version ?? null, content: manifest.content.version, view, path }));
+    }
+  }
+  return { html: fillSlotsText(html, found), missing };
+}
+
+async function sendPage(res: ServerResponse, file: string, path: string, status = 200) {
+  const filled = await fillPage(await readFile(file, 'utf8'), path);
+  res.writeHead(status, {
+    'content-type': TYPES['.html'] ?? 'text/html',
+    'cache-control': 'no-cache',
+    'content-security-policy': CSP,
+    'x-content-type-options': 'nosniff',
+    ...(filled.missing.length ? { 'x-bf-fragment-missing': filled.missing.join(',') } : {}),
+  });
+  res.end(filled.html);
+}
+
 async function sendFile(res: ServerResponse, file: string, status = 200, cache = 'no-cache') {
   const body = await readFile(file);
   res.writeHead(status, {
@@ -120,6 +198,14 @@ export async function handle(req: IncomingMessage, res: ServerResponse): Promise
       res.writeHead(404).end('ui asset not found');
       return;
     }
+    m = /^\/fragments\/([a-z][a-z0-9-]*)\/([^/]+)\/([^/]+)\/([a-z]+)\.html$/.exec(path);
+    if (m) {
+      const view = m[4];
+      const html = isViewName(view) ? await renderFragment(m[1] ?? '', m[2] ?? '', m[3] ?? '', view) : null;
+      if (!html) return void res.writeHead(404, { 'cache-control': 'no-store' }).end('fragment not found');
+      res.writeHead(200, { 'content-type': TYPES['.html'] ?? 'text/html', 'cache-control': 'public, max-age=31536000, immutable', 'content-security-policy': CSP });
+      return void res.end(html);
+    }
     m = /^\/content\/(.+)$/.exec(path);
     if (m) {
       const file = within(join(DIST, 'libs/content'), m[1] ?? '');
@@ -132,10 +218,10 @@ export async function handle(req: IncomingMessage, res: ServerResponse): Promise
     const asset = within(shellDir, path);
     if (asset && extname(path) && (await isFile(asset))) return sendFile(res, asset);
     const page = within(shellDir, join(path, 'index.html'));
-    if (page && (await isFile(page))) return sendFile(res, page);
+    if (page && (await isFile(page))) return sendPage(res, page, path);
     const notFound = join(shellDir, '404.html');
-    if (await isFile(notFound)) return sendFile(res, notFound, 404);
-    return sendFile(res, join(shellDir, 'index.html'));
+    if (await isFile(notFound)) return sendPage(res, notFound, path, 404);
+    return sendPage(res, join(shellDir, 'index.html'), path);
   } catch (error) {
     res.writeHead(500).end(String(error));
   }

@@ -36,7 +36,7 @@ export const eventCatalog = {
   'remote:error': z.object({
     name: z.string(),
     version: z.string(),
-    phase: z.enum(['load', 'mount', 'unmount', 'runtime']),
+    phase: z.enum(['load', 'fragment', 'mount', 'unmount', 'runtime']),
     message: z.string(),
   }),
 } as const;

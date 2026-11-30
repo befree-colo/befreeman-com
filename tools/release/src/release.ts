@@ -3,6 +3,8 @@ import { join, relative, sep } from 'node:path';
 import { manifestSchema } from '@befreeman/mfe-contract/manifest';
 import type { DeploymentManifest } from '@befreeman/mfe-contract/manifest';
 import { REMOTE_REGISTRY, isRegisteredRemote } from '@befreeman/mfe-contract/registry';
+import { ReleaseError } from './errors';
+import { ensureFragments } from './fragments';
 import type { Stores } from './stores';
 
 export const LIVE = 'manifest:live';
@@ -10,15 +12,7 @@ export const HISTORY = 'manifest:history:';
 
 export type ArtifactName = keyof typeof REMOTE_REGISTRY | 'ui';
 
-export class ReleaseError extends Error {
-  constructor(
-    message: string,
-    readonly code: 'duplicate-version' | 'not-published' | 'smoke-failed' | 'no-live-manifest' | 'nothing-to-roll-back' | 'not-verified' | 'invalid',
-  ) {
-    super(message);
-    this.name = 'ReleaseError';
-  }
-}
+export { ReleaseError } from './errors';
 
 const TYPES: Record<string, string> = {
   js: 'text/javascript; charset=utf-8',
@@ -76,6 +70,12 @@ export async function publish(stores: Stores, name: ArtifactName, version: strin
     const key = prefix + relative(distDir, file).split(sep).join('/');
     await stores.artifacts.put(key, await readFile(file), contentType(file));
   }
+  // Render the new version against the live content before it counts as published, so signed
+  // previews and smoke checks see its fragments. A failure leaves no marker, so a retry re-uploads.
+  if (name !== 'ui') {
+    const live = await readLive(stores);
+    if (live) await ensureFragments(stores, withVersion(live, name, version), { only: [name] });
+  }
   const body = new TextEncoder().encode(JSON.stringify({ name, version, publishedAt: new Date().toISOString(), ...meta }));
   await stores.artifacts.put(marker, body, 'application/json');
   return { name, version, files: files.length };
@@ -107,8 +107,14 @@ export function withVersion(manifest: DeploymentManifest, name: ArtifactName, ve
   return manifestSchema.parse(next);
 }
 
-/** Atomically make `next` live, recording the previous manifest in history. */
+/**
+ * Atomically make `next` live, recording the previous manifest in history. Every
+ * manifest change goes through here, so every one first makes sure each live
+ * remote-rendered remote has fragments for `next`'s content; if any cannot be
+ * rendered, nothing changes.
+ */
 async function swap(stores: Stores, previous: DeploymentManifest | null, next: DeploymentManifest, now: Date): Promise<void> {
+  await ensureFragments(stores, next);
   if (previous) await stores.manifests.put(`${HISTORY}${now.toISOString()}`, JSON.stringify(previous));
   await stores.manifests.put(LIVE, JSON.stringify(next));
 }
@@ -131,6 +137,8 @@ export async function promote(stores: Stores, name: ArtifactName, version: strin
   const live = await readLive(stores);
   if (!live) throw new ReleaseError('no live manifest; run `release init` first', 'no-live-manifest');
   const next = withVersion(live, name, version);
+  // Render before the smoke check, so it sees the fragments the promoted page will be served with.
+  await ensureFragments(stores, next);
   const toCheck = name === 'ui' ? Object.keys(live.remotes) : [name];
   const failures = await smoke([{ name, version }], toCheck);
   if (failures.length) throw new ReleaseError(`smoke check failed for ${name}@${version}:\n  - ${failures.join('\n  - ')}`, 'smoke-failed');
