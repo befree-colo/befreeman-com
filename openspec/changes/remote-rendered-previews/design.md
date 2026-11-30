@@ -33,11 +33,12 @@ type ViewName = 'summary' | 'page';
 type JsPolicy = 'never' | 'visible' | 'load';
 interface RenderEntry<TContent> {
   views: Partial<Record<ViewName, { js: JsPolicy }>>;
-  render(view: ViewName, input: { content: TContent; route: RemoteRoute; assets: { css: string[] } }): string; // inner HTML
+  styles: string[]; // relative to the remote's versioned root, e.g. 'styles.css'
+  render(view: ViewName, input: { content: TContent; route: RemoteRoute }): string | Promise<string>; // inner HTML
 }
 ```
 
-`RemoteContext` gains `view: ViewName`. Remotes that aren't remote-rendered get `'page'` on their own route and `'summary'` on home, and can ignore it.
+`RemoteContext` gains `view?: ViewName` (optional in the type so existing remotes and their tests compile unchanged; the shell always sets it). Remotes that aren't remote-rendered get `'page'` on their own route and `'summary'` on home, and can ignore it.
 
 The release tool, not the remote, wraps the rendered HTML in the slot envelope. That keeps the declarative shadow root, stylesheet link and data attributes the same for every remote:
 
@@ -52,21 +53,21 @@ The release tool, not the remote, wraps the rendered HTML in the slot envelope. 
 
 *Alternative:* each remote emits its own envelope. Rejected because the shell and Worker depend on the envelope, so it belongs to the contract.
 
-### 2. Styles: link the remote's hashed stylesheet; the Worker preloads it
-The patents build emits a standalone hashed CSS file, and the fragment links it from inside the declarative shadow root. The Worker adds `<link rel="preload" as="style">` to `<head>` for each distinct stylesheet on the page, so the style arrives in parallel with the HTML. The client mount adopts the same CSS (constructable stylesheet, as today) and removes the `<link>` when it replaces the SSR root, so styles never apply twice.
+### 2. Styles: link the remote's versioned stylesheet; the Worker preloads it
+The patents build emits a standalone `styles.css` at the root of its versioned prefix (the version in the path already makes it immutable, so no content hash is needed), and the fragment links it from inside the declarative shadow root. The Worker adds `<link rel="preload" as="style">` to `<head>` for each distinct stylesheet on the page, so the style arrives in parallel with the HTML. The client mount adopts the same CSS (constructable stylesheet, as today); the shell removes the `<link>` together with the SSR root at the swap, so styles never apply twice and the server markup is never unstyled.
 
 *Alternative:* inline `<style>` in each fragment. Rejected because it repeats the full Tailwind output for every remote slot on a page and can't be cached.
 
 ### 3. Storage and keys: fragments are separate from versioned artifacts
 - Server-render entry: `remotes/<name>/<version>/ssr/render.mjs`. This is a self-contained ESM file published with the remote's other files, under its immutable prefix.
-- Fragments: `fragments/<name>/<version>/<contentVersion>/<view>.html`, with R2 custom metadata `{ css }` for the preload.
+- Fragments: `fragments/<name>/<version>/<contentVersion>/<view>.html`. The Worker reads the stylesheet hrefs to preload from the fragment's own `<link>` tags, so no object metadata is needed.
 
 Keys are worked out from a manifest (`fragmentKey(manifest, name, view)` in `mfe-contract`). The manifest schema doesn't change, and because swaps are atomic a page can't mix versions. Fragment files are write-once: the release tool writes them only if absent, and rendering is deterministic, so re-renders are harmless.
 
 *Alternative:* fragment URLs listed in the manifest. Rejected because it duplicates what the key already states and makes the manifest bigger.
 
 ### 4. Release flow: one `ensureFragments(next)` before every swap
-`swap()` in `release.ts` is the single point every manifest change goes through: `promote`, `promoteContent`, `rollback` and `init`. Before writing, `ensureFragments(stores, next)` walks every remote in `next` that has `ssr/render.mjs` and, for each declared view, writes the fragment if it's missing. It loads the stored entry (downloaded to a temp dir and imported, with the content bundle read from R2). Any failure throws a `ReleaseError` naming the remote, version, content version and view, and the swap doesn't happen. `publish` also renders the new version against the live content, so signed previews and smoke checks see real fragments before promotion.
+`swap()` in `release.ts` is the single point every manifest change goes through: `promote`, `promoteContent`, `rollback` and `init`. Before writing, `ensureFragments(stores, next)` walks every remote in `next` that has `ssr/render.mjs` and, for each declared view, writes the fragment if it's missing. It loads the stored entry (downloaded to a temp dir and imported, with the content bundle read from R2). Any failure throws a `ReleaseError` naming the remote, version, content version and view, and the swap doesn't happen. `publish` also renders the new version against the live content (before writing its published marker), and `promote` ensures the next manifest's fragments before its smoke check, so signed previews and smoke checks always see real fragments whatever order a deploy run promotes in.
 
 This one function covers content releases (every live remote re-renders), rollbacks to older versions, and first releases.
 
@@ -91,7 +92,7 @@ Page HTML now depends on the manifest, so pages get `cache-control: no-cache` wi
 
 ### 7. Patents remote
 - `src/ssr.ts` exports a `RenderEntry`: views `summary: { js: 'never' }` and `page: { js: 'visible' }`, rendered with `svelte/server` `render()` from `Patents.svelte` and a new `PatentsSummary.svelte`. A second Vite build (`build.ssr`, self-contained bundle) writes `dist/apps/remote-patents/ssr/render.mjs`.
-- `patentNumber` and `patentUrl` move from `libs/page-templates` into the remote (or into `libs/content` if timeline needs them), and `libs/page-templates/src/patents.ts` is deleted.
+- `patentNumber` and `patentUrl` move from `libs/page-templates` into `libs/content`, beside the patent number schema (module boundaries forbid importing an app, and e2e needs them), and `libs/page-templates/src/patents.ts` is deleted.
 - `mount` reads `ctx.view` and mounts the summary or page component.
 - CSS is emitted as a file for the `<link>` and still imported inline for adoption. Both come from the same `styles.css`.
 

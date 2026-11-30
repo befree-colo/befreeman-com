@@ -1,9 +1,11 @@
 import { PREVIEW_PARAMS, verifyPreview } from '@befreeman/mfe-contract/preview';
 import { DEFAULT_CANONICAL_HOST, type Env } from './env';
 import { IMMUTABLE, contentTypeFor, withSecurityHeaders } from './headers';
+import { servePage } from './fragments';
 import { PREVIEW_COOKIE, applyPreview, etagFor, previewParams, readLiveManifest } from './manifest';
 
-const ARTIFACT_ROUTE = /^\/(remotes\/[a-z][a-z0-9-]*\/[0-9A-Za-z.+_-]+\/.+|ui\/[0-9A-Za-z.+_-]+\/.+|content\/[^/]+)$/;
+const ARTIFACT_ROUTE =
+  /^\/(remotes\/[a-z][a-z0-9-]*\/[0-9A-Za-z.+_-]+\/.+|ui\/[0-9A-Za-z.+_-]+\/.+|content\/[^/]+|fragments\/[a-z][a-z0-9-]*\/[0-9A-Za-z.+_-]+\/[0-9A-Za-z.+_-]+\/(?:summary|page)\.html)$/;
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...headers } });
@@ -76,9 +78,9 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
   }
   const artifact = ARTIFACT_ROUTE.exec(path);
   if (artifact?.[1]) return withSecurityHeaders(await serveArtifact(artifact[1], request, env));
-  if (/^\/(remotes|ui|content)\//.test(path)) return withSecurityHeaders(json(404, { error: 'not found' }));
+  if (/^\/(remotes|ui|content|fragments)\//.test(path)) return withSecurityHeaders(json(404, { error: 'not found' }));
 
-  const res = withSecurityHeaders(await env.ASSETS.fetch(request));
+  const res = withSecurityHeaders(await servePage(request, env, await env.ASSETS.fetch(request)));
   const cookie = await previewCookie(request, env);
   if (cookie) res.headers.append('set-cookie', cookie);
   return res;

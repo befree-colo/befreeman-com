@@ -42,7 +42,7 @@ describe('shell router', () => {
     const e = click(document.querySelector('a')!);
     expect(e.defaultPrevented).toBe(true);
     expect(location.pathname).toBe('/patents');
-    expect(routes[0]![0]).toMatchObject({ kind: 'patents', owner: 'patents', subPath: '', slots: ['patents'] });
+    expect(routes[0]![0]).toMatchObject({ kind: 'patents', owner: 'patents', subPath: '', slots: [{ name: 'patents', view: 'page' }] });
   });
 
   it('intercepts links inside a remote shadow root (composed path)', () => {

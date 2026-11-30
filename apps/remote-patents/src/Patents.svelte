@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { formatDate, patentNumber, patentUrl } from '@befreeman/page-templates';
+  import { formatDate } from '@befreeman/page-templates';
+  import { patentNumber, patentUrl } from '@befreeman/content';
   import type { PatentsView } from './view.svelte';
 
   let { view }: { view: PatentsView } = $props();

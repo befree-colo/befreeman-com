@@ -4,3 +4,4 @@ export * from './remote';
 export * from './manifest';
 export * from './preview';
 export * from './registry';
+export * from './render';

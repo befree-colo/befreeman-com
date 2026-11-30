@@ -60,6 +60,7 @@ export async function mountInShadow<TContent>(
   root.append(el);
   const bus = countingBus();
   const full: RemoteContext<TContent> = {
+    view: 'page',
     ...ctx,
     route: { path: '/', subPath: '', query: new URLSearchParams(), ...ctx.route },
     bus,

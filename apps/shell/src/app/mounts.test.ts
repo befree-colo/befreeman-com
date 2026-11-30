@@ -4,7 +4,7 @@ import type { DeploymentManifest, Mount, RemoteContext } from '@befreeman/mfe-co
 import type { CareerContentBundle } from '@befreeman/content';
 import { matchRoute } from '@befreeman/page-templates';
 import type { RemoteLoader } from './federation';
-import { MountManager } from './mounts';
+import { MountManager, insertFragment } from './mounts';
 
 const manifest: DeploymentManifest = {
   v: 1,
@@ -14,6 +14,7 @@ const manifest: DeploymentManifest = {
     achievements: { version: '1.0.0-a', entry: '/remotes/achievements/a/remoteEntry.js', type: 'module', scope: 'bf_achievements', framework: 'angular' },
     timeline: { version: '2.0.0-t', entry: '/remotes/timeline/t/remoteEntry.js', type: 'module', scope: 'bf_timeline', framework: 'vue' },
     skills: { version: '3.0.0-s', entry: '/remotes/skills/s/remoteEntry.js', type: 'script', scope: 'bf_skills', framework: 'react' },
+    patents: { version: '4.0.0-p', entry: '/remotes/patents/p/remoteEntry.js', type: 'module', scope: 'bf_patents', framework: 'svelte' },
   },
 };
 const content = { version: 'c' } as unknown as CareerContentBundle;
@@ -199,5 +200,149 @@ describe('MountManager', () => {
     );
     await Promise.all(m.mountRoute(matchRoute('/timeline'), main, { lazy: false }));
     expect(seen).toMatchObject({ route: { path: '/timeline', subPath: '' }, content, theme: 'dark', meta: { name: 'timeline', framework: 'vue', version: '2.0.0-t' } });
+  });
+});
+
+/** A remote-rendered fragment as the Worker serves it. */
+const fragment = (view: 'summary' | 'page', js: string) =>
+  `<div class="bf-remote-host" data-remote="patents" data-version="4.0.0-p" data-view="${view}" data-js="${js}">` +
+  `<template shadowrootmode="open"><link rel="stylesheet" href="/remotes/patents/4.0.0-p/styles.css">` +
+  `<div class="bf-remote-root" data-ssr><p>server ${view}</p></div></template></div>`;
+
+/** A page whose patents slot the Worker already filled (jsdom does not parse declarative shadow roots). */
+function ssrPage(view: 'summary' | 'page', js: string) {
+  document.body.innerHTML = `<main><div class="bf-slot" data-slot="patents" data-view="${view}"></div></main>`;
+  insertFragment(document.querySelector<HTMLElement>('[data-slot]')!, fragment(view, js));
+  return document.querySelector('main')!;
+}
+
+function stubObserver() {
+  const ctl = { trigger: (_: Partial<IntersectionObserverEntry>[]) => undefined as void, observed: [] as Element[] };
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(cb: (entries: Partial<IntersectionObserverEntry>[]) => void) {
+        ctl.trigger = cb;
+      }
+      observe(el: Element) {
+        ctl.observed.push(el);
+      }
+      unobserve() {
+        // not needed by these tests
+      }
+      disconnect() {
+        // not needed by these tests
+      }
+    },
+  );
+  return ctl;
+}
+
+describe('MountManager: remote-rendered slots', () => {
+  it('insertFragment attaches the declarative shadow root', () => {
+    const main = ssrPage('page', 'load');
+    const host = main.querySelector<HTMLElement>('.bf-remote-host')!;
+    expect(host.shadowRoot?.querySelector('[data-ssr]')?.textContent).toBe('server page');
+    expect(host.querySelector('template')).toBeNull();
+  });
+
+  it('a never view loads no JavaScript and is marked static', async () => {
+    const load = vi.fn();
+    const main = ssrPage('summary', 'never');
+    const m = manager({ load });
+    await Promise.all(m.mountRoute(matchRoute('/'), main, { lazy: true }));
+    expect(load).not.toHaveBeenCalled();
+    expect(main.querySelector<HTMLElement>('[data-slot]')!.dataset['remoteState']).toBe('static');
+    expect(m.statuses.get('patents')?.state).toBe('static');
+  });
+
+  it('a load view mounts at once in the existing shadow root and swaps out the server markup and stylesheet', async () => {
+    const main = ssrPage('page', 'load');
+    const host = main.querySelector<HTMLElement>('.bf-remote-host')!;
+    let viewSeen: string | undefined;
+    const m = manager(
+      loaderOf({
+        patents: async () => ({
+          mount: async (el, ctx) => {
+            viewSeen = ctx.view;
+            // Mid-mount, the server markup is still what the visitor sees.
+            expect(el.hidden).toBe(true);
+            expect(host.shadowRoot!.querySelector('[data-ssr]')).not.toBeNull();
+            el.innerHTML = '<p data-live>live</p>';
+            return { unmount: async () => undefined };
+          },
+        }),
+      }),
+    );
+    await Promise.all(m.mountRoute(matchRoute('/patents'), main, { lazy: false }));
+    expect(viewSeen).toBe('page');
+    expect(main.querySelectorAll('.bf-remote-host')).toHaveLength(1);
+    const shadow = host.shadowRoot!;
+    expect(shadow.querySelector('[data-ssr]')).toBeNull();
+    expect(shadow.querySelector('link[rel="stylesheet"]')).toBeNull();
+    expect(shadow.querySelector<HTMLElement>('.bf-remote-root')!.hidden).toBe(false);
+    expect(shadow.querySelector('[data-live]')?.textContent).toBe('live');
+    expect(host.dataset['state']).toBe('mounted');
+  });
+
+  it('a visible view waits until the slot is in view', async () => {
+    const io = stubObserver();
+    const load = vi.fn(async () => ({ mount: okMount('P') }));
+    const main = ssrPage('page', 'visible');
+    const m = manager({ load });
+    const pending = m.mountRoute(matchRoute('/patents'), main, { lazy: false });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(load).not.toHaveBeenCalled();
+    io.trigger([{ isIntersecting: true, target: io.observed[0]! }]);
+    await Promise.all(pending);
+    expect(load).toHaveBeenCalledOnce();
+    expect(m.statuses.get('patents')?.state).toBe('mounted');
+  });
+
+  it('a mount failure keeps the server markup visible and shows the notice', async () => {
+    const main = ssrPage('page', 'load');
+    const m = manager(loaderOf({ patents: async () => ({ mount: async () => Promise.reject(new Error('boom')) }) }));
+    await Promise.all(m.mountRoute(matchRoute('/patents'), main, { lazy: false }));
+    const shadow = main.querySelector<HTMLElement>('.bf-remote-host')!.shadowRoot!;
+    expect(shadow.querySelector('[data-ssr]')?.textContent).toBe('server page');
+    expect(shadow.querySelector('link[rel="stylesheet"]')).not.toBeNull();
+    expect(shadow.querySelectorAll('.bf-remote-root')).toHaveLength(1);
+    expect(main.querySelector('.bf-remote-notice')?.textContent).toContain('static version');
+    expect(m.statuses.get('patents')?.state).toBe('failed');
+  });
+
+  it('on in-app navigation, fetches the fragment and applies its policy', async () => {
+    document.body.innerHTML = '<main><div class="bf-slot" data-slot="patents" data-view="summary"></div></main>';
+    const main = document.querySelector('main')!;
+    const load = vi.fn();
+    const fetchFragment = vi.fn(async () => fragment('summary', 'never'));
+    const m = manager({ load }, { fetchFragment });
+    await Promise.all(m.mountRoute(matchRoute('/'), main, { lazy: true }));
+    expect(fetchFragment).toHaveBeenCalledWith('/fragments/patents/4.0.0-p/c/summary.html');
+    expect(main.querySelector<HTMLElement>('.bf-remote-host')!.shadowRoot!.querySelector('[data-ssr]')?.textContent).toBe('server summary');
+    expect(load).not.toHaveBeenCalled();
+    expect(m.statuses.get('patents')?.state).toBe('static');
+  });
+
+  it.each([
+    ['is missing', async () => null],
+    ['cannot be fetched', async () => Promise.reject(new Error('offline'))],
+  ])('when the fragment %s, mounts client-side and reports a fragment error', async (_label, fetchFragment) => {
+    document.body.innerHTML = '<main><div class="bf-slot" data-slot="patents" data-view="summary"></div></main>';
+    const main = document.querySelector('main')!;
+    const m = manager(loaderOf({ patents: async () => ({ mount: okMount('P') }) }), { fetchFragment });
+    await Promise.all(m.mountRoute(matchRoute('/'), main, { lazy: true }));
+    expect(m.statuses.get('patents')?.state).toBe('mounted');
+    expect(main.querySelector<HTMLElement>('.bf-remote-host')!.shadowRoot!.querySelector('[data-live]')).not.toBeNull();
+    expect(errors).toEqual([expect.objectContaining({ name: 'patents', version: '4.0.0-p', phase: 'fragment' })]);
+  });
+
+  it('with no fragment and a failing remote, shows the unavailable notice', async () => {
+    document.body.innerHTML = '<main><div class="bf-slot" data-slot="patents" data-view="page"></div></main>';
+    const main = document.querySelector('main')!;
+    const m = manager(loaderOf({}), { fetchFragment: async () => null });
+    await Promise.all(m.mountRoute(matchRoute('/patents'), main, { lazy: false }));
+    expect(main.querySelector('.bf-remote-notice')?.textContent).toBe('The patents is unavailable right now.');
+    expect(m.statuses.get('patents')?.state).toBe('failed');
   });
 });

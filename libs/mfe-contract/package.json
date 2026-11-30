@@ -9,7 +9,8 @@
     "./manifest": "./src/manifest.ts",
     "./preview": "./src/preview.ts",
     "./testing": "./src/testing.ts",
-    "./registry": "./src/registry.ts"
+    "./registry": "./src/registry.ts",
+    "./render": "./src/render.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

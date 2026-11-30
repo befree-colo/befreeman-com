@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { buildBundle } from '@befreeman/content/node';
 import type { CareerContentBundle } from '@befreeman/content';
-import { esc, patentNumber, patentUrl, prerenderPaths } from '@befreeman/page-templates';
+import { esc, prerenderPaths } from '@befreeman/page-templates';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { jsonLdScript, personJsonLd } from './meta';
 import { renderOgImage } from './og';
@@ -39,19 +39,23 @@ describe('renderPage', () => {
     }
   });
 
-  it('the patents page lists every patent with its number and Google Patents link, without JavaScript', () => {
+  it('the patents page carries an empty remote-rendered slot the Worker fills, and no shell patents markup', () => {
     const { html, meta } = renderPage(template, '/patents', b, SITE);
     expect(b.patents.length).toBeGreaterThan(0);
-    for (const p of b.patents) {
-      expect(html).toContain(esc(p.title));
-      expect(html).toContain(patentNumber(p.number));
-      expect(html).toContain(`href="${patentUrl(p.number)}"`);
-    }
+    const body = html.slice(html.indexOf('<body'));
+    for (const p of b.patents) expect(body).not.toContain(esc(p.title));
+    expect(body).toContain('data-slot="patents" data-view="page"></div>');
+    expect(head(html)).toContain('<meta name="bf-slots" content="patents:page">');
     expect(html).toContain('data-route-path="/patents"');
     expect(html).toContain(`<title>Patents · ${esc(b.profile.name)}</title>`);
     expect(html).toContain('<link rel="canonical" href="https://befreeman.com/patents"');
     expect(meta.description).toMatch(/^\d+ issued U\.S\. patents from /);
     expect(meta.imagePath).toBe('/og/patents.png');
+  });
+
+  it('the home page declares its patents preview slot; pages without one declare none', () => {
+    expect(head(renderPage(template, '/', b, SITE).html)).toContain('<meta name="bf-slots" content="patents:summary">');
+    expect(renderPage(template, '/skills', b, SITE).html).not.toContain('bf-slots');
   });
 
   it('the patents achievement links to the patents page', () => {
@@ -61,7 +65,7 @@ describe('renderPage', () => {
 
   it('reserves slot space to keep layout shift low', () => {
     const { html } = renderPage(template, '/', b, SITE);
-    expect(html.match(/class="bf-slot relative min-h-\[\d+rem\]"/g)).toHaveLength(3);
+    expect(html.match(/class="bf-slot relative min-h-\[\d+rem\]"/g)).toHaveLength(4);
   });
 
   it('never contains the raw contact email', () => {

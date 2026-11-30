@@ -1,5 +1,5 @@
 import type { CareerContentBundle } from '@befreeman/content';
-import { esc, footer, matchRoute, routeView } from '@befreeman/page-templates';
+import { esc, footer, matchRoute, remoteRenderedSlots, routeView } from '@befreeman/page-templates';
 import { jsonLdScript, pageMeta, personJsonLd, renderHead } from './meta';
 import type { PageMeta } from './meta';
 
@@ -33,9 +33,12 @@ export function renderPage(template: string, path: string, b: CareerContentBundl
   const meta = pageMeta(route, b, site);
   const extra = route.kind === 'home' ? jsonLdScript(personJsonLd(b, site)) : '';
   const robots = route.kind === 'not-found' ? '<meta name="robots" content="noindex" />' : '';
+  // The Worker reads this to fetch the route's remote fragments before it streams the page.
+  const rendered = remoteRenderedSlots(route);
+  const slots = rendered.length ? `<meta name="bf-slots" content="${esc(rendered.join(','))}">` : '';
   let html = template
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(meta.title)}</title>`)
-    .replace('<!--bf:head-->', renderHead(meta, site, [extra, robots].filter(Boolean).join('\n    ')))
+    .replace('<!--bf:head-->', renderHead(meta, site, [extra, robots, slots].filter(Boolean).join('\n    ')))
     .replace('<!--bf:brand-->befreeman.com', esc(b.profile.name))
     .replace('<!--bf:brand-->', '')
     .replace('<!--bf:footer-->', footer(b).__html)

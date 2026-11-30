@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -8,6 +8,8 @@ import type { Miniflare } from 'miniflare';
 /** Write-once artifact storage (R2). */
 export interface ArtifactStore {
   exists(key: string): Promise<boolean>;
+  /** The object's bytes, or null when it does not exist. */
+  get(key: string): Promise<Uint8Array | null>;
   put(key: string, body: Uint8Array, contentType: string): Promise<void>;
 }
 
@@ -31,6 +33,10 @@ export async function miniflareStores(mf: Miniflare): Promise<Stores> {
   return {
     artifacts: {
       exists: async (key) => (await bucket.head(key)) !== null,
+      get: async (key) => {
+        const object = await bucket.get(key);
+        return object ? new Uint8Array(await object.arrayBuffer()) : null;
+      },
       put: async (key, body, contentType) => {
         await bucket.put(key, body, { httpMetadata: { contentType } });
       },
@@ -74,6 +80,20 @@ export function wranglerStores(opts: { cwd: string; bucket: string; env?: string
           return true;
         } catch {
           return false;
+        } finally {
+          await rm(dir, { recursive: true, force: true });
+        }
+      },
+      get: async (key) => {
+        const dir = await mkdtemp(join(tmpdir(), 'bf-r2-'));
+        try {
+          const file = join(dir, 'body');
+          try {
+            await wrangler(['r2', 'object', 'get', `${opts.bucket}/${key}`, '--file', file, where]);
+          } catch {
+            return null;
+          }
+          return new Uint8Array(await readFile(file));
         } finally {
           await rm(dir, { recursive: true, force: true });
         }

@@ -1,14 +1,10 @@
 import { createScopedBus } from './bus';
 import type { EventBus } from './bus';
 import type { Theme } from './events';
+import type { ViewName } from './render';
+import type { RemoteRoute } from './route';
 
-export interface RemoteRoute {
-  /** Full top-level path, e.g. `/achievements/cloud-migration`. */
-  path: string;
-  /** Remainder after the owning prefix, e.g. `cloud-migration` (empty string at the root). */
-  subPath: string;
-  query: URLSearchParams;
-}
+export type { RemoteRoute } from './route';
 
 export interface RemoteMeta {
   name: string;
@@ -23,6 +19,11 @@ export interface RemoteMeta {
  */
 export interface RemoteContext<TContent = unknown> {
   route: RemoteRoute;
+  /**
+   * The view being mounted: `summary` on the home page, `page` on the remote's own
+   * route. The shell always sets it; treat a missing value as `page`.
+   */
+  view?: ViewName;
   content: TContent;
   bus: EventBus;
   theme: Theme;

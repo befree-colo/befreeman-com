@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import { formatDate, patentNumber, patentUrl } from '@befreeman/page-templates';
+import { formatDate } from '@befreeman/page-templates';
+import { patentNumber, patentUrl } from '@befreeman/content';
 import { content, mountAt, text } from '../test/harness';
 
 const items = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('[data-testid="patents"] > li')];

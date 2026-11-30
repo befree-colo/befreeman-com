@@ -320,6 +320,9 @@ importers:
       '@befreeman/content':
         specifier: workspace:*
         version: link:../content
+      '@befreeman/mfe-contract':
+        specifier: workspace:*
+        version: link:../mfe-contract
 
   libs/ui-components:
     dependencies:
