@@ -2,12 +2,20 @@
 company: LivePerson
 title: Principal Software Engineer & UI Architect
 start: 2022-02
+end: 2026-11
 location: Remote
-summary: Lead UI architecture for the Conversational Cloud, from new AI products to platform-wide modernization and performance.
+summary: Led UI architecture for the Conversational Cloud, from new AI products to platform-wide modernization and performance.
 responsibilities:
   - Led architecture and development of a new AI-powered simulation platform from concept to production
   - Coordinated a 10-team migration from Vue 2 to Vue 3 with standardized architectural patterns
   - Diagnosed and fixed critical performance bottlenecks, cutting First Contentful Paint from 45 seconds to 3
-  - Author architectural proposals and high-fidelity prototypes that shape the Conversational Cloud roadmap
-  - Mentor global UI teams across Angular, React, and Vue on micro-frontend architecture and performance
+  - Authored architectural proposals and high-fidelity prototypes that shaped the Conversational Cloud roadmap
+  - Mentored global UI teams across Angular, React, and Vue on micro-frontend architecture and performance
+  - Member of LivePerson's 8-person Architecture Council, guiding engineering best practices, governance, architecture, and culture across the company
+  - Built a new public client SDK for a large enterprise customer, working directly with the customer
+  - Lead developer and architect of the Conversational Cloud UI component library
+  - Worked in React on the Bella project and in React Native on the agent mobile app
 ---
+I've been the team lead on most of my projects for more than ten years, working with distributed teams in India,
+Israel, Europe, and China. I mentor engineers on coding best practices and help them set learning plans and training
+goals.

@@ -76,6 +76,34 @@ describe('content schemas', () => {
     ).toBe('profile');
   });
 
+  it('accepts education and certifications, defaulting both to empty lists', () => {
+    const base = { name: 'N', headline: 'H', valueStatement: 'V' };
+    const bare = profileSchema.parse(base);
+    expect(bare.education).toEqual([]);
+    expect(bare.certifications).toEqual([]);
+    const degree = { degree: 'B.S. Computer Science', institution: 'Metropolitan State University' };
+    const full = profileSchema.parse({
+      ...base,
+      education: [degree],
+      certifications: [
+        { name: 'Certified SAFe 4 Scrum Master', issuer: 'Scaled Agile', date: '2019-12' },
+        { name: 'Java (Basic)', issuer: 'HackerRank' },
+      ],
+    });
+    expect(full.education).toEqual([degree]);
+    expect(full.certifications.map((c) => c.name)).toEqual(['Certified SAFe 4 Scrum Master', 'Java (Basic)']);
+  });
+
+  it('rejects a malformed certification date or an education entry without an institution', () => {
+    const parses = (extra: object) =>
+      profileSchema.safeParse({ name: 'N', headline: 'H', valueStatement: 'V', ...extra }).success;
+    expect(parses({ certifications: [{ name: 'SAFe', issuer: 'Scaled Agile', date: 'Dec 2019' }] })).toBe(
+      false,
+    );
+    expect(parses({ education: [{ degree: 'B.S. Computer Science' }] })).toBe(false);
+    expect(parses({ education: [{ degree: 'B.S.', institution: 'MSU', year: 1899 }] })).toBe(false);
+  });
+
   it('bounds skill proficiency to 1..5', () => {
     const file = (proficiency: number) => ({
       categories: [{ id: 'cloud', name: 'Cloud', skills: [{ id: 'aws', name: 'AWS', proficiency }] }],

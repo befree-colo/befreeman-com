@@ -61,7 +61,16 @@ export function toCorpus(bundle: CareerContentBundle, maxChunk = 800): CorpusChu
   };
 
   const p = bundle.profile;
-  push('profile', 'profile', p.name, '/', [p.headline, p.valueStatement, p.location, stripHtml(p.summaryHtml)]);
+  const education = p.education.map((e) => `${e.degree}, ${e.institution}${e.year ? ` (${e.year})` : ''}`);
+  const certifications = p.certifications.map((c) => `${c.name} (${c.issuer}${c.date ? `, ${c.date}` : ''})`);
+  push('profile', 'profile', p.name, '/', [
+    p.headline,
+    p.valueStatement,
+    p.location,
+    stripHtml(p.summaryHtml),
+    education.length ? `Education: ${education.join('; ')}.` : undefined,
+    certifications.length ? `Certifications: ${certifications.join('; ')}.` : undefined,
+  ]);
 
   for (const r of bundle.roles) {
     push('role', r.id, `${r.title} at ${r.company}`, `/timeline#${r.id}`, [

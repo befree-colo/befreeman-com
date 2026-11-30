@@ -38,7 +38,12 @@ Dates are `YYYY-MM`, except a patent's `issued`, which is the full `YYYY-MM-DD` 
 | `location` | no | |
 | `email` | no | **never published in plain text**; the bundle only contains an obfuscated token used by the contact button |
 | `links` | no | list of `{ label, url, kind }`; `kind` is `linkedin`, `github`, `bitbucket`, `website`, or `other` |
+| `education` | no | list of `{ degree, institution, year }`; `year` is optional, a four-digit number such as `2001` |
+| `certifications` | no | list of `{ name, issuer, date }`; `date` is optional, `YYYY-MM` |
 | body | no | your longer summary |
+
+No page shows `education` or `certifications` yet. They're in the bundle and the career-agent corpus for resumes and the
+agent.
 
 ### `roles/<id>.md`
 

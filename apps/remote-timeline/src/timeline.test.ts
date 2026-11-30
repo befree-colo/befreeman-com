@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBus } from '@befreeman/mfe-contract';
 import { content, mountAt, settle, text } from '../test/harness';
 import { setReducedMotion } from '../test/setup';
+import { formatRange } from './format';
 
 const item = (el: HTMLElement, id: string) => el.querySelector<HTMLElement>(`li[data-entity-id="${id}"]`)!;
 const expandButton = (el: HTMLElement, id: string) => item(el, id).querySelector<HTMLButtonElement>('[data-testid="expand"]')!;
@@ -35,7 +36,7 @@ describe('interactive timeline', () => {
     const m = await mountAt();
     const ids = [...m.el.querySelectorAll('[data-testid="timeline"] > li')].map((li) => li.getAttribute('data-entity-id'));
     expect(ids).toEqual(b.roles.map((r) => r.id));
-    expect(text(item(m.el, b.roles[0]!.id))).toContain('Present');
+    expect(text(item(m.el, b.roles[0]!.id))).toContain(formatRange(b.roles[0]!.start, b.roles[0]!.end));
     expect(text(item(m.el, b.roles[1]!.id))).toContain(b.roles[1]!.company);
   });
 
