@@ -36,8 +36,12 @@ import { STORE } from './store';
             }
             <span class="mt-3 block">{{ a.summary }}</span>
             <span slot="footer" class="flex flex-wrap gap-2">
-              @for (id of a.skills; track id) {
+              @let chips = store.cardChips(a);
+              @for (id of chips.shown; track id) {
                 <bf-chip>{{ store.skills().get(id)?.name ?? id }}</bf-chip>
+              }
+              @if (chips.more) {
+                <bf-chip data-testid="more-chips">+{{ chips.more }} more</bf-chip>
               }
             </span>
           </bf-card>
