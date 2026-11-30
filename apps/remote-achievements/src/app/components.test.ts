@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getBus } from '@befreeman/mfe-contract';
 import { content, mountAt, settle, text, vi } from '../../test/harness';
+import { CARD_CHIP_LIMIT } from './store';
 
 beforeEach(() => vi.mocked(Element.prototype.scrollIntoView).mockClear());
 afterEach(() => document.body.replaceChildren());
@@ -13,6 +14,34 @@ const toggleChip = async (el: HTMLElement, value: string, selected = true) => {
 };
 
 describe('achievement list', () => {
+  const chipTexts = (card: Element) =>
+    [...card.querySelectorAll('[slot="footer"] bf-chip')].map((c) => (c.textContent ?? '').trim());
+
+  it('cards show at most CARD_CHIP_LIMIT technologies, then "+N more"', async () => {
+    const b = await content();
+    const m = await mountAt('/achievements');
+    const name = (id: string) => b.skills.find((s) => s.id === id)!.name;
+    const many = b.achievements.find((a) => a.skills.length > CARD_CHIP_LIMIT + 1)!;
+    const few = b.achievements.find((a) => a.skills.length === CARD_CHIP_LIMIT + 1)!;
+    const card = (id: string) => m.el.querySelector(`li[data-entity-id="${id}"]`)!;
+    expect(chipTexts(card(many.id))).toEqual([
+      ...many.skills.slice(0, CARD_CHIP_LIMIT).map(name),
+      `+${many.skills.length - CARD_CHIP_LIMIT} more`,
+    ]);
+    expect(chipTexts(card(few.id))).toEqual(few.skills.map(name));
+  });
+
+  it('a technology filter puts the filtered technology first on each card', async () => {
+    const b = await content();
+    const many = b.achievements.find((a) => a.skills.length > CARD_CHIP_LIMIT + 1)!;
+    const tech = many.skills.at(-1)!;
+    const m = await mountAt('/achievements');
+    await toggleChip(m.el, tech);
+    const shown = chipTexts(m.el.querySelector(`li[data-entity-id="${many.id}"]`)!);
+    expect(shown[0]).toBe(b.skills.find((s) => s.id === tech)!.name);
+    expect(shown).toHaveLength(CARD_CHIP_LIMIT + 1);
+  });
+
   it('home (featured) shows only featured achievements without filters', async () => {
     const b = await content();
     const m = await mountAt('/');

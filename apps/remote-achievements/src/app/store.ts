@@ -5,6 +5,12 @@ import { prefersReducedMotion } from '@befreeman/design-system';
 
 export type View = 'featured' | 'list' | 'detail';
 
+/**
+ * Technology chips a list card shows before collapsing the rest into "+N more". A card with one chip
+ * over the limit shows them all, since "+1 more" would take the same room as the chip it hides.
+ */
+export const CARD_CHIP_LIMIT = 5;
+
 export interface Focus {
   type: string;
   id: string;
@@ -37,6 +43,17 @@ export class AchievementsStore {
     const role = this.roleFilter();
     return all.filter((a) => (!tech || a.skills.includes(tech)) && (!role || a.role === role));
   });
+
+  /**
+   * The technology chips a list card shows: at most `CARD_CHIP_LIMIT`, with the active technology filter
+   * first so a filtered card always shows why it matched. `more` counts the rest (the detail page lists all).
+   */
+  cardChips(a: Achievement): { shown: string[]; more: number } {
+    const tech = this.techFilter();
+    const ordered = tech && a.skills.includes(tech) ? [tech, ...a.skills.filter((s) => s !== tech)] : a.skills;
+    if (ordered.length <= CARD_CHIP_LIMIT + 1) return { shown: ordered, more: 0 };
+    return { shown: ordered.slice(0, CARD_CHIP_LIMIT), more: ordered.length - CARD_CHIP_LIMIT };
+  }
 
   readonly current = computed(() => this.content().achievements.find((a) => a.id === this.subPath()) ?? null);
 

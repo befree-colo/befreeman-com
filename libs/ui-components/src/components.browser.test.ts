@@ -78,6 +78,32 @@ describe('bf-chip', () => {
   });
 });
 
+describe('bf-card', () => {
+  it('cards in a grid row share a height, with footers on the bottom edge', async () => {
+    const card = (body: string) =>
+      `<bf-card class="block h-full" href="/x"><span slot="heading">Title</span>${body}<span slot="footer">Footer</span></bf-card>`;
+    const grid = fixture(`<div style="display: grid; grid-template-columns: 200px 200px; gap: 16px">
+      ${card('Short.')}
+      ${card('A much longer body that wraps over several lines in a narrow column, so this card is taller.')}
+    </div>`);
+    const cards = [...grid.querySelectorAll('bf-card')];
+    for (const el of cards) await settle(el);
+    const boxes = cards.map((el) => shadow(el, '[part="card"]').getBoundingClientRect());
+    const footers = cards.map((el) => el.querySelector('[slot="footer"]')!.getBoundingClientRect());
+    expect(boxes[0]!.height).toBeGreaterThan(0);
+    expect(boxes[0]!.height).toBe(boxes[1]!.height);
+    expect(footers[0]!.bottom).toBe(footers[1]!.bottom);
+  });
+
+  it('keeps its content height when its host has no height', async () => {
+    const el = fixture('<div><bf-card><span slot="heading">Title</span>Body</bf-card></div>');
+    await settle(el.querySelector('bf-card')!);
+    const host = el.querySelector('bf-card')!;
+    const box = shadow(host, '[part="card"]').getBoundingClientRect();
+    expect(box.height).toBeLessThan(200);
+  });
+});
+
 describe('bf-theme-toggle', () => {
   it('is a labelled switch that reports the new mode', async () => {
     installPage();

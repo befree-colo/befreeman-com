@@ -13,3 +13,6 @@ metrics:
 caseStudy: vue-3-platform-migration
 featured: true
 ---
+The hardest technical problem was moving from Vue 2's single global Vue to a separate app instance per micro-frontend,
+so each one registered its own plugins and components without affecting the others. We got there in phases, through
+Vue's `@vue/compat` compatibility build first and then to pure Vue 3.

@@ -19,7 +19,7 @@ exports[`metadata > head tags snapshot (home and one achievement) 1`] = `
     <meta name="twitter:title" content="Brian Freeman · Principal Software Engineer" />
     <meta name="twitter:description" content="I architect resilient, highly available systems and build web interfaces that are fast, accessible, and localized." />
     <meta name="twitter:image" content="https://befreeman.com/og/home.png" />
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Brian Freeman","jobTitle":"Principal Software Engineer","description":"I architect resilient, highly available systems and build web interfaces that are fast, accessible, and localized.","url":"https://befreeman.com/","image":"https://befreeman.com/og/home.png","address":{"@type":"PostalAddress","addressRegion":"Golden, Colorado"},"sameAs":["https://www.linkedin.com/in/befreeman/","https://github.com/befree-colo/"],"knowsAbout":["Angular","CSS/SCSS","HTML 5","Java","JavaScript","Maven","Pinia","Python","React","RxJS","Spring Boot","TypeScript","Vite","Vue","Vuex","Webpack","Actor Model","Agile","Auth \\u0026 AuthZ","CI/CD","Concurrency","Containerization (Docker, Kubernetes)","Data Modeling","Dependency Injection","Functional Programming","i18n","Micro Frontends","Microservices","Monitoring","Multithreading","OOD","REST","Secure Coding Practices","Stream Processing","TDD","Web Accessibility (WCAG)","Atlassian Suite","Claude Code","Cypress","Git","Google Cloud Platform (GCP)","Gradle","Jenkins","macOS","MongoDB","Mockito","NodeJS/NPM","PostgreSQL","RabbitMQ","Selenium","Sentry","SonarQube","VMware vSphere \\u0026 vRealize","Windows","Linux"],"hasOccupation":[{"@type":"Occupation","name":"Principal Software Engineer \\u0026 UI Architect","occupationLocation":{"@type":"Place","name":"Remote"}},{"@type":"Occupation","name":"Senior Principal Software Engineer","occupationLocation":{"@type":"Place","name":"Louisville, CO"}},{"@type":"Occupation","name":"Software Engineer III","occupationLocation":{"@type":"Place","name":"Westminster, CO"}},{"@type":"Occupation","name":"Principal Software Developer","occupationLocation":{"@type":"Place","name":"Portsmouth, NH"}},{"@type":"Occupation","name":"Software Engineer III, Multiple Teams","occupationLocation":{"@type":"Place","name":"Westminster, CO"}}]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Brian Freeman","jobTitle":"Principal Software Engineer","description":"I architect resilient, highly available systems and build web interfaces that are fast, accessible, and localized.","url":"https://befreeman.com/","image":"https://befreeman.com/og/home.png","address":{"@type":"PostalAddress","addressRegion":"Golden, Colorado"},"sameAs":["https://www.linkedin.com/in/befreeman/","https://github.com/befree-colo/"],"knowsAbout":["Akka","Angular","CSS/SCSS","HTML 5","Java","JavaScript","Maven","NestJS","Pinia","Python","React","React Native","RxJS","Spring Boot","TypeScript","Vite","Vue","Vuex","Webpack","Actor Model","Agile","AI Agent Evaluation \\u0026 Simulation","API Versioning, Deprecation \\u0026 Backward Compatibility","Auth \\u0026 AuthZ","Build-vs-Buy Evaluation","CI/CD","Concurrency","Containerization (Docker, Kubernetes)","Data Modeling","Dependency Injection","Design Systems \\u0026 Component Libraries","Functional Programming","High Availability","i18n","LLM Integration (Claude, Gemini)","Micro Frontends","Microservices","Monitoring","Multi-tenant SaaS","Multithreading","OAuth2/OIDC","OOD","REST","Secure Coding Practices","Spec-driven Development","Stream Processing","TDD","Web Accessibility (WCAG)","Web Performance","Atlassian Suite","Auth0","Claude Code","Claude Design","Couchbase","Cypress","Docker","Elastic","Git","GitLab","Google Cloud Platform (GCP)","Google Kubernetes Engine (GKE)","Gradle","Grafana","Helm","Jenkins","Kubernetes","Linux","macOS","Mockito","Model Context Protocol (MCP)","MongoDB","NodeJS/NPM","OpenSpec","OpenTelemetry","PostgreSQL","RabbitMQ","Selenium","Sentry","SonarQube","VMware vSphere \\u0026 vRealize","Windows"],"hasOccupation":[{"@type":"Occupation","name":"Principal Software Engineer \\u0026 UI Architect","occupationLocation":{"@type":"Place","name":"Remote"}},{"@type":"Occupation","name":"Senior Principal Software Engineer","occupationLocation":{"@type":"Place","name":"Louisville, CO"}},{"@type":"Occupation","name":"Software Engineer III","occupationLocation":{"@type":"Place","name":"Westminster, CO"}},{"@type":"Occupation","name":"Principal Software Developer","occupationLocation":{"@type":"Place","name":"Portsmouth, NH"}},{"@type":"Occupation","name":"Software Engineer III, Multiple Teams","occupationLocation":{"@type":"Place","name":"Westminster, CO"}}]}</script>
     <meta name="bf-slots" content="patents:summary">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script src="/theme-init.js"></script>
@@ -30,21 +30,21 @@ exports[`metadata > head tags snapshot (home and one achievement) 2`] = `
 "<head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>AI-powered simulation platform, concept to production in five months · Brian Freeman</title>
-    <meta name="description" content="Led the architecture and development of a new AI-powered simulation platform, from first concept to a multi-region production launch." />
-    <link rel="canonical" href="https://befreeman.com/achievements/ai-simulation-platform" />
+    <title>Public client SDK for a large enterprise customer · Brian Freeman</title>
+    <meta name="description" content="Worked directly with a large enterprise customer on a new public client SDK, from a proof of concept in days to production in a few months." />
+    <link rel="canonical" href="https://befreeman.com/achievements/enterprise-client-sdk" />
     <meta property="og:type" content="article" />
-    <meta property="og:title" content="AI-powered simulation platform, concept to production in five months · Brian Freeman" />
-    <meta property="og:description" content="Led the architecture and development of a new AI-powered simulation platform, from first concept to a multi-region production launch." />
-    <meta property="og:url" content="https://befreeman.com/achievements/ai-simulation-platform" />
-    <meta property="og:image" content="https://befreeman.com/og/achievements-ai-simulation-platform.png" />
+    <meta property="og:title" content="Public client SDK for a large enterprise customer · Brian Freeman" />
+    <meta property="og:description" content="Worked directly with a large enterprise customer on a new public client SDK, from a proof of concept in days to production in a few months." />
+    <meta property="og:url" content="https://befreeman.com/achievements/enterprise-client-sdk" />
+    <meta property="og:image" content="https://befreeman.com/og/achievements-enterprise-client-sdk.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="AI-powered simulation platform, concept to production in five months" />
+    <meta property="og:image:alt" content="Public client SDK for a large enterprise customer" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="AI-powered simulation platform, concept to production in five months · Brian Freeman" />
-    <meta name="twitter:description" content="Led the architecture and development of a new AI-powered simulation platform, from first concept to a multi-region production launch." />
-    <meta name="twitter:image" content="https://befreeman.com/og/achievements-ai-simulation-platform.png" />
+    <meta name="twitter:title" content="Public client SDK for a large enterprise customer · Brian Freeman" />
+    <meta name="twitter:description" content="Worked directly with a large enterprise customer on a new public client SDK, from a proof of concept in days to production in a few months." />
+    <meta name="twitter:image" content="https://befreeman.com/og/achievements-enterprise-client-sdk.png" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script src="/theme-init.js"></script>
   "

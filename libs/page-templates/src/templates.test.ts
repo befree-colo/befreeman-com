@@ -4,7 +4,7 @@ import type { CareerContentBundle } from '@befreeman/content';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { esc, formatDate, formatYearMonth, html, raw } from './html';
 import { matchRoute, normalizePath, prerenderPaths, remoteRenderedSlots } from './routes';
-import { routeView } from './views';
+import { CARD_CHIP_LIMIT, achievementsList, routeView } from './views';
 import { pageTitle } from './chrome';
 
 let bundle: CareerContentBundle;
@@ -89,6 +89,23 @@ describe('views', () => {
     expect(out).toContain('data-slot="patents" data-view="summary"></div>');
     expect(out.indexOf('data-slot="skills"')).toBeLessThan(out.indexOf('data-slot="patents"'));
     for (const p of bundle.patents) expect(out).not.toContain(esc(p.title));
+  });
+
+  it('achievement cards show at most CARD_CHIP_LIMIT technologies, then "+N more"', () => {
+    const chips = (out: string, id: string) => {
+      const card = out.slice(out.indexOf(`href="/achievements/${id}"`));
+      const list = card.slice(card.indexOf('aria-label="Technologies"'), card.indexOf('</ul>'));
+      return [...list.matchAll(/<li[^>]*>([^<]*)<\/li>/g)].map((m) => m[1]!);
+    };
+    const many = bundle.achievements.find((a) => a.skills.length > CARD_CHIP_LIMIT + 1)!;
+    const few = bundle.achievements.find((a) => a.skills.length === CARD_CHIP_LIMIT + 1)!;
+    const out = achievementsList(bundle).__html;
+    const name = (id: string) => esc(bundle.skills.find((s) => s.id === id)!.name);
+    expect(chips(out, many.id)).toEqual([
+      ...many.skills.slice(0, CARD_CHIP_LIMIT).map(name),
+      `+${many.skills.length - CARD_CHIP_LIMIT} more`,
+    ]);
+    expect(chips(out, few.id)).toEqual(few.skills.map(name));
   });
 
   it('achievement detail shows title, summary, impact, metrics, and the case study', () => {

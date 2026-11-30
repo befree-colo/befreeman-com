@@ -150,6 +150,44 @@ describe('loadContent', () => {
     expect(await issuesFor(files)).toHaveLength(2);
   });
 
+  it('carries the profile education and certifications in the order written', async () => {
+    const files = validFiles();
+    files['profile.md'] = files['profile.md']!.replace(
+      'links:',
+      [
+        'education:',
+        '  - { degree: B.S. Computer Science, institution: Metropolitan State University of Denver }',
+        'certifications:',
+        '  - { name: Certified SAFe 4 Scrum Master, issuer: Scaled Agile, date: "2019-12" }',
+        '  - { name: Java (Basic), issuer: HackerRank, date: "2025-02" }',
+        'links:',
+      ].join('\n'),
+    );
+    const { content } = await load(files);
+    expect(content.profile.education).toEqual([
+      { degree: 'B.S. Computer Science', institution: 'Metropolitan State University of Denver' },
+    ]);
+    expect(content.profile.certifications).toEqual([
+      { name: 'Certified SAFe 4 Scrum Master', issuer: 'Scaled Agile', date: '2019-12' },
+      { name: 'Java (Basic)', issuer: 'HackerRank', date: '2025-02' },
+    ]);
+  });
+
+  it('names profile.md for an invalid certification', async () => {
+    const files = validFiles();
+    files['profile.md'] = files['profile.md']!.replace(
+      'links:',
+      [
+        'certifications:',
+        '  - { name: Certified SAFe 4 Scrum Master, issuer: Scaled Agile, date: Dec 2019 }',
+        'links:',
+      ].join('\n'),
+    );
+    const issues = await issuesFor(files);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatch(/^profile\.md \[profile\]: certifications\.0\.date: must be YYYY-MM/);
+  });
+
   it('requires profile.md and skills.yaml', async () => {
     const files = validFiles();
     delete files['profile.md'];

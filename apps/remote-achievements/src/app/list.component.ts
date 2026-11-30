@@ -29,15 +29,19 @@ import { STORE } from './store';
     <ul class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="achievement-list">
       @for (a of store.visible(); track a.id) {
         <li [attr.data-entity-id]="a.id" [attr.data-focused]="store.isFocused(a) ? 'true' : null">
-          <bf-card variant="raised" [href]="'/achievements/' + a.id" [highlighted]="store.isFocused(a)" (click)="store.navigate('/achievements/' + a.id, $event)">
+          <bf-card class="block h-full" variant="raised" [href]="'/achievements/' + a.id" [highlighted]="store.isFocused(a)" (click)="store.navigate('/achievements/' + a.id, $event)">
             <span slot="heading">{{ a.title }}</span>
             @if (store.roles().get(a.role); as role) {
               <span class="block text-sm">{{ role.title }} · {{ role.company }}</span>
             }
             <span class="mt-3 block">{{ a.summary }}</span>
             <span slot="footer" class="flex flex-wrap gap-2">
-              @for (id of a.skills; track id) {
+              @let chips = store.cardChips(a);
+              @for (id of chips.shown; track id) {
                 <bf-chip>{{ store.skills().get(id)?.name ?? id }}</bf-chip>
+              }
+              @if (chips.more) {
+                <bf-chip data-testid="more-chips">+{{ chips.more }} more</bf-chip>
               }
             </span>
           </bf-card>

@@ -46,6 +46,34 @@ describe('toCorpus', () => {
     }
   });
 
+  it('includes education and certifications in the profile chunk, only when present', async () => {
+    const bundle = await fixtureBundle();
+    const profileText = (b: CareerContentBundle) =>
+      toCorpus(b)
+        .filter((c) => c.entity.type === 'profile')
+        .map((c) => c.text)
+        .join('\n');
+    const before = profileText(bundle);
+    expect(before).not.toMatch(/Education:|Certifications:/);
+    const withLists = profileText({
+      ...bundle,
+      profile: {
+        ...bundle.profile,
+        education: [
+          { degree: 'B.S. Computer Science', institution: 'Metropolitan State University of Denver' },
+        ],
+        certifications: [{ name: 'Certified SAFe 4 Scrum Master', issuer: 'Scaled Agile', date: '2019-12' }],
+      },
+    });
+    expect(withLists).toBe(
+      [
+        before,
+        'Education: B.S. Computer Science, Metropolitan State University of Denver.',
+        'Certifications: Certified SAFe 4 Scrum Master (Scaled Agile, 2019-12).',
+      ].join('\n'),
+    );
+  });
+
   it('covers every entity with unique chunk ids and site urls', async () => {
     const bundle = await fixtureBundle();
     const chunks = toCorpus(bundle);

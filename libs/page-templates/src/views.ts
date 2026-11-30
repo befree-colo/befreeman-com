@@ -49,20 +49,28 @@ function sectionHead(id: string, eyebrow: string, title: string, lede: string, l
 const roleById = (b: CareerContentBundle) => new Map(b.roles.map((r) => [r.id, r]));
 const skillById = (b: CareerContentBundle) => new Map(b.skills.map((s) => [s.id, s]));
 
+/**
+ * Technology chips a card shows before "+N more" (all of them when only one would be hidden). Keep in step
+ * with the achievements remote's `CARD_CHIP_LIMIT`.
+ */
+export const CARD_CHIP_LIMIT = 5;
+
 function achievementCard(a: Achievement, roles: Map<string, Role>, skills: Map<string, Skill>): SafeHtml {
   const role = roles.get(a.role);
+  const chip = 'rounded-pill bg-surface-sunken px-3 py-1 text-xs text-ink';
+  const shown = a.skills.length > CARD_CHIP_LIMIT + 1 ? a.skills.slice(0, CARD_CHIP_LIMIT) : a.skills;
+  const more = a.skills.length - shown.length;
   return html`<li>
     <a
       href="/achievements/${a.id}"
-      class="group block h-full rounded-lg bg-surface-raised p-6 text-ink no-underline shadow-md ring-1 ring-border transition-transform duration-token-base ease-standard hover:-translate-y-1 hover:ring-accent"
+      class="group flex h-full flex-col rounded-lg bg-surface-raised p-6 text-ink no-underline shadow-md ring-1 ring-border transition-transform duration-token-base ease-standard hover:-translate-y-1 hover:ring-accent"
     >
       <h3 class="font-display text-xl font-bold group-hover:text-accent">${a.title}</h3>
       ${role ? html`<p class="mt-1 text-sm text-ink-muted">${role.title} · ${role.company}</p>` : ''}
       <p class="mt-3 text-ink-muted">${a.summary}</p>
-      <ul class="mt-4 flex flex-wrap gap-2" aria-label="Technologies">
-        ${a.skills.map(
-          (id) => html`<li class="rounded-pill bg-surface-sunken px-3 py-1 text-xs text-ink">${skills.get(id)?.name ?? id}</li>`,
-        )}
+      <ul class="mt-auto flex flex-wrap gap-2 pt-4" aria-label="Technologies">
+        ${shown.map((id) => html`<li class="${chip}">${skills.get(id)?.name ?? id}</li>`)}
+        ${more > 0 ? html`<li class="${chip}">+${more} more</li>` : ''}
       </ul>
     </a>
   </li>`;

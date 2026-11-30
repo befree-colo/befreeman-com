@@ -150,6 +150,13 @@ async function sendPage(res: ServerResponse, file: string, path: string, status 
   res.end(filled.html);
 }
 
+/**
+ * Versioned assets are immutable in production, but the local builds all share the version `local` and change
+ * on every rebuild, so the browser must revalidate them or it keeps running a stale remote.
+ */
+const IMMUTABLE = 'public, max-age=31536000, immutable';
+const cacheFor = (version: string | undefined) => (version === 'local' ? 'no-cache' : IMMUTABLE);
+
 async function sendFile(res: ServerResponse, file: string, status = 200, cache = 'no-cache') {
   const body = await readFile(file);
   res.writeHead(status, {
@@ -187,14 +194,14 @@ export async function handle(req: IncomingMessage, res: ServerResponse): Promise
     if (m) {
       const r = REMOTES[m[1] as keyof typeof REMOTES];
       const file = r && within(join(DIST, r.dir), m[3] ?? '');
-      if (file && (await isFile(file))) return sendFile(res, file, 200, 'public, max-age=31536000, immutable');
+      if (file && (await isFile(file))) return sendFile(res, file, 200, cacheFor(m[2]));
       res.writeHead(404).end('remote asset not found');
       return;
     }
     m = /^\/ui\/([^/]+)\/(.+)$/.exec(path);
     if (m) {
       const file = within(join(DIST, 'libs/ui-components'), m[2] ?? '');
-      if (file && (await isFile(file))) return sendFile(res, file, 200, 'public, max-age=31536000, immutable');
+      if (file && (await isFile(file))) return sendFile(res, file, 200, cacheFor(m[1]));
       res.writeHead(404).end('ui asset not found');
       return;
     }
@@ -203,13 +210,13 @@ export async function handle(req: IncomingMessage, res: ServerResponse): Promise
       const view = m[4];
       const html = isViewName(view) ? await renderFragment(m[1] ?? '', m[2] ?? '', m[3] ?? '', view) : null;
       if (!html) return void res.writeHead(404, { 'cache-control': 'no-store' }).end('fragment not found');
-      res.writeHead(200, { 'content-type': TYPES['.html'] ?? 'text/html', 'cache-control': 'public, max-age=31536000, immutable', 'content-security-policy': CSP });
+      res.writeHead(200, { 'content-type': TYPES['.html'] ?? 'text/html', 'cache-control': cacheFor(m[2]), 'content-security-policy': CSP });
       return void res.end(html);
     }
     m = /^\/content\/(.+)$/.exec(path);
     if (m) {
       const file = within(join(DIST, 'libs/content'), m[1] ?? '');
-      if (file && (await isFile(file))) return sendFile(res, file, 200, 'public, max-age=31536000, immutable');
+      if (file && (await isFile(file))) return sendFile(res, file, 200, IMMUTABLE);
       res.writeHead(404).end('content not found');
       return;
     }

@@ -27,6 +27,20 @@ export const linkSchema = z.object({
   kind: z.enum(['linkedin', 'github', 'bitbucket', 'website', 'other']),
 });
 
+export const educationSchema = z.object({
+  degree: z.string().min(1),
+  institution: z.string().min(1),
+  /** Year completed, e.g. `2001`. */
+  year: z.number().int().min(1900).max(2100).optional(),
+});
+
+export const certificationSchema = z.object({
+  name: z.string().min(1),
+  issuer: z.string().min(1),
+  /** Year-month earned, e.g. `2019-12`. */
+  date: yearMonthSchema.optional(),
+});
+
 export const profileSchema = z.object({
   id: z.literal('profile').default('profile'),
   name: z.string().min(1),
@@ -36,6 +50,8 @@ export const profileSchema = z.object({
   /** Only used to build an obfuscated contact path; never emitted in plain text. */
   email: z.email().optional(),
   links: z.array(linkSchema).default([]),
+  education: z.array(educationSchema).default([]),
+  certifications: z.array(certificationSchema).default([]),
   placeholder,
 });
 
@@ -116,6 +132,8 @@ export const skillsFileSchema = z.object({
 });
 
 export type Link = z.infer<typeof linkSchema>;
+export type Education = z.infer<typeof educationSchema>;
+export type Certification = z.infer<typeof certificationSchema>;
 export type ProfileInput = z.infer<typeof profileSchema>;
 export type Role = z.infer<typeof roleSchema> & { bodyHtml: string };
 export type Metric = z.infer<typeof metricSchema>;
