@@ -5,7 +5,8 @@ import { Miniflare } from 'miniflare';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALL_PARTS, DEPLOY_COMMIT, VERIFIED_PREFIX, assertVerifiedOnStaging, deploy, markVerified, planDeploy } from './deploy';
 import type { DeployDeps, DeployPart } from './deploy';
-import { LIVE, ReleaseError, readLive } from './release';
+import { laggingManifests } from './lagging';
+import { HISTORY, LIVE, ReleaseError, readLive } from './release';
 import type { SmokeCheck } from './release';
 import { miniflareStores } from './stores';
 import type { Stores } from './stores';
@@ -87,6 +88,7 @@ async function harness(opts: {
   contentVersion?: string;
   deployWorker?: () => Promise<void>;
   workerSettle?: { attempts: number; delayMs: number };
+  confirm?: { attempts: number; delayMs: number };
 }): Promise<Harness> {
   const root = await fakeDists(opts.head, opts.contentVersion ?? 'c1');
   const h: Harness = { built: [], workerDeploys: 0, logs: [], deps: undefined as unknown as DeployDeps };
@@ -97,6 +99,7 @@ async function harness(opts: {
     head: opts.head,
     ...(opts.all ? { all: true } : {}),
     ...(opts.workerSettle ? { workerSettle: opts.workerSettle } : {}),
+    ...(opts.confirm ? { confirm: opts.confirm } : {}),
     affected: async () => (opts.affected === undefined ? [] : opts.affected),
     build: async (parts) => void h.built.push(parts),
     versionFor: () => `1.0.0-${opts.head.slice(0, 7)}`,
@@ -284,6 +287,100 @@ describe('deploy', () => {
     const h = await harness({ stores: staging, head: SHA_B, affected: ['content'], contentVersion: 'c2' });
     await deploy(h.deps);
     expect((await readLive(staging))?.content).toEqual({ version: 'c2', url: '/content/content.c2.json' });
+  });
+});
+
+describe('deploy makes one confirmed manifest update', () => {
+  const ALL_CHANGED = ['ui-components', 'remote-achievements', 'remote-timeline', 'content'];
+
+  it('several parts change in one run: one combined smoke check, one manifest update, one history entry', async () => {
+    await firstDeploy(staging);
+    const historyBefore = (await staging.manifests.list(HISTORY)).length;
+    const put = vi.spyOn(staging.manifests, 'put');
+    const smoke = vi.fn<SmokeCheck>(async () => []);
+    const h = await harness({ stores: staging, head: SHA_B, affected: ALL_CHANGED, smoke, contentVersion: 'c2' });
+    const res = await deploy(h.deps);
+    expect(smoke).toHaveBeenCalledTimes(1);
+    expect(smoke).toHaveBeenCalledWith(
+      [
+        { name: 'ui', version: '1.0.0-bbbbbbb' },
+        { name: 'achievements', version: '1.0.0-bbbbbbb' },
+        { name: 'timeline', version: '1.0.0-bbbbbbb' },
+      ],
+      ['achievements', 'timeline', 'skills', 'patents'],
+    );
+    expect(put.mock.calls.filter(([key]) => key === LIVE)).toHaveLength(1);
+    expect((await staging.manifests.list(HISTORY)).length).toBe(historyBefore + 1);
+    expect(res.promoted).toEqual(['ui@1.0.0-bbbbbbb', 'achievements@1.0.0-bbbbbbb', 'timeline@1.0.0-bbbbbbb', 'content@c2']);
+    const live = await readLive(staging);
+    expect([live?.ui.version, live?.remotes.achievements?.version, live?.remotes.timeline?.version, live?.content.version]).toEqual([
+      '1.0.0-bbbbbbb',
+      '1.0.0-bbbbbbb',
+      '1.0.0-bbbbbbb',
+      'c2',
+    ]);
+    expect(live?.remotes.skills?.version).toBe('1.0.0-aaaaaaa');
+    expect(h.logs.some((l) => l.startsWith('live: ui@1.0.0-bbbbbbb'))).toBe(true);
+    expect(await staging.manifests.get(DEPLOY_COMMIT)).toBe(SHA_B);
+  });
+
+  it('one failing candidate promotes nothing', async () => {
+    await firstDeploy(staging);
+    const before = await staging.manifests.get(LIVE);
+    const smoke: SmokeCheck = async () => ['achievements: remote state is "failed"'];
+    const h = await harness({ stores: staging, head: SHA_B, affected: ['remote-achievements', 'remote-timeline'], smoke });
+    await expect(deploy(h.deps)).rejects.toThrow(/smoke check failed for achievements@1.0.0-bbbbbbb, timeline@1.0.0-bbbbbbb; nothing was promoted/);
+    expect(await staging.manifests.get(LIVE)).toBe(before);
+    expect(await staging.manifests.get(DEPLOY_COMMIT)).toBe(SHA_A);
+  });
+
+  it('a promoted version lost before the run ends fails it, leaves the commit unrecorded, and the next run promotes it again', async () => {
+    await firstDeploy(staging);
+    const original = (await readLive(staging))!;
+    // Another writer puts the old achievements back after this run's update (e.g. built from a stale read).
+    const clobber = async () => {
+      const live = (await readLive(staging))!;
+      live.remotes.achievements = original.remotes.achievements!;
+      await staging.manifests.put(LIVE, JSON.stringify(live));
+    };
+    const h = await harness({ stores: staging, head: SHA_B, affected: ['remote-achievements', 'remote-timeline'], deployWorker: clobber });
+    await expect(deploy(h.deps)).rejects.toMatchObject({
+      code: 'promotion-lost',
+      message: expect.stringContaining('achievements: expected 1.0.0-bbbbbbb, live 1.0.0-aaaaaaa'),
+    });
+    expect(await staging.manifests.get(DEPLOY_COMMIT)).toBe(SHA_A);
+
+    const retry = await harness({ stores: staging, head: SHA_B, affected: ['remote-achievements', 'remote-timeline'] });
+    const res = await deploy(retry.deps);
+    expect(res.promoted).toEqual(['achievements@1.0.0-bbbbbbb']);
+    expect(retry.logs).toContain('timeline@1.0.0-bbbbbbb is already live');
+    expect((await readLive(staging))?.remotes.achievements?.version).toBe('1.0.0-bbbbbbb');
+    expect(await staging.manifests.get(DEPLOY_COMMIT)).toBe(SHA_B);
+  });
+
+  it('waits out a lagging store and ends with every part live (the 4e74a55 failure)', async () => {
+    await firstDeploy(staging);
+    const lagging = laggingManifests(staging, 2);
+    const h = await harness({ stores: lagging, head: SHA_B, affected: ALL_CHANGED, contentVersion: 'c2', confirm: { attempts: 4, delayMs: 0 } });
+    await deploy(h.deps);
+    lagging.lag = 0;
+    const live = await readLive(staging);
+    expect([live?.ui.version, live?.remotes.achievements?.version, live?.remotes.timeline?.version, live?.content.version]).toEqual([
+      '1.0.0-bbbbbbb',
+      '1.0.0-bbbbbbb',
+      '1.0.0-bbbbbbb',
+      'c2',
+    ]);
+    expect(await staging.manifests.get(DEPLOY_COMMIT)).toBe(SHA_B);
+  });
+
+  it('an update that never reads back fails as not confirmed and leaves the commit unrecorded', async () => {
+    await firstDeploy(staging);
+    const lagging = laggingManifests(staging, 10);
+    const h = await harness({ stores: lagging, head: SHA_B, affected: ['remote-timeline'], confirm: { attempts: 3, delayMs: 0 } });
+    await expect(deploy(h.deps)).rejects.toMatchObject({ code: 'update-not-confirmed' });
+    expect(h.workerDeploys).toBe(0);
+    expect(await staging.manifests.get(DEPLOY_COMMIT)).toBe(SHA_A);
   });
 });
 

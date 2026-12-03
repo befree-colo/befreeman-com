@@ -62,6 +62,11 @@ const wranglerEnv = values.env === 'staging' ? 'staging' : undefined;
 const storesFor = (env: string | undefined) =>
   wranglerStores({ cwd: EDGE, bucket: env === 'staging' ? 'befreeman-artifacts-staging' : 'befreeman-artifacts', mode, ...(env ? { env } : {}) });
 const stores = storesFor(wranglerEnv);
+/**
+ * Read each manifest update back until it is visible: remote KV can lag a write by about a minute, so allow
+ * 12 reads 5 s apart. Local storage (Miniflare) is consistent: one read.
+ */
+const confirm = mode === 'remote' ? { attempts: 12, delayMs: 5_000 } : { attempts: 1, delayMs: 0 };
 
 function defaultVersion(project: string): string {
   const pkg = JSON.parse(readFileSync(join(ROOT, project, 'package.json'), 'utf8')) as { version?: string };
@@ -122,13 +127,13 @@ async function main() {
     case 'promote': {
       if (name === 'content') {
         if (!version) throw new ReleaseError('promote content <version>', 'invalid');
-        const { next } = await promoteContent(stores, { version, url: `/content/content.${version}.json` });
+        const { next } = await promoteContent(stores, { version, url: `/content/content.${version}.json` }, new Date(), { confirm });
         console.log(`✔ content ${next.content.version} is live`);
         return;
       }
       assertArtifact(name);
       if (!version) throw new ReleaseError('promote <name> <version>', 'invalid');
-      const { previous, next } = await promote(stores, name, version, smokeFor());
+      const { previous, next } = await promote(stores, name, version, smokeFor(), new Date(), { confirm });
       const was = name === 'ui' ? previous.ui.version : previous.remotes[name]?.version;
       console.log(`✔ ${name}: ${was ?? '(none)'} → ${version} is live`);
       void next;
@@ -136,7 +141,7 @@ async function main() {
     }
     case 'rollback': {
       assertArtifact(name);
-      const { previous, next } = await rollback(stores, name, version);
+      const { previous, next } = await rollback(stores, name, version, new Date(), { confirm });
       const from = name === 'ui' ? previous.ui.version : previous.remotes[name]?.version;
       const to = name === 'ui' ? next.ui.version : next.remotes[name]?.version;
       console.log(`✔ rolled back ${name}: ${from} → ${to}`);
@@ -149,7 +154,9 @@ async function main() {
         const [n, v] = pair.split('@');
         if (n && v) remotes[n] = v;
       }
-      const m = await init(stores, { ui: values.ui, content: { version: values.content, url: `/content/content.${values.content}.json` }, remotes });
+      const m = await init(stores, { ui: values.ui, content: { version: values.content, url: `/content/content.${values.content}.json` }, remotes }, new Date(), {
+        confirm,
+      });
       console.log('✔ live manifest created:\n' + JSON.stringify(m, null, 2));
       return;
     }
@@ -176,6 +183,7 @@ async function main() {
         ...(mode === 'remote' ? { verifyWait: { attempts: 10, delayMs: 10_000 } } : {}),
         // A new Worker version reaches every Cloudflare location gradually: give it ~1 minute before a new remote's smoke check fails.
         ...(mode === 'remote' ? { workerSettle: { attempts: 5, delayMs: 15_000 } } : {}),
+        confirm,
         affected: async (base) => {
           try {
             git(['cat-file', '-e', `${base}^{commit}`]);

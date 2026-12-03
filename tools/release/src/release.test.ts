@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Miniflare } from 'miniflare';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HISTORY, LIVE, ReleaseError, init, promote, promoteContent, publish, publishContent, readLive, rollback } from './release';
+import { laggingManifests } from './lagging';
+import { HISTORY, LIVE, ReleaseError, init, promote, promoteContent, publish, publishContent, readLive, rollback, updateLive, withVersion } from './release';
 import type { SmokeCheck } from './release';
 import { miniflareStores } from './stores';
 import type { Stores } from './stores';
@@ -115,6 +116,42 @@ describe('promote', () => {
     await promoteContent(stores, c2, t(6));
     expect((await readLive(stores))?.content).toEqual({ version: 'c2', url: '/content/content.c2.json' });
     await expect(publishContent(stores, dir)).rejects.toMatchObject({ code: 'duplicate-version' });
+  });
+});
+
+describe('updateLive', () => {
+  it('waits for a lagging store to return the written manifest, then succeeds', async () => {
+    await bootstrap();
+    await publish(stores, 'timeline', '1.1.0-b', await fakeBuild('remoteEntry.js'));
+    const lagging = laggingManifests(stores, 2);
+    const { next } = await updateLive(lagging, (live) => withVersion(live, 'timeline', '1.1.0-b'), { now: t(5), confirm: { attempts: 3, delayMs: 0 } });
+    expect(next.remotes['timeline']?.version).toBe('1.1.0-b');
+    expect((await readLive(lagging))?.remotes['timeline']?.version).toBe('1.1.0-b');
+  });
+
+  it('fails as not confirmed, naming the key, when the store lags longer than the wait', async () => {
+    await bootstrap();
+    await publish(stores, 'timeline', '1.1.0-b', await fakeBuild('remoteEntry.js'));
+    const lagging = laggingManifests(stores, 5);
+    await expect(
+      updateLive(lagging, (live) => withVersion(live, 'timeline', '1.1.0-b'), { now: t(5), confirm: { attempts: 3, delayMs: 0 } }),
+    ).rejects.toMatchObject({ code: 'update-not-confirmed', message: expect.stringContaining(LIVE) });
+  });
+
+  it('builds on the manifest as it is when the update starts, not as it was when the command began', async () => {
+    await bootstrap();
+    await publish(stores, 'skills', '1.1.0-b', await fakeBuild('remoteEntry.js'));
+    await publish(stores, 'timeline', '1.1.0-b', await fakeBuild('remoteEntry.js'));
+    await promote(stores, 'skills', '1.1.0-b', pass, t(5));
+    // An operator rolls skills back while the timeline promotion is still in its smoke check.
+    const smoke: SmokeCheck = async () => {
+      await rollback(stores, 'skills', '1.0.0-a', t(6));
+      return [];
+    };
+    await promote(stores, 'timeline', '1.1.0-b', smoke, t(7));
+    const live = await readLive(stores);
+    expect(live?.remotes['timeline']?.version).toBe('1.1.0-b');
+    expect(live?.remotes['skills']?.version).toBe('1.0.0-a');
   });
 });
 
