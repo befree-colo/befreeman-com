@@ -85,15 +85,34 @@ pnpm release mark-verified --env staging [--remote]     # staging only: HEAD pas
 2. **Plan.** It reads `deploy:commit` (the last fully deployed commit) from the environment's KV and runs `nx show projects --affected --base=<that commit> --head=HEAD`. Affected projects map to parts: `remote-*` → that remote, `ui-components` → `ui`, `content` → `content`. With no live manifest, no recorded commit, a recorded commit missing from the checkout, or `--all`, the plan is every part.
 3. **Build** the planned parts, plus the shell and pre-rendered pages (always).
 4. **Publish** each planned part, skipping versions that already exist, so a re-run after a failure is safe.
-5. **Promote** in order `ui` → remotes → `content`, each with the smoke check. A part already live at that version is skipped. On a first deploy, `init` writes the manifest instead. A remote that isn't in the live manifest yet (its first release, like `patents`) waits until after the Worker deploy in step 6, because its page ships with the new shell, and is smoke-checked and promoted then. A new Worker version reaches Cloudflare's locations gradually, so for a few seconds a page can load from the new version and its hashed stylesheet from the old one, which serves the 404 page instead ("Refused to apply style … MIME type ('text/html')"). With `--remote`, that check is therefore retried for about a minute (5 attempts, 15 s apart). If it still fails, the Worker is already live and the remote's page shows its pre-rendered fallback with the "interactive version unavailable" notice. The commit isn't recorded, so the next run retries the remote.
+5. **Promote everything in one manifest update.** Parts already live at the planned version are skipped. The rest are smoke-checked together, in one check with all their preview overrides applied (every live remote's page when `ui` is among them). If the check passes, a single update makes all of them live, together with any new content bundle. If any candidate fails, **nothing** is promoted. The update is then read back until it's visible (see [Manifest updates are confirmed](#manifest-updates-are-confirmed)). On a first deploy, `init` writes the manifest instead. A remote that isn't in the live manifest yet (its first release, like `patents`) waits until after the Worker deploy in step 6, because its page ships with the new shell, and is smoke-checked and promoted then, in one more update. A new Worker version reaches Cloudflare's locations gradually, so for a few seconds a page can load from the new version and its hashed stylesheet from the old one, which serves the 404 page instead ("Refused to apply style … MIME type ('text/html')"). With `--remote`, that check is therefore retried for about a minute (5 attempts, 15 s apart). If it still fails, the Worker is already live and the remote's page shows its pre-rendered fallback with the "interactive version unavailable" notice. The commit isn't recorded, so the next run retries the remote.
 6. **Deploy the Worker and shell** (`wrangler deploy`; skipped with `--local`, where `wrangler dev` serves `dist/apps/shell` directly).
-7. **Record** `deploy:commit = HEAD`, only now. A failure anywhere above leaves the old value, so the next run retries the same plan.
+7. **Check the outcome.** It reads the live manifest until every planned part is at this run's version, and logs the result (`live: ui@…, achievements@…, …, content@…`). If a part is missing, the run fails with `promotion-lost` (see below).
+8. **Record** `deploy:commit = HEAD`, only now. A failure anywhere above leaves the old value, so the next run retries the same plan.
 
 With `--remote`, it refuses a dirty working tree.
 
 **After a rollback, the next deploy needs `--all`** (`tools/deploy/deploy.sh <env> --all`), or a commit that touches the rolled-back part. Otherwise the planner sees nothing changed since `deploy:commit` and leaves the rolled-back version live.
 
 `pnpm release status` prints the live manifest and `deploy:commit`.
+
+**Don't run release commands by hand while a deploy is running** in the same environment. CI already runs one deploy per environment at a time. KV has no compare-and-swap, so two writers at the same moment can still collide. When that happens, a deploy fails with `promotion-lost` or `update-not-confirmed` instead of passing.
+
+### Manifest updates are confirmed
+
+The live manifest is one KV key, `manifest:live`, and every change to it works the same way: deploys, `promote`, `promote content`, `rollback` and `init`.
+
+1. Read the manifest as it is now.
+2. Change only the entries this command promotes or rolls back.
+3. Write it, and record the previous manifest under `manifest:history:<timestamp>`.
+4. Read it back until it returns what was written.
+
+Because the read comes right before the write, a slow smoke check can't overwrite a change someone else made in the meantime. KV reads can lag a write by about a minute, so with `--remote` the read-back allows 12 reads, 5 s apart. Locally it reads once.
+
+Two errors come from this:
+
+- **`update-not-confirmed`:** the written manifest didn't read back within the wait. The store may still be propagating, or another writer changed the key. Run `release status` to see what's live. A deploy stops there without recording `deploy:commit`, so re-running it is safe: parts already live are skipped, and the rest are promoted again.
+- **`promotion-lost`:** at the end of a deploy, a part wasn't at the version the run promoted. The message lists `part: expected X, live Y`. Usually another writer replaced the manifest during the run. `deploy:commit` is unchanged, so re-run the deploy (in CI, re-run the job) and it promotes the missing parts again.
 
 ## Deploying from GitHub Actions
 
@@ -220,7 +239,7 @@ Before switching the manifest, promote runs a **smoke check** in headless Chromi
 - the remote's slot reaches `data-remote-state="mounted"`;
 - there are no console errors.
 
-A `ui` candidate is checked against **every** live remote. If any check fails, the live manifest is left untouched and the command exits non-zero with the reasons.
+A `ui` candidate is checked against **every** live remote. If any check fails, the live manifest is left untouched and the command exits non-zero with the reasons. After the check, promote applies its one change to the manifest as it is at that moment and confirms the update (see [Manifest updates are confirmed](#manifest-updates-are-confirmed)). `promote content` has no smoke check, but updates and confirms the same way.
 
 To preview a candidate in your own browser, generate a signed link. The Worker only honors links signed with `PREVIEW_SECRET`, and only for versions that exist in R2.
 
@@ -238,7 +257,7 @@ pnpm release rollback <name>            # the most recent earlier version from h
 pnpm release rollback <name> <version>  # an explicit published version
 ```
 
-Rolling back is one manifest write with no rebuild. The faulty version's files stay in R2, unreferenced.
+Rolling back is one manifest write with no rebuild, confirmed like every update. The faulty version's files stay in R2, unreferenced. Rollback has no smoke check and doesn't need `PREVIEW_SECRET`, so `rollback <name> <version>` can also point a remote forward at a version that already passed its checks (for example, one a deploy published but lost).
 
 **Whole-site rollback** (shell or Worker code): `(cd apps/edge && pnpm exec wrangler rollback [--env staging])`.
 
@@ -290,6 +309,7 @@ Nx's cache leaves `dist/apps/shell` untouched when the shell didn't change, so `
 | 2026-11-24 | staging and production, GitHub Actions                          | pushes to `main` deployed staging (`25eb726`, `031ba29`, `4065e45`): Worker-only plans with nothing promoted, the e2e suite against staging, `mark-verified`. Production's first CI deploy (`4065e45`, approved) published and promoted every part after the staging marker check, and recorded `deploy:commit`. The first attempts failed on the production environment's secrets: a wrong `CLOUDFLARE_ACCOUNT_ID` (every staging key read as 404) and a `PREVIEW_SECRET` that didn't match the production Worker's                   | ✅     |
 | 2026-11-24 | staging, GitHub Actions                                         | a timeline-only commit (`51c5e52`, a comment change in `apps/remote-timeline`) deployed on merge without `--all`: only `timeline` was built, published, smoke-checked and promoted (`0.0.0-51c5e52`); ui, achievements, skills and content stayed on their versions, staging's manifest history gained one entry, and the commit was marked verified                                                                                                                                                                                   | ✅     |
 | 2026-11-25 | staging and production, GitHub Actions and workstation         | the patents remote's first release (TODOS-60). The first staging run failed its smoke check (the Worker rejected a preview of a remote not yet live, and the check ran before the Worker that ships `/patents`); after the fix, the first production run failed its post-Worker check while the new Worker version rolled out (the page's stylesheet came back as the 404 page) and passed on re-run; the post-Worker check now retries. Both live manifests list `patents` (svelte). In Chromium at 375 px and 320 px on both sites: all four header links are visible (TODOS-62), tapping Patents mounts the Svelte remote with 12 patents and 12 Google Patents links opening in a new tab, no horizontal scroll, no console errors; `US12530268B2` and `US8218532B1` resolve on Google Patents. One staging run at 320 px found the remote mounted twice after a tap during startup, fixed in TODOS-63 | ✅     |
+| 2026-11-30 | local staging (`wrangler dev --env staging`, fresh local R2/KV) | TODOS-72 single-update deploys: a first `release deploy --all` initialized the manifest and logged the final live versions; a second `--all` run published new versions of ui and all four remotes, skipped content as already live, ran one combined smoke check through the Worker, made one manifest update (one new `manifest:history:` entry), confirmed it, and recorded `deploy:commit`. `release status` and the Worker's `/mfe-manifest.json` both showed every new version | ✅     |
 
 ## Rollback drill
 

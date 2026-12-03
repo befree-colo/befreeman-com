@@ -9,7 +9,9 @@ export class ReleaseError extends Error {
       | 'nothing-to-roll-back'
       | 'not-verified'
       | 'invalid'
-      | 'render-failed',
+      | 'render-failed'
+      | 'update-not-confirmed'
+      | 'promotion-lost',
   ) {
     super(message);
     this.name = 'ReleaseError';

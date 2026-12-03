@@ -1,5 +1,6 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { manifestSchema } from '@befreeman/mfe-contract/manifest';
 import type { DeploymentManifest } from '@befreeman/mfe-contract/manifest';
 import { REMOTE_REGISTRY, isRegisteredRemote } from '@befreeman/mfe-contract/registry';
@@ -107,16 +108,72 @@ export function withVersion(manifest: DeploymentManifest, name: ArtifactName, ve
   return manifestSchema.parse(next);
 }
 
+/** How long to keep reading the live manifest back before an update counts as not confirmed. */
+export interface ConfirmWait {
+  attempts: number;
+  delayMs: number;
+}
+
+export interface WriteOptions {
+  now?: Date;
+  /** Default: one read, no waiting (consistent local storage). Remote KV needs about a minute. */
+  confirm?: ConfirmWait;
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 /**
- * Atomically make `next` live, recording the previous manifest in history. Every
- * manifest change goes through here, so every one first makes sure each live
- * remote-rendered remote has fragments for `next`'s content; if any cannot be
- * rendered, nothing changes.
+ * Read the live manifest until `accept` approves it, for up to `confirm.attempts` reads. Resolves to the last
+ * manifest read and whether it was accepted. KV reads can lag a write by about a minute, so a single read
+ * proves nothing either way.
  */
-async function swap(stores: Stores, previous: DeploymentManifest | null, next: DeploymentManifest, now: Date): Promise<void> {
+export async function readLiveUntil(
+  stores: Stores,
+  accept: (live: DeploymentManifest | null) => boolean,
+  confirm: ConfirmWait = { attempts: 1, delayMs: 0 },
+): Promise<{ live: DeploymentManifest | null; accepted: boolean }> {
+  let live: DeploymentManifest | null = null;
+  for (let attempt = 1; attempt <= Math.max(1, confirm.attempts); attempt++) {
+    live = await readLive(stores);
+    if (accept(live)) return { live, accepted: true };
+    if (attempt < confirm.attempts) await sleep(confirm.delayMs);
+  }
+  return { live, accepted: false };
+}
+
+/**
+ * Make `next` live, recording `previous` in history, then read it back until it is visible. Every manifest
+ * change goes through here, so every one first makes sure each live remote-rendered remote has fragments for
+ * `next`'s content; if any cannot be rendered, nothing changes.
+ */
+async function writeLive(stores: Stores, previous: DeploymentManifest | null, next: DeploymentManifest, opts: WriteOptions): Promise<void> {
   await ensureFragments(stores, next);
+  const now = opts.now ?? new Date();
   if (previous) await stores.manifests.put(`${HISTORY}${now.toISOString()}`, JSON.stringify(previous));
   await stores.manifests.put(LIVE, JSON.stringify(next));
+  const confirm = opts.confirm ?? { attempts: 1, delayMs: 0 };
+  const { accepted } = await readLiveUntil(stores, (live) => isDeepStrictEqual(live, next), confirm);
+  if (!accepted) {
+    const waited = ((Math.max(1, confirm.attempts) - 1) * confirm.delayMs) / 1000;
+    throw new ReleaseError(
+      `the update to ${LIVE} was not confirmed: it did not read back as written after ${confirm.attempts} reads over ${waited}s. ` +
+        'The store may still be propagating, or another writer changed it; check `release status` before retrying.',
+      'update-not-confirmed',
+    );
+  }
+}
+
+/**
+ * Apply `change` to the live manifest as it is right now, write the result, and confirm it. Reading
+ * immediately before writing keeps any change someone else made while this command ran (a rollback during a
+ * smoke check, say): only the entries `change` touches are replaced.
+ */
+export async function updateLive(stores: Stores, change: (live: DeploymentManifest) => DeploymentManifest, opts: WriteOptions = {}): Promise<PromoteResult> {
+  const live = await readLive(stores);
+  if (!live) throw new ReleaseError('no live manifest; run `release init` first', 'no-live-manifest');
+  const next = change(live);
+  await writeLive(stores, live, next, opts);
+  return { previous: live, next };
 }
 
 /** Smoke-check `candidate` with `overrides` applied; resolves to a list of failures (empty = pass). */
@@ -132,28 +189,35 @@ export interface PromoteResult {
  * A `ui` candidate is checked against every live remote. On any failure the live
  * manifest is left untouched.
  */
-export async function promote(stores: Stores, name: ArtifactName, version: string, smoke: SmokeCheck, now = new Date()): Promise<PromoteResult> {
+export async function promote(
+  stores: Stores,
+  name: ArtifactName,
+  version: string,
+  smoke: SmokeCheck,
+  now = new Date(),
+  opts: Omit<WriteOptions, 'now'> = {},
+): Promise<PromoteResult> {
   if (!(await stores.artifacts.exists(markerFor(name, version)))) throw new ReleaseError(`${name}@${version} has not been published`, 'not-published');
   const live = await readLive(stores);
   if (!live) throw new ReleaseError('no live manifest; run `release init` first', 'no-live-manifest');
-  const next = withVersion(live, name, version);
   // Render before the smoke check, so it sees the fragments the promoted page will be served with.
-  await ensureFragments(stores, next);
+  await ensureFragments(stores, withVersion(live, name, version));
   const toCheck = name === 'ui' ? Object.keys(live.remotes) : [name];
   const failures = await smoke([{ name, version }], toCheck);
   if (failures.length) throw new ReleaseError(`smoke check failed for ${name}@${version}:\n  - ${failures.join('\n  - ')}`, 'smoke-failed');
-  await swap(stores, live, next, now);
-  return { previous: live, next };
+  // The smoke check took a while: apply this one change to the manifest as it is now, not as it was.
+  return updateLive(stores, (current) => withVersion(current, name, version), { ...opts, now });
 }
 
 /** Promote a new content bundle (no smoke: content is validated at build time). */
-export async function promoteContent(stores: Stores, content: { version: string; url: string }, now = new Date()): Promise<PromoteResult> {
+export async function promoteContent(
+  stores: Stores,
+  content: { version: string; url: string },
+  now = new Date(),
+  opts: Omit<WriteOptions, 'now'> = {},
+): Promise<PromoteResult> {
   if (!(await stores.artifacts.exists(content.url.replace(/^\//, '')))) throw new ReleaseError(`content ${content.version} has not been published`, 'not-published');
-  const live = await readLive(stores);
-  if (!live) throw new ReleaseError('no live manifest; run `release init` first', 'no-live-manifest');
-  const next = manifestSchema.parse({ ...live, content });
-  await swap(stores, live, next, now);
-  return { previous: live, next };
+  return updateLive(stores, (current) => manifestSchema.parse({ ...current, content }), { ...opts, now });
 }
 
 /**
@@ -161,7 +225,13 @@ export async function promoteContent(stores: Stores, content: { version: string;
  * rebuilding. With no version, uses the most recent historical version that
  * differs from the current one.
  */
-export async function rollback(stores: Stores, name: ArtifactName, version?: string, now = new Date()): Promise<PromoteResult> {
+export async function rollback(
+  stores: Stores,
+  name: ArtifactName,
+  version?: string,
+  now = new Date(),
+  opts: Omit<WriteOptions, 'now'> = {},
+): Promise<PromoteResult> {
   const live = await readLive(stores);
   if (!live) throw new ReleaseError('no live manifest', 'no-live-manifest');
   const current = name === 'ui' ? live.ui.version : live.remotes[name]?.version;
@@ -181,9 +251,8 @@ export async function rollback(stores: Stores, name: ArtifactName, version?: str
   }
   if (!target) throw new ReleaseError(`no earlier version of ${name} to roll back to`, 'nothing-to-roll-back');
   if (!(await stores.artifacts.exists(markerFor(name, target)))) throw new ReleaseError(`${name}@${target} has not been published`, 'not-published');
-  const next = withVersion(live, name, target);
-  await swap(stores, live, next, now);
-  return { previous: live, next };
+  const to = target;
+  return updateLive(stores, (current) => withVersion(current, name, to), { ...opts, now });
 }
 
 /** Create the first live manifest from published versions. */
@@ -191,6 +260,7 @@ export async function init(
   stores: Stores,
   versions: { ui: string; content: { version: string; url: string }; remotes: Partial<Record<keyof typeof REMOTE_REGISTRY, string>>; shell?: string },
   now = new Date(),
+  opts: Omit<WriteOptions, 'now'> = {},
 ): Promise<DeploymentManifest> {
   let manifest: DeploymentManifest = manifestSchema.parse({
     v: 1,
@@ -205,6 +275,6 @@ export async function init(
     manifest = withVersion(manifest, name, v);
   }
   if (!(await stores.artifacts.exists(markerFor('ui', versions.ui)))) throw new ReleaseError(`ui@${versions.ui} has not been published`, 'not-published');
-  await swap(stores, await readLive(stores), manifest, now);
+  await writeLive(stores, await readLive(stores), manifest, { ...opts, now });
   return manifest;
 }

@@ -1,7 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { ArtifactName } from './release';
-import { ReleaseError, init, promote, promoteContent, publish, publishContent, readLive } from './release';
+import { manifestSchema } from '@befreeman/mfe-contract/manifest';
+import type { DeploymentManifest } from '@befreeman/mfe-contract/manifest';
+import { ensureFragments } from './fragments';
+import type { ArtifactName, ConfirmWait } from './release';
+import { ReleaseError, init, publish, publishContent, readLive, readLiveUntil, updateLive, withVersion } from './release';
 import type { SmokeCheck } from './release';
 import type { Stores } from './stores';
 
@@ -58,6 +61,11 @@ export interface DeployDeps {
    * A failed check changes nothing, so retrying is safe. Default: one check, no waiting.
    */
   workerSettle?: { attempts: number; delayMs: number };
+  /**
+   * How long each manifest update, and the final check, keep reading the live manifest back. Remote KV can lag
+   * a write by about a minute. Default: one read, no waiting.
+   */
+  confirm?: ConfirmWait;
   /** Nx projects affected between `base` and HEAD, or null when `base` is not in this checkout's history. */
   affected(base: string): Promise<string[] | null>;
   /** Build the planned parts plus the shell and pre-rendered pages. */
@@ -168,63 +176,127 @@ export async function deploy(d: DeployDeps): Promise<DeployResult> {
     return v;
   };
 
-  // Promote.
+  // Promote: one combined smoke check, then one manifest update for everything (all or nothing).
   const promoted: string[] = [];
   // Remotes absent from the live manifest (a first release) are promoted after the Worker deploy:
   // their page ships with the new shell, so the smoke check can only find their slot then.
-  const afterWorker: DeployPart[] = [];
+  const afterWorker: ArtifactName[] = [];
+  const confirm = d.confirm;
   let initialized = false;
   if (!live) {
     const remotes = Object.fromEntries(plan.filter((p) => p !== 'ui' && p !== 'content').map((p) => [p, versionOf(p)]));
     if (!content || !versions.has('ui')) throw new ReleaseError('a first deploy must include ui and content', 'invalid');
-    await init(d.stores, { ui: versionOf('ui'), content, remotes });
+    await init(d.stores, { ui: versionOf('ui'), content, remotes }, new Date(), confirm ? { confirm } : {});
     initialized = true;
     promoted.push(...plan.map((p) => `${p}@${versions.get(p)}`));
     d.log('initialized the live manifest');
   } else {
+    const candidates: { name: ArtifactName; version: string }[] = [];
+    let newContent: { version: string; url: string } | null = null;
     for (const part of plan) {
       const version = versionOf(part);
-      const current = await readLive(d.stores);
-      const liveVersion = part === 'content' ? current?.content.version : part === 'ui' ? current?.ui.version : current?.remotes[part]?.version;
-      if (liveVersion === version) {
+      if (liveVersionOf(live, part) === version) {
         d.log(`${part}@${version} is already live`);
         continue;
       }
-      if (part !== 'content' && part !== 'ui' && !current?.remotes[part]) {
+      if (part === 'content') {
+        newContent = content;
+        continue;
+      }
+      if (part !== 'ui' && !live.remotes[part]) {
         afterWorker.push(part);
         d.log(`${part} is a new remote: promoting it after the Worker deploy, which ships its page`);
         continue;
       }
-      if (part === 'content') await promoteContent(d.stores, { version, url: `/content/content.${version}.json` });
-      else await promote(d.stores, part, version, d.smoke);
-      promoted.push(`${part}@${version}`);
-      d.log(`promoted ${part}@${version}`);
+      candidates.push({ name: part, version });
+    }
+    if (candidates.length) {
+      // The smoke check's pages are served from the live manifest with these overrides (a preview cannot
+      // override content), so render the fragments for exactly that combination first.
+      await ensureFragments(d.stores, applyVersions(live, candidates));
+      const toCheck = candidates.some((c) => c.name === 'ui') ? Object.keys(live.remotes) : candidates.map((c) => c.name);
+      const failures = await d.smoke(candidates, toCheck);
+      if (failures.length) throw smokeFailed(candidates, failures);
+    }
+    if (candidates.length || newContent) {
+      const contentUpdate = newContent;
+      await updateLive(
+        d.stores,
+        (current) => {
+          const next = applyVersions(current, candidates);
+          return contentUpdate ? manifestSchema.parse({ ...next, content: contentUpdate }) : next;
+        },
+        confirm ? { confirm } : {},
+      );
+      const names = [...candidates.map((c) => `${c.name}@${c.version}`), ...(contentUpdate ? [`content@${contentUpdate.version}`] : [])];
+      promoted.push(...names);
+      d.log(`promoted ${names.join(', ')} in one manifest update`);
     }
   }
 
   await d.deployWorker();
   d.log('deployed the Worker and shell');
 
-  const settle = d.workerSettle ?? { attempts: 1, delayMs: 0 };
-  for (const part of afterWorker) {
-    const version = versionOf(part);
+  if (afterWorker.length) {
+    const fresh = await readLive(d.stores);
+    if (!fresh) throw new ReleaseError('no live manifest', 'no-live-manifest');
+    const added = afterWorker.map((name) => ({ name, version: versionOf(name) }));
+    await ensureFragments(d.stores, applyVersions(fresh, added));
+    const label = added.map((a) => `${a.name}@${a.version}`).join(', ');
+    const settle = d.workerSettle ?? { attempts: 1, delayMs: 0 };
     for (let attempt = 1; ; attempt++) {
-      try {
-        await promote(d.stores, part as ArtifactName, version, d.smoke);
-        break;
-      } catch (e) {
-        if (!(e instanceof ReleaseError && e.code === 'smoke-failed') || attempt >= settle.attempts) throw e;
-        d.log(`${part}@${version} failed its smoke check while the new Worker rolls out; re-checking in ${settle.delayMs / 1000}s (${attempt}/${settle.attempts})`);
-        await new Promise((resolve) => setTimeout(resolve, settle.delayMs));
-      }
+      const failures = await d.smoke(added, afterWorker);
+      if (!failures.length) break;
+      if (attempt >= settle.attempts) throw smokeFailed(added, failures);
+      d.log(`${label} failed its smoke check while the new Worker rolls out; re-checking in ${settle.delayMs / 1000}s (${attempt}/${settle.attempts})`);
+      await new Promise((resolve) => setTimeout(resolve, settle.delayMs));
     }
-    promoted.push(`${part}@${version}`);
-    d.log(`promoted ${part}@${version}`);
+    await updateLive(d.stores, (current) => applyVersions(current, added), confirm ? { confirm } : {});
+    promoted.push(...added.map((a) => `${a.name}@${a.version}`));
+    d.log(`promoted ${label}`);
+  }
+
+  // Before recording the commit, check that every planned part is live at this run's version. A lost update
+  // (another writer, or a stale read) fails the run here instead of passing silently.
+  if (plan.length) {
+    const lost = (m: DeploymentManifest | null) =>
+      plan.filter((part) => liveVersionOf(m, part) !== versionOf(part)).map((part) => `${part}: expected ${versionOf(part)}, live ${liveVersionOf(m, part) ?? 'none'}`);
+    const { live: final, accepted } = await readLiveUntil(d.stores, (m) => lost(m).length === 0, confirm);
+    if (!accepted) {
+      throw new ReleaseError(
+        `the live manifest lost promoted versions; ${DEPLOY_COMMIT} is unchanged, so the next run promotes them again:\n  - ${lost(final).join('\n  - ')}`,
+        'promotion-lost',
+      );
+    }
+    d.log(`live: ${describeLive(final)}`);
   }
 
   await d.stores.manifests.put(DEPLOY_COMMIT, d.head);
   d.log(`recorded ${DEPLOY_COMMIT} = ${d.head.slice(0, 7)}`);
   return { plan, base, promoted, initialized };
+}
+
+/** The version of `part` in `manifest`, or undefined when absent. */
+function liveVersionOf(manifest: DeploymentManifest | null, part: DeployPart): string | undefined {
+  if (!manifest) return undefined;
+  if (part === 'content') return manifest.content.version;
+  if (part === 'ui') return manifest.ui.version;
+  return manifest.remotes[part]?.version;
+}
+
+function applyVersions(manifest: DeploymentManifest, versions: { name: ArtifactName; version: string }[]): DeploymentManifest {
+  return versions.reduce((m, v) => withVersion(m, v.name, v.version), manifest);
+}
+
+function smokeFailed(candidates: { name: string; version: string }[], failures: string[]): ReleaseError {
+  const label = candidates.map((c) => `${c.name}@${c.version}`).join(', ');
+  return new ReleaseError(`smoke check failed for ${label}; nothing was promoted:\n  - ${failures.join('\n  - ')}`, 'smoke-failed');
+}
+
+function describeLive(m: DeploymentManifest | null): string {
+  if (!m) return '(none)';
+  const remotes = Object.entries(m.remotes).map(([name, r]) => `${name}@${r.version}`);
+  return [`ui@${m.ui.version}`, ...remotes, `content@${m.content.version}`].join(', ');
 }
 
 async function readContentLatest(contentDir: string): Promise<{ version: string; url: string }> {
