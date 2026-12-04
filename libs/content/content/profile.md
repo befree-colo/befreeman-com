@@ -1,7 +1,7 @@
 ---
 name: Brian Freeman
 headline: Principal Software Engineer
-valueStatement: I architect resilient, highly available systems and build web interfaces that are fast, accessible, and localized.
+valueStatement: I architect secure, resilient, highly available full-stack systems ready for AI, and I use AI to design, build and ship them.
 location: Golden, Colorado
 links:
   - { label: LinkedIn, url: "https://www.linkedin.com/in/befreeman/", kind: linkedin }
@@ -16,7 +16,11 @@ certifications:
   - { name: Angular (Advanced), issuer: HackerRank, date: "2025-02" }
   - { name: CSS (Basic), issuer: HackerRank, date: "2025-02" }
 ---
-I'm a principal software engineer with more than two decades of experience architecting and delivering resilient
-on-premise and cloud-based solutions. My expertise spans high-availability systems, multi-system integration,
-advanced event processing, and robust security. I'm known for driving architectural improvements across teams and for
-building user-centric web interfaces that are responsive, accessible, and localized.
+I'm a principal software engineer with more than two decades of experience architecting and delivering secure,
+resilient on-premise and cloud-based systems across the full stack, from highly available, multi-region backends and
+event processing to fast, accessible, localized web interfaces.
+
+Most recently I helped take Syntrix, an AI agent simulation platform, from concept to production in five months. I build
+every day with Claude Code and spec-driven development, using AI agents from first prototype to shipped code.
+
+I'm known for driving architectural improvements across teams and for mentoring engineers around the world.
