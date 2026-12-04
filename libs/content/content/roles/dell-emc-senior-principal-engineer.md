@@ -14,6 +14,7 @@ responsibilities:
   - Architect for PowerProtect Data Manager (PPDM), holding bi-weekly meetings with its teams in Colorado, California, India, and remote
   - Helped rebuild the IDPA event monitoring backend in Java with Akka and RabbitMQ
   - Built Spring Boot services and UI for IDPA and Data Protection Central (DPC)
+  - An early adopter of Java's CompletableFuture, using it heavily on IDPA and DPC along with atomics and concurrent collections
 ---
 I worked with engineers in India and China.
 

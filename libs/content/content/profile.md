@@ -8,6 +8,7 @@ links:
   - { label: GitHub, url: "https://github.com/befree-colo/", kind: github }
 education:
   - { degree: B.S. Computer Science, institution: Metropolitan State University of Denver }
+  - { degree: "Graduate coursework in Computer Science: networking in C/C++ (including a network packet router in C), computer animation, and Android mobile development", institution: University of Colorado Boulder }
 certifications:
   - { name: Certified SAFe 4 Scrum Master, issuer: Scaled Agile, date: "2019-12" }
   - { name: Java (Basic), issuer: HackerRank, date: "2025-02" }

@@ -7,10 +7,15 @@ impact:
   - Partnered with product stakeholders to define requirements and validate user workflows
   - Delivered a multi-region solution from concept to production in 5 months
   - Shipped 10 releases after launch, delivering about 24 field and customer requests
+  - Grew to about 20 brands worldwide, including paid commercial deals
+  - In a UK gaming brand's pilot, agents trained with Syntrix ramped up 3 weeks faster and NPS rose 24 points
 metrics:
   - { label: Concept to production, value: "5 months" }
   - { label: Deployment, value: "Multi-region" }
   - { label: Releases after launch, value: "10" }
+  - { label: Brands, value: "~20" }
+  - { label: Pilot NPS, value: "+24" }
+  - { label: Agent ramp-up, value: "3 weeks faster" }
 caseStudy: syntrix-concept-to-production
 featured: true
 ---
