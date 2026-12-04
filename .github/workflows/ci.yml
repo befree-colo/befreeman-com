@@ -59,7 +59,7 @@ jobs:
       - run: pnpm nx run-many -t lint typecheck test build
       - run: pnpm nx run e2e:e2e
       - run: pnpm nx run e2e:lighthouse
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: e2e-reports
