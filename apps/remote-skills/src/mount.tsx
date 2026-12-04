@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { CareerContentBundle } from '@befreeman/content';
 import { adoptStyles, createShadowStyles } from '@befreeman/design-system';
@@ -17,7 +18,9 @@ export const mount = defineRemote<CareerContentBundle>(async (el, ctx) => {
   const reactRoot = createRoot(el);
   const render = (c: typeof ctx) =>
     reactRoot.render(<SkillsApp content={c.content} bus={c.bus} initialTheme={c.theme} initialSelected={initialSelected} />);
-  render(ctx);
+  // Commit the first render before resolving: React renders asynchronously, and the shell hides the
+  // pre-rendered fallback as soon as mount resolves, so an uncommitted root would collapse the slot for a frame.
+  flushSync(() => render(ctx));
 
   return {
     async unmount() {
