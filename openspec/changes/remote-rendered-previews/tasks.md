@@ -43,6 +43,7 @@
 ## 7. Staging verification
 
 - [ ] 7.1 After merge and the staging deploy, confirm on staging: no-JS `/` and `/patents` contain patents, `/` loads no patents script, a signed preview of a candidate patents version shows its fragments, and a content-only release changes `/patents` without a shell release. Record the results in this file before approving production
+  - 2026-12-04: the content-only release (TODOS-70's `0d58261a9899`) re-rendered `/patents` on staging and production with "Dell Technologies". Still open: the signed-preview check needs a `PREVIEW_SECRET`, and the no-JS and patents-script checks were not re-run
 
 ## Workflow follow-up
 

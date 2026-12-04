@@ -20,7 +20,8 @@
 
 - [x] 3.1 Run `pnpm nx run content:validate`, `pnpm nx test content` and `pnpm nx run content:bundle`; verify all three pass with no new placeholder warnings
 - [x] 3.2 Run the site locally; verify the new achievements and the Syntrix case study render on `/achievements`, the role updates on `/timeline`, the new skills on `/skills`, and "Dell Technologies" in the Dell patents' role lines on `/patents`
-- [ ] 3.3 TODOS-64 check 7.1 (content-only release): from this branch, `publish content` and `promote content` on staging; verify `/patents` serves a re-rendered fragment that shows "Dell Technologies", and that `ui` and every remote kept its version in the staging manifest. Record the result in the TODOS-64 change's 7.1 and in `docs/operations.md`
+- [x] 3.3 TODOS-64 check 7.1 (content-only release): from this branch, `publish content` and `promote content` on staging; verify `/patents` serves a re-rendered fragment that shows "Dell Technologies", and that `ui` and every remote kept its version in the staging manifest. Record the result in the TODOS-64 change's 7.1 and in `docs/operations.md`
+  - 2026-12-04: content `0d58261a9899` is live on staging and production, and `/patents` on both serves a fragment naming "Dell Technologies" (11 times, no "Dell EMC"). The "every other part kept its version" half was not shown cleanly: the CI deploy of `4e74a55` in the same window lost manifest updates (TODOS-72), so staging's versions were mixed until the 2026-12-04 `--all` deploys
 
 ## Workflow follow-up
 
