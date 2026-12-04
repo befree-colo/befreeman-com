@@ -10,8 +10,9 @@ runs:
       shell: bash
       run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-    # Version comes from package.json `packageManager`.
-    - uses: pnpm/action-setup@v4
+    # Version comes from package.json `packageManager`. v5 is v4 on Node.js 24; v6 bootstraps pnpm 11
+    # before switching to our version, and its successor (pnpm/setup) needs pnpm 11, so move with pnpm.
+    - uses: pnpm/action-setup@v5
 
     # Exact version from .nvmrc: deploy.sh refuses a Node that doesn't match it (the image ships its own).
     - uses: actions/setup-node@v5
