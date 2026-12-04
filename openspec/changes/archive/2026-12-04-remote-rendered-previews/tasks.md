@@ -42,8 +42,9 @@
 
 ## 7. Staging verification
 
-- [ ] 7.1 After merge and the staging deploy, confirm on staging: no-JS `/` and `/patents` contain patents, `/` loads no patents script, a signed preview of a candidate patents version shows its fragments, and a content-only release changes `/patents` without a shell release. Record the results in this file before approving production
+- [x] 7.1 After merge and the staging deploy, confirm on staging: no-JS `/` and `/patents` contain patents, `/` loads no patents script, a signed preview of a candidate patents version shows its fragments, and a content-only release changes `/patents` without a shell release. Record the results in this file before approving production
   - 2026-12-04: the content-only release (TODOS-70's `0d58261a9899`) re-rendered `/patents` on staging and production with "Dell Technologies". Still open: the signed-preview check needs a `PREVIEW_SECRET`, and the no-JS and patents-script checks were not re-run
+  - 2026-12-04, accepted as is: on staging and production, no-JS `/` serves the server-rendered patents summary (the three newest patents and "See all patents") and `/patents` all 12 patents with their Google Patents links; `/` loads no patents script, only the patents stylesheet. The signed-preview check was not run by hand because the operators no longer hold `PREVIEW_SECRET`; every CI deploy's smoke check already promotes through signed previews with the stored secret, and they have passed (including the patents promotions at `2fdcae0` and `bbf1b87`). The content-only release check is covered by the note above
 
 ## Workflow follow-up
 

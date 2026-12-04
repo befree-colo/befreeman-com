@@ -11,7 +11,7 @@ The home page, every achievement detail page, and the Patents page SHALL be serv
 
 #### Scenario: Crawler fetches the home page without JavaScript
 - **WHEN** a client without JavaScript requests `/`
-- **THEN** the HTML response contains the profile name, headline, summary, role list, and achievement titles
+- **THEN** the HTML response contains the profile name, headline, summary, role list, achievement titles, and the titles of the patents in the Patents preview
 
 #### Scenario: Crawler fetches an achievement page
 - **WHEN** a client without JavaScript requests `/achievements/<id>`
@@ -20,6 +20,10 @@ The home page, every achievement detail page, and the Patents page SHALL be serv
 #### Scenario: Crawler fetches the Patents page
 - **WHEN** a client without JavaScript requests `/patents`
 - **THEN** the HTML response contains every patent's title, publication number, and Google Patents link
+
+#### Scenario: Content changes without a shell release
+- **WHEN** a new content bundle that adds a patent is promoted and the shell is not rebuilt
+- **THEN** the next HTML response for `/patents` contains the new patent
 
 ### Requirement: Progressive enhancement over pre-rendered content
 When JavaScript runs, interactive remotes SHALL take over their pre-rendered sections without changing the facts shown, and without layout shift beyond the Core Web Vitals "good" CLS threshold.
