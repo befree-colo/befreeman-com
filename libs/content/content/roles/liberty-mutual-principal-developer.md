@@ -8,4 +8,5 @@ summary: Technical lead for the online quoting team, bringing continuous integra
 responsibilities:
   - Served as technical lead for the online quoting continuous development team
   - Built a CI pipeline and championed test-driven development across the department
+  - Ran A/B tests with Adobe Test&Target
 ---

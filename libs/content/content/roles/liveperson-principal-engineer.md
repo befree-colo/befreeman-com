@@ -15,6 +15,7 @@ responsibilities:
   - Built a new public client SDK for a large enterprise customer, working directly with the customer
   - Lead developer and architect of the Conversational Cloud UI component library
   - Worked in React on the Bella project and in React Native on the agent mobile app
+  - Used LaunchDarkly feature flags, and GCP Cloud CDN for both Syntrix and the Conversational Cloud
 ---
 I've been the team lead on most of my projects for more than ten years, working with distributed teams in India,
 Israel, Europe, and China. I mentor engineers on coding best practices and help them set learning plans and training

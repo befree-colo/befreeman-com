@@ -20,10 +20,12 @@ We worked as a small, startup-style team, partnering closely with product leader
 - **Highly available.** I wrote the Helm charts that deploy Syntrix to multiple GKE regions.
 - **The product itself.** I owned the user experience, including the LLM-powered persona assistant, and our team built
   the NestJS library backend that manages personas, scenarios, and simulations.
-- **Tenant management.** Afterwards, I built an internal tenant-management platform on my own in four weeks, for
+- **Tenant management.** Afterwards, at the CTO's request, I built an internal tenant-management platform on my own in four weeks, for
   provisioning tenants and reporting their usage.
 
 ## Outcome
 
 - Syntrix reached production in five months.
 - We shipped 10 releases after launch, delivering about 24 field and customer requests.
+- Syntrix grew to about 20 brands worldwide, including paid commercial deals.
+- In a UK gaming brand's pilot, agents trained with Syntrix ramped up 3 weeks faster and NPS rose 24 points.
