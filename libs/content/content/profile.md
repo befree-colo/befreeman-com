@@ -1,7 +1,7 @@
 ---
 name: Brian Freeman
 headline: Principal Software Engineer
-valueStatement: I architect secure, resilient, highly available full-stack systems ready for AI, and I use AI to design, build and ship them.
+valueStatement: I architect secure, resilient, highly available full-stack systems ready for AI, and I use AI to help design, build, and test them.
 location: Golden, Colorado
 links:
   - { label: LinkedIn, url: "https://www.linkedin.com/in/befreeman/", kind: linkedin }
