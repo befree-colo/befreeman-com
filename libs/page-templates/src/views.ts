@@ -187,11 +187,11 @@ export function skillsList(b: CareerContentBundle): SafeHtml {
 
 export function hero(b: CareerContentBundle): SafeHtml {
   const p = b.profile;
-  return html`<section id="top" class="bf-hero relative isolate overflow-hidden py-24 sm:py-32" aria-labelledby="hero-name">
-    <div class="bf-hero-glow pointer-events-none absolute inset-0 -z-10" aria-hidden="true"></div>
+  return html`<section id="top" class="bf-hero relative isolate overflow-x-visible overflow-y-clip py-24 sm:py-32" aria-labelledby="hero-name">
+    <div class="bf-hero-glow pointer-events-none absolute inset-y-0 -z-10" aria-hidden="true"></div>
     <p class="font-mono text-sm uppercase tracking-[0.25em] text-accent motion-safe:animate-fade">${p.headline}</p>
     <h1 id="hero-name" class="mt-4 font-display text-5xl font-bold motion-safe:animate-rise">${p.name}</h1>
-    <p class="mt-6 max-w-2xl text-xl text-ink-muted sm:text-2xl">${p.valueStatement}</p>
+    <p class="mt-6 max-w-3xl text-xl text-ink-muted sm:text-2xl">${p.valueStatement}</p>
     <div class="mt-10 flex flex-wrap gap-4">
       <a class="bf-cta inline-flex items-center rounded-pill bg-accent px-7 py-3.5 font-display text-lg font-semibold text-accent-ink no-underline shadow-md" href="/achievements">See my achievements</a>
       <a class="bf-cta inline-flex items-center rounded-pill bg-surface-raised px-7 py-3.5 font-display text-lg font-semibold text-ink no-underline ring-1 ring-border" href="#contact" data-contact-trigger>Get in touch</a>
@@ -204,20 +204,20 @@ export function routeView(route: RouteMatch, b: CareerContentBundle): SafeHtml {
   switch (route.kind) {
     case 'home':
       return html`${hero(b)}
-        <section id="achievements" class="py-20" aria-labelledby="achievements-heading">
+        <section id="achievements" class="py-10" aria-labelledby="achievements-heading">
           ${sectionHead('achievements-heading', 'Selected work', 'Achievements', 'Outcomes I delivered, with the evidence behind them.')}
           ${slot('achievements', achievementsList(b, { featuredOnly: true }))}
           <p class="mt-8"><a href="/achievements">See all achievements →</a></p>
         </section>
-        <section id="timeline" class="py-20" aria-labelledby="timeline-heading">
+        <section id="timeline" class="py-10" aria-labelledby="timeline-heading">
           ${sectionHead('timeline-heading', 'Career', 'Timeline', 'The roles that shaped how I build software.')}
           ${slot('timeline', timelineList(b))}
         </section>
-        <section id="skills" class="py-20" aria-labelledby="skills-heading">
+        <section id="skills" class="py-10" aria-labelledby="skills-heading">
           ${sectionHead('skills-heading', 'Toolbox', 'Skills', 'What I work with, and where I have proven it.')}
           ${slot('skills', skillsList(b))}
         </section>
-        <section id="patents" class="py-20">${slot('patents', html``, undefined, 'summary')}</section>`;
+        <section id="patents" class="py-10">${slot('patents', html``, undefined, 'summary')}</section>`;
     case 'achievements':
       return route.subPath
         ? html`<div class="py-16">${slot('achievements', achievementDetail(b, route.subPath))}</div>`
