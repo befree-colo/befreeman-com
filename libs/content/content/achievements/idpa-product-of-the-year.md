@@ -2,7 +2,7 @@
 title: IDPA primary UI - Product of the Year
 summary: Lead developer for the Integrated Data Protection Appliance's primary UI, which helped the product win Product of the Year.
 role: dell-emc-senior-principal-engineer
-skills: [agile, javascript, stream-processing, angular, spring-boot, rabbitmq, actor-model, akka, java, java-concurrency]
+skills: [agile, javascript, stream-processing, angular, spring-boot, rabbitmq, actor-model, akka, java, java-concurrency, ci-cd, jenkins]
 impact:
   - Designed and built a user-customizable dashboard that an external analyst called "Mind Blowing"
   - Contributed to the product winning "Product of the Year"

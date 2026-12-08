@@ -2,7 +2,7 @@
 title: Multi-tenant authentication and multi-region deployment for Syntrix
 summary: Designed Syntrix's tenant-based authentication and wrote the Helm charts that deploy it to multiple GKE regions with high availability.
 role: liveperson-principal-engineer
-skills: [auth0, oauth-oidc, helm, gke, gcp-cloud-cdn, couchbase, nestjs, opentelemetry, grafana, sentry, high-availability]
+skills: [auth0, oauth-oidc, helm, gke, gcp-cloud-cdn, couchbase, nestjs, opentelemetry, grafana, sentry, high-availability, ci-cd, gitlab]
 impact:
   - Tenant-based multi-tenant authentication with Auth0 (OAuth2/OIDC) for both user and machine-to-machine access
   - Highly available deployment to multiple GKE regions from Helm charts I wrote

@@ -70,7 +70,8 @@ categories:
       - { id: docker, name: Docker, proficiency: 3 }
       - { id: elastic, name: Elastic, proficiency: 3 }
       - { id: git, name: Git, proficiency: 5 }
-      - { id: gitlab, name: GitLab, proficiency: 4 }
+      - { id: github, name: "GitHub (incl. Actions)", proficiency: 4 }
+      - { id: gitlab, name: "GitLab (incl. CI/CD)", proficiency: 4 }
       - { id: gcp, name: Google Cloud Platform (GCP), proficiency: 3 }
       - { id: gcp-cloud-cdn, name: GCP Cloud CDN, proficiency: 3 }
       - { id: gke, name: "Google Kubernetes Engine (GKE)", proficiency: 3 }
