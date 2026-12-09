@@ -39,7 +39,6 @@
     content: '';
     position: absolute;
     transform: translate(-50%, -50%);
-    will-change: transform;
   }
   .bf-hero-glow::before {
     left: calc(50% + min(35vw, 25rem));
@@ -57,6 +56,10 @@
   }
   @media (prefers-reduced-motion: no-preference) {
     /* Different lengths keep the two glows out of step. */
+    .bf-hero-glow::before,
+    .bf-hero-glow::after {
+      will-change: transform;
+    }
     .bf-hero-glow::before {
       animation: bf-glow-a 14s ease-in-out infinite alternate;
     }
@@ -145,7 +148,8 @@
   }
 }
 
-/* Hero glow animation: a size factor and an offset per glow, registered so they interpolate. */
+/* Hero glow animation: each glow layer drifts and resizes through transform alone. The
+   translate(-50%, -50%) in every frame keeps the layer centred on its left/top anchor. */
 @keyframes bf-glow-a {
   0% {
     transform: translate(-50%, -50%) scale(1);
