@@ -400,6 +400,15 @@
             },
             {
               "kind": "field",
+              "name": "countNounOne",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The singular of `count-noun`, read after a count of one, e.g. \"achievement\". Omitted, `count-noun` is used.",
+              "attribute": "count-noun-one"
+            },
+            {
+              "kind": "field",
               "name": "emptyLabel",
               "type": {
                 "text": "string"
@@ -470,7 +479,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "void"
+                  "text": "Promise<void>"
                 }
               },
               "parameters": [
@@ -480,7 +489,8 @@
                     "text": "string"
                   }
                 }
-              ]
+              ],
+              "description": "Remove one selected value, then keep keyboard focus in the picker, since the button that had it is gone:\nthe next remove button, else Clear; if nothing is left selected, the first inline chip, else More."
             },
             {
               "kind": "method",
@@ -488,9 +498,20 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "void"
+                  "text": "Promise<void>"
                 }
               }
+            },
+            {
+              "kind": "method",
+              "name": "firstControl",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "HTMLElement | null"
+                }
+              },
+              "description": "The first inline chip's button, else the More button."
             },
             {
               "kind": "method",
@@ -616,6 +637,14 @@
               },
               "description": "Read after each count by screen readers, e.g. \"achievements\". Omitted, the count reads as a bare number.",
               "fieldName": "countNoun"
+            },
+            {
+              "name": "count-noun-one",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The singular of `count-noun`, read after a count of one, e.g. \"achievement\". Omitted, `count-noun` is used.",
+              "fieldName": "countNounOne"
             },
             {
               "name": "empty-label",

@@ -192,7 +192,8 @@ test.describe('achievements remote (Angular) in the composed site', () => {
     const used = bundle.skills.filter((s) => !top.has(s.id) && bundle.achievements.some((a) => a.skills.includes(s.id)));
     const outside = used[0]!;
     await search.fill(outside.name);
-    const outsideLabel = `${outside.name}, ${bundle.achievements.filter((a) => a.skills.includes(outside.id)).length} achievements`;
+    const outsideCount = bundle.achievements.filter((a) => a.skills.includes(outside.id)).length;
+    const outsideLabel = `${outside.name}, ${outsideCount} ${outsideCount === 1 ? 'achievement' : 'achievements'}`;
     // The picker's panel is in its shadow root; Playwright's locators pierce it.
     await live.locator('bf-chip-picker #panel').getByRole('button', { name: outsideLabel, exact: true }).click();
     await expect(page).toHaveURL(`/achievements?tech=${outside.id}`);

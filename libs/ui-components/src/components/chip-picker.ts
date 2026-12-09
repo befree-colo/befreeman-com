@@ -55,6 +55,8 @@ export class BfChipPicker extends BfElement {
   @property({ attribute: 'clear-label' }) clearLabel = 'Clear';
   /** Read after each count by screen readers, e.g. "achievements". Omitted, the count reads as a bare number. */
   @property({ attribute: 'count-noun' }) countNoun: string | undefined;
+  /** The singular of `count-noun`, read after a count of one, e.g. "achievement". Omitted, `count-noun` is used. */
+  @property({ attribute: 'count-noun-one' }) countNounOne: string | undefined;
   @property({ attribute: 'empty-label' }) emptyLabel = 'No matches';
 
   @state() private panelOpen = false;
@@ -80,12 +82,29 @@ export class BfChipPicker extends BfElement {
     this.emit(has ? this.selected.filter((v) => v !== value) : [...this.selected, value]);
   };
 
-  private removeValue(value: string): void {
+  /**
+   * Remove one selected value, then keep keyboard focus in the picker, since the button that had it is gone:
+   * the next remove button, else Clear; if nothing is left selected, the first inline chip, else More.
+   */
+  private async removeValue(value: string): Promise<void> {
+    const index = this.selected.indexOf(value);
     this.emit(this.selected.filter((v) => v !== value));
+    await this.updateComplete;
+    const removeButtons = [...this.renderRoot.querySelectorAll<HTMLButtonElement>('[data-value] > button')];
+    (removeButtons[index] ?? this.renderRoot.querySelector<HTMLButtonElement>('#clear') ?? this.firstControl())?.focus();
   }
 
-  private clear(): void {
-    if (this.selected.length) this.emit([]);
+  private async clear(): Promise<void> {
+    if (!this.selected.length) return;
+    this.emit([]);
+    await this.updateComplete;
+    this.firstControl()?.focus();
+  }
+
+  /** The first inline chip's button, else the More button. */
+  private firstControl(): HTMLElement | null {
+    const chip = this.renderRoot.querySelector('bf-chip');
+    return chip?.shadowRoot?.querySelector('button') ?? this.moreButton;
   }
 
   private async openPanel(): Promise<void> {
@@ -133,7 +152,8 @@ export class BfChipPicker extends BfElement {
   private chip(o: ChipPickerOption) {
     const selected = live(this.selected.includes(o.value));
     if (o.count === undefined) return html`<bf-chip interactive .value=${o.value} .selected=${selected}>${o.label}</bf-chip>`;
-    const name = `${o.label}, ${o.count}${this.countNoun ? ` ${this.countNoun}` : ''}`;
+    const noun = o.count === 1 && this.countNounOne ? this.countNounOne : this.countNoun;
+    const name = `${o.label}, ${o.count}${noun ? ` ${noun}` : ''}`;
     return html`<bf-chip interactive .value=${o.value} .selected=${selected}
       ><span class="sr-only">${name}</span><span aria-hidden="true">${o.label} <span class="font-normal opacity-80">${o.count}</span></span></bf-chip
     >`;
@@ -152,7 +172,7 @@ export class BfChipPicker extends BfElement {
               id="more"
               type="button"
               class=${LINK}
-              aria-controls="panel"
+              aria-controls=${this.panelOpen ? 'panel' : nothing}
               aria-expanded=${this.panelOpen ? 'true' : 'false'}
               @click=${() => (this.panelOpen ? this.closePanel() : this.openPanel())}
             >
@@ -171,13 +191,13 @@ export class BfChipPicker extends BfElement {
                   type="button"
                   class="inline-flex size-5 cursor-pointer items-center justify-center rounded-pill hover:bg-accent-ink/20"
                   aria-label="Remove ${label}"
-                  @click=${() => this.removeValue(v)}
+                  @click=${() => void this.removeValue(v)}
                 >
                   <span aria-hidden="true">×</span>
                 </button></span
               >`;
             })}
-            <button id="clear" type="button" class="ml-1 cursor-pointer text-sm font-semibold text-accent underline" @click=${() => this.clear()}>
+            <button id="clear" type="button" class="ml-1 cursor-pointer text-sm font-semibold text-accent underline" @click=${() => void this.clear()}>
               ${this.clearLabel}
             </button>
           </div>`

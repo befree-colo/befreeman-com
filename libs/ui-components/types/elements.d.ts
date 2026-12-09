@@ -38,6 +38,7 @@ export interface BfChipPickerProps {
   selectedLabel?: string;
   clearLabel?: string;
   countNoun?: string;
+  countNounOne?: string;
   emptyLabel?: string;
 }
 

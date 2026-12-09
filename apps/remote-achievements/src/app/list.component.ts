@@ -15,6 +15,7 @@ import { STORE } from './store';
           more-label="More technologies"
           search-label="Search technologies"
           count-noun="achievements"
+          count-noun-one="achievement"
           empty-label="No technologies match"
           [options]="store.pickerOptions()"
           [inline]="store.pickerInline()"

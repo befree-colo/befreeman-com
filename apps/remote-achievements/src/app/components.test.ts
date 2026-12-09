@@ -182,6 +182,7 @@ describe('technology filter', () => {
     expect(p.getAttribute('label')).toBe('Technology');
     expect(p.getAttribute('more-label')).toBe('More technologies');
     expect(p.getAttribute('count-noun')).toBe('achievements');
+    expect(p.getAttribute('count-noun-one')).toBe('achievement');
   });
 
   it('selects from ?tech=a,b, reading an encoded comma, de-duplicating, and ignoring unknown ids', async () => {

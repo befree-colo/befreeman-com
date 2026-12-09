@@ -51,7 +51,8 @@ achievements remote binds `selected` from the URL-derived store, so the URL stay
 - **`selected`** (property): the selected values, in selection order.
 - **Wording attributes**, all with English defaults: `label` ("Filter"), `more-label` ("More"), `search-label`
   ("Search"), `selected-label` ("Selected"), `clear-label` ("Clear"), `count-noun` (e.g. "achievements"; omitted, the
-  count reads as a bare number), `empty-label` ("No matches").
+  count reads as a bare number), `count-noun-one` (the singular, e.g. "achievement", read after a count of one),
+  `empty-label` ("No matches").
 - **Event:** `bf-change` → `ChipPickerChangeDetail { selected: string[] }`, bubbling and composed like `bf-toggle`.
 
 Arrays go in as properties, which Angular (`[options]`), Vue (`:options` / `.prop`) and React 19 all set on custom
@@ -65,9 +66,11 @@ elements. The README gets a usage snippet per framework, which `nx typecheck ui-
 ### Inside the picker: reuse `bf-chip`, an inline disclosure panel
 
 The inline chips and the panel's options are `bf-chip interactive` elements in the picker's shadow root, so the look
-and `aria-pressed` semantics match the rest of the site. The "More (N)" button is a native `<button aria-expanded
-aria-controls>`. The panel holds a labelled `<input type="search">` and one `<section aria-labelledby>` per group.
-Opening it moves focus to the search box. Escape, or the button again, closes it and returns focus to the button (Lit's
+and `aria-pressed` semantics match the rest of the site. The "More (N)" button is a native `<button aria-expanded>`,
+with `aria-controls` naming the panel while it's open. The panel holds a labelled `<input type="search">` and one `<section aria-labelledby>` per group.
+Opening it moves focus to the search box. Remove moves focus to the next remove button, else Clear; Clear, or
+removing the last selection, moves it to the first inline chip, else the More button, so focus never drops to the
+page. Escape, or the button again, closes it and returns focus to the button (Lit's
 `updateComplete` sequences the focus after render). The search text is internal state and is cleared on close.
 
 *Alternatives:*

@@ -57,9 +57,13 @@ The shared chip picker SHALL be operable by keyboard and screen readers: its con
 - **WHEN** the panel is open and the visitor presses Escape
 - **THEN** the panel closes and focus returns to the "More" button
 
+#### Scenario: Focus stays in the picker after removing
+- **WHEN** a keyboard user activates a selected chip's remove button, or Clear
+- **THEN** focus moves to the next remove button, or Clear, or, when nothing is left selected, the first inline chip, and never falls back to the start of the page
+
 #### Scenario: Names for counts and remove buttons
 - **WHEN** an assistive technology reads an option with a count, or a selected chip's remove button
-- **THEN** it hears the label with the count and the host's count noun (for example "Vue, 6 achievements"), and "Remove" followed by the label
+- **THEN** it hears the label with the count and the host's count noun, singular for a count of one (for example "Vue, 6 achievements" and "Akka, 1 achievement"), and "Remove" followed by the label
 
 #### Scenario: No accessibility violations
 - **WHEN** the automated accessibility check runs on the component catalog, including an open picker panel, in light and in dark mode

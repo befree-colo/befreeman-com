@@ -14,7 +14,7 @@ export function loadBundle(): CareerContentBundle {
 
 /**
  * The achievements filter's short list: used technologies by achievement count (descending), ties in skills
- * list order, the first 8. Each chip's accessible name is `<name>, <count> achievements`.
+ * list order, the first 8. Each chip's accessible name is `<name>, <count> achievements` (`achievement` for one).
  */
 export function topTechs(bundle: CareerContentBundle): { id: string; name: string; count: number; label: string }[] {
   const count = (id: string) => bundle.achievements.filter((a) => a.skills.includes(id)).length;
@@ -23,7 +23,7 @@ export function topTechs(bundle: CareerContentBundle): { id: string; name: strin
     .filter((t) => t.count > 0)
     .sort((a, b) => b.count - a.count)
     .slice(0, 8)
-    .map((t) => ({ ...t, label: `${t.name}, ${t.count} achievements` }));
+    .map((t) => ({ ...t, label: `${t.name}, ${t.count} ${t.count === 1 ? 'achievement' : 'achievements'}` }));
 }
 
 /** Collects console errors and page errors; tests assert it stays empty. */

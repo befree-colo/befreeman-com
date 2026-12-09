@@ -176,6 +176,32 @@ describe('bf-chip-picker', () => {
     expect(chipButton(chips(inlineRow(el))[1]!).getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('reads a count of one with the singular noun', async () => {
+    await picker({ options: [...OPTIONS, { value: 'akka', label: 'Akka', count: 1, group: 'tools' }], inline: ['akka', 'vue'] });
+    const el = document.querySelector<BfChipPicker>('bf-chip-picker')!;
+    el.setAttribute('count-noun-one', 'achievement');
+    await settleAll(el);
+    await expect.element(page.getByRole('button', { name: 'Akka, 1 achievement', exact: true })).toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: 'Vue, 6 achievements', exact: true })).toBeInTheDocument();
+  });
+
+  it('keeps focus in the picker after Remove and Clear', async () => {
+    const { el } = await picker({ selected: ['aws', 'ts', 'vue'] });
+    const removeButton = (label: string) => shadow(el, `button[aria-label="Remove ${label}"]`);
+    removeButton('TypeScript').focus();
+    await userEvent.keyboard('{Enter}');
+    await settleAll(el);
+    expect(deepActiveElement()).toBe(removeButton('Vue'));
+    await userEvent.keyboard('{Enter}');
+    await settleAll(el);
+    // The last remove button went: focus moves on to Clear.
+    expect(deepActiveElement()).toBe(shadow(el, '#clear'));
+    await userEvent.keyboard('{Enter}');
+    await settleAll(el);
+    // Nothing selected, so the Selected line is gone: focus goes to the first inline chip.
+    expect(deepActiveElement()).toBe(chipButton(chips(inlineRow(el))[0]!));
+  });
+
   it('Remove deselects one option and Clear deselects every option', async () => {
     const { el, events } = await picker({ selected: ['aws', 'ts', 'vue'] });
     shadow(el, 'button[aria-label="Remove TypeScript"]').click();
@@ -231,12 +257,13 @@ describe('bf-chip-picker', () => {
   it('opening moves focus to the search box; Escape closes and returns focus to the button', async () => {
     const { el } = await picker();
     const button = more(el);
-    expect(button.getAttribute('aria-controls')).toBe('panel');
+    expect(button.hasAttribute('aria-controls')).toBe(false);
     expect(button.getAttribute('aria-expanded')).toBe('false');
     button.focus();
     await userEvent.keyboard('{Enter}');
     await settleAll(el);
     expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(button.getAttribute('aria-controls')).toBe('panel');
     expect(deepActiveElement()).toBe(shadow(el, '#search'));
     await userEvent.keyboard('{Escape}');
     await settleAll(el);

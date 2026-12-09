@@ -107,10 +107,6 @@ export class AchievementsStore {
     return all.filter((a) => (techs.length === 0 || techs.some((t) => a.skills.includes(t))) && (!role || a.role === role));
   });
 
-  isTechSelected(id: string): boolean {
-    return this.selectedTechs().includes(id);
-  }
-
   /**
    * The technology chips a list card shows: at most `CARD_CHIP_LIMIT`, with the selected technologies it has
    * first (in the card's own order) so a filtered card always shows why it matched. `more` counts the rest
@@ -152,21 +148,6 @@ export class AchievementsStore {
   /** Set or clear the role filter. */
   setRole(value: string | null): void {
     this.writeQuery((q) => (value ? q.set('role', value) : q.delete('role')));
-  }
-
-  /** Add a technology to the selection, or remove it if it's already selected. */
-  toggleTech(id: string): void {
-    this.selectTech(id, !this.isTechSelected(id));
-  }
-
-  /** Add (`on`) or remove a technology; a no-op when it's already in that state. */
-  selectTech(id: string, on: boolean): void {
-    if (on === this.isTechSelected(id)) return;
-    this.setTechs(on ? [...this.selectedTechs(), id] : this.selectedTechs().filter((t) => t !== id));
-  }
-
-  removeTech(id: string): void {
-    this.setTechs(this.selectedTechs().filter((t) => t !== id));
   }
 
   /** Remove every technology and role filter. */
