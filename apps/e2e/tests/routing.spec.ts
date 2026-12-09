@@ -183,7 +183,7 @@ test.describe('achievements remote (Angular) in the composed site', () => {
     await page.goto('/achievements');
     await waitForShell(page);
     const live = page.locator('.bf-remote-host[data-remote="achievements"]');
-    const more = live.getByRole('button', { name: /^More technologies \(\d+\)$/ });
+    const more = live.getByRole('button', { name: 'More technologies', exact: true });
     await more.click();
     await expect(more).toHaveAttribute('aria-expanded', 'true');
     const search = live.getByRole('searchbox', { name: 'Search technologies' });

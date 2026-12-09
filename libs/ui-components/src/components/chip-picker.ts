@@ -26,11 +26,11 @@ export interface ChipPickerChangeDetail {
 }
 
 const LABEL = 'font-mono text-xs uppercase tracking-widest text-ink-muted';
-const LINK = 'inline-flex items-center rounded-pill px-3 py-1 text-sm font-semibold text-accent underline-offset-4 hover:underline';
+const LINK = 'inline-flex cursor-pointer items-center rounded-pill px-3 py-1 text-sm font-semibold text-accent underline-offset-4 hover:underline';
 
 /**
  * @tagname bf-chip-picker
- * Multi-select chip filter. The options named in `inline` show as toggle chips; a "More (N)" button opens a panel
+ * Multi-select chip filter. The options named in `inline` show as toggle chips; a "More" button opens a panel
  * listing every option under its group, with a search box. Selected options show in a "Selected" line with a remove
  * button each and Clear. The picker updates its own `selected` when the visitor acts and fires `bf-change`; setting
  * `selected` from the host fires nothing.
@@ -176,7 +176,7 @@ export class BfChipPicker extends BfElement {
               aria-expanded=${this.panelOpen ? 'true' : 'false'}
               @click=${() => (this.panelOpen ? this.closePanel() : this.openPanel())}
             >
-              ${this.moreLabel} (${moreCount})
+              ${this.moreLabel}
             </button>`
           : nothing}
       </div>

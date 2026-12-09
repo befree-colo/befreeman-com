@@ -7,7 +7,7 @@ Shared UI components as framework-agnostic **custom elements** (built with Lit).
 | `<bf-button>` | button, or link when `href` is set | `variant` (`primary`\|`secondary`\|`ghost`), `size` (`sm`\|`md`\|`lg`), `href`, `target`, `disabled`, `type`, `label` | native `click` |
 | `<bf-card>` | content container, or link card with `href` | `variant` (`raised`\|`outline`\|`glow`), `href`, `highlighted` | none |
 | `<bf-chip>` | tag, or toggle chip with `interactive` | `interactive`, `selected`, `value` | `bf-toggle` → `{ selected, value }` |
-| `<bf-chip-picker>` | multi-select chip filter: inline chips, a "More (N)" panel with groups and search, a Selected line with Remove and Clear | `options` (`{ value, label, count?, group? }[]`), `inline` (values shown as chips; unset = all, no panel), `groups` (`{ id, label }[]`), `selected`; wording: `label`, `more-label`, `search-label`, `selected-label`, `clear-label`, `count-noun`, `count-noun-one` (singular, for a count of 1), `empty-label` | `bf-change` → `{ selected }` |
+| `<bf-chip-picker>` | multi-select chip filter: inline chips, a "More" panel with groups and search, a Selected line with Remove and Clear | `options` (`{ value, label, count?, group? }[]`), `inline` (values shown as chips; unset = all, no panel), `groups` (`{ id, label }[]`), `selected`; wording: `label`, `more-label`, `search-label`, `selected-label`, `clear-label`, `count-noun`, `count-noun-one` (singular, for a count of 1), `empty-label` | `bf-change` → `{ selected }` |
 | `<bf-dialog>` | modal on native `<dialog>` | `open`, `close-label`; methods `show()` / `close()` | `bf-close` |
 | `<bf-theme-toggle>` | light/dark switch (reports only; the shell applies it) | `theme` (`light`\|`dark`), `label` | `bf-theme-change` → `{ theme }` |
 

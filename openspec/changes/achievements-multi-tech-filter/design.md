@@ -66,7 +66,7 @@ elements. The README gets a usage snippet per framework, which `nx typecheck ui-
 ### Inside the picker: reuse `bf-chip`, an inline disclosure panel
 
 The inline chips and the panel's options are `bf-chip interactive` elements in the picker's shadow root, so the look
-and `aria-pressed` semantics match the rest of the site. The "More (N)" button is a native `<button aria-expanded>`,
+and `aria-pressed` semantics match the rest of the site. The "More" button is a native `<button aria-expanded>`,
 with `aria-controls` naming the panel while it's open. The panel holds a labelled `<input type="search">` and one `<section aria-labelledby>` per group.
 Opening it moves focus to the search box. Remove moves focus to the next remove button, else Clear; Clear, or
 removing the last selection, moves it to the first inline chip, else the More button, so focus never drops to the
@@ -110,8 +110,12 @@ It adds `pickerOptions` (every used technology with its count and category, in s
 ## Risks / Trade-offs
 
 - [An achievements release that uses `bf-chip-picker` running against an older `ui` leaves the element un-upgraded,
-  and the Technology filter disappears] → Release `ui` to staging and production first, and roll back in the reverse
-  order (achievements, then `ui`). The tasks check the staging manifest's `ui` version before promoting achievements.
+  and the Technology filter disappears] → Release `ui` to staging and production first. The tasks check the staging
+  manifest's `ui` version before promoting achievements.
+- [The shell waits for `bf-chip-picker` like every other tag, so rolling `ui` back below this release leaves every
+  section on its pre-rendered fallback] → Accepted: `ui` can't be rolled back below this release. docs/operations.md
+  says so under "Roll back", and the shell's `UI_TAGS` comment points there. Roll the achievements remote back on its
+  own if needed.
 - [Adding the tag to `TAGS` makes the shell wait for it] → It ships in the same `ui.js`, so it's defined in the same
   tick as the other tags.
 - [The e2e tests click technology chips by accessible name, which now includes the count and lives inside the picker's
@@ -126,5 +130,14 @@ It adds `pickerOptions` (every used technology with its count and category, in s
 2. Publish and promote `ui` on staging, then the achievements remote. Check the filter on staging.
 3. With approval, promote both to production in the same order.
 
+`ui` can't be rolled back below this release afterwards (see Risks).
+
 Old `?tech=<id>` links keep working, so nothing needs migrating. A multi-technology link opened on an older achievements
 remote shows the empty state with "Clear filters", because the old version reads `a,b` as one unknown id.
+
+## Future Enhancements
+
+- **Close the panel when the More button goes away.** If a host changes `options` or `inline` while the panel is open
+  so that every option is inline, the button disappears and the panel stays open with nothing to close it but Escape.
+  The achievements remote never does this (its options don't change after mount). A fix would close the panel in
+  `willUpdate` when nothing is left for it.

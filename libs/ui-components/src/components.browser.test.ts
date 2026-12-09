@@ -119,7 +119,7 @@ describe('bf-chip-picker', () => {
     const { el } = await picker({ inline: ['vue', 'ts'] });
     expect(chips(inlineRow(el)).map((c) => c.value)).toEqual(['vue', 'ts']);
     expect(inlineRow(el).textContent).toContain('6');
-    expect(more(el).textContent!.trim()).toBe('More technologies (3)');
+    expect(more(el).textContent!.trim()).toBe('More technologies');
   });
 
   it('shows every option inline and no More button when inline is unset', async () => {

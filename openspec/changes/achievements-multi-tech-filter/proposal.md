@@ -17,7 +17,7 @@ Owned by **`libs/ui-components`** (the shared design-system components) and the 
 
 - **New shared component `bf-chip-picker`** in `libs/ui-components`, framework-agnostic like the other `bf-` components:
   - shows the options the host chooses as inline toggle chips, with an optional count on each;
-  - a **"More (N)"** button opens a panel with every option under its group heading, plus a search box that narrows
+  - a **"More"** button opens a panel with every option under its group heading, plus a search box that narrows
     the list as you type;
   - **several options can be selected**, and selected options appear as **removable chips** in a "Selected" line,
     with a **Clear** action that empties the selection;
