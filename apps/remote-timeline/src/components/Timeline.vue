@@ -9,6 +9,11 @@ const store = inject(STORE)!;
 
 <template>
   <div class="text-ink" :data-mode="store.state.mode">
+    <header class="mb-10 max-w-3xl">
+      <p class="mb-3 font-mono text-sm uppercase tracking-[0.2em] text-accent">Career</p>
+      <h1 id="timeline-heading" class="font-display text-4xl font-bold">Timeline</h1>
+      <p class="mt-4 text-lg text-ink-muted">The roles that shaped how I build software.</p>
+    </header>
     <div class="mb-6 flex justify-end">
       <div class="inline-flex rounded-pill bg-surface-sunken p-1 ring-1 ring-border" role="group" aria-label="Timeline display">
         <button

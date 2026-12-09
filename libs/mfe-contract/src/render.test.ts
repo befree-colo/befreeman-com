@@ -64,9 +64,9 @@ describe('fragmentEnvelope', () => {
 });
 
 describe('REMOTE_RENDERED', () => {
-  it('starts with the patents pilot only', () => {
-    expect(isRemoteRendered('patents')).toBe(true);
-    expect(isRemoteRendered('timeline')).toBe(false);
+  it('covers patents, timeline and skills; achievements still ships a fallback', () => {
+    for (const name of ['patents', 'timeline', 'skills']) expect(isRemoteRendered(name)).toBe(true);
+    expect(isRemoteRendered('achievements')).toBe(false);
   });
 });
 

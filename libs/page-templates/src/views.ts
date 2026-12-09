@@ -139,52 +139,6 @@ export function achievementDetail(b: CareerContentBundle, id: string): SafeHtml 
   </article>`;
 }
 
-export function timelineList(b: CareerContentBundle): SafeHtml {
-  const byRole = new Map<string, Achievement[]>();
-  for (const a of b.achievements) byRole.set(a.role, [...(byRole.get(a.role) ?? []), a]);
-  return html`<ol class="relative space-y-10 border-l-2 border-border pl-8">
-    ${b.roles.map(
-      (r) => html`<li id="${r.id}" class="relative">
-        <span class="absolute top-1.5 -left-[2.6rem] size-4 rounded-pill bg-accent ring-4 ring-surface" aria-hidden="true"></span>
-        <p class="font-mono text-sm text-ink-muted">${formatYearMonth(r.start)} – ${formatYearMonth(r.end)}</p>
-        <h3 class="mt-1 font-display text-2xl font-bold">${r.title}</h3>
-        <p class="text-lg text-accent">${r.company}</p>
-        <p class="mt-3 text-ink-muted">${r.summary}</p>
-        <ul class="mt-3 list-disc space-y-1 pl-6">
-          ${r.responsibilities.map((x) => html`<li>${x}</li>`)}
-        </ul>
-        ${(byRole.get(r.id) ?? []).length
-          ? html`<p class="mt-4 text-sm font-semibold">Achievements</p>
-              <ul class="mt-2 space-y-1">
-                ${(byRole.get(r.id) ?? []).map((a) => html`<li><a href="/achievements/${a.id}">${a.title}</a></li>`)}
-              </ul>`
-          : ''}
-      </li>`,
-    )}
-  </ol>`;
-}
-
-export function skillsList(b: CareerContentBundle): SafeHtml {
-  const skills = skillById(b);
-  return html`<div class="grid gap-8 sm:grid-cols-2">
-    ${b.skillCategories.map(
-      (c) => html`<section aria-labelledby="skills-${c.id}">
-        <h3 id="skills-${c.id}" class="font-display text-xl font-bold">${c.name}</h3>
-        <ul class="mt-4 space-y-3">
-          ${c.skills.map((id) => {
-            const s = skills.get(id);
-            if (!s) return '';
-            return html`<li id="${s.id}" class="flex items-center justify-between gap-4">
-              <span>${s.name}</span>
-              <span class="font-mono text-sm text-ink-muted" aria-label="Proficiency ${s.proficiency} of 5">${'●'.repeat(s.proficiency)}${'○'.repeat(5 - s.proficiency)}</span>
-            </li>`;
-          })}
-        </ul>
-      </section>`,
-    )}
-  </div>`;
-}
-
 export function hero(b: CareerContentBundle): SafeHtml {
   const p = b.profile;
   return html`<section id="top" class="bf-hero relative isolate overflow-x-visible overflow-y-clip py-24 sm:py-32" aria-labelledby="hero-name">
@@ -209,14 +163,8 @@ export function routeView(route: RouteMatch, b: CareerContentBundle): SafeHtml {
           ${slot('achievements', achievementsList(b, { featuredOnly: true }))}
           <p class="mt-8"><a href="/achievements">See all achievements →</a></p>
         </section>
-        <section id="timeline" class="py-10" aria-labelledby="timeline-heading">
-          ${sectionHead('timeline-heading', 'Career', 'Timeline', 'The roles that shaped how I build software.')}
-          ${slot('timeline', timelineList(b))}
-        </section>
-        <section id="skills" class="py-10" aria-labelledby="skills-heading">
-          ${sectionHead('skills-heading', 'Toolbox', 'Skills', 'What I work with, and where I have proven it.')}
-          ${slot('skills', skillsList(b))}
-        </section>
+        <section id="timeline" class="py-10">${slot('timeline', html``, undefined, 'summary')}</section>
+        <section id="skills" class="py-10">${slot('skills', html``, undefined, 'summary')}</section>
         <section id="patents" class="py-10">${slot('patents', html``, undefined, 'summary')}</section>`;
     case 'achievements':
       return route.subPath
@@ -226,15 +174,11 @@ export function routeView(route: RouteMatch, b: CareerContentBundle): SafeHtml {
             ${slot('achievements', achievementsList(b))}
           </div>`;
     case 'timeline':
-      return html`<div class="py-16">
-        ${sectionHead('timeline-heading', 'Career', 'Timeline', 'The roles that shaped how I build software.', 1)}
-        ${slot('timeline', timelineList(b))}
-      </div>`;
+      // Remote-rendered: the timeline remote supplies the heading and roles.
+      return html`<div class="py-16">${slot('timeline', html``)}</div>`;
     case 'skills':
-      return html`<div class="py-16">
-        ${sectionHead('skills-heading', 'Toolbox', 'Skills', 'What I work with, and where I have proven it.', 1)}
-        ${slot('skills', skillsList(b))}
-      </div>`;
+      // Remote-rendered: the skills remote supplies the heading and skills.
+      return html`<div class="py-16">${slot('skills', html``)}</div>`;
     case 'patents':
       // Remote-rendered: the patents remote supplies the heading and list.
       return html`<div class="py-16">${slot('patents', html``)}</div>`;

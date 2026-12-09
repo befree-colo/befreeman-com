@@ -55,3 +55,13 @@ export async function waitForRemotes(page: import('@playwright/test').Page): Pro
     await expect(slot).toHaveAttribute('data-remote-state', /^(mounted|static)$/, { timeout: 15_000 });
   }
 }
+
+/**
+ * Scroll a remote's slot into view and wait until its client remote has mounted. A remote-rendered
+ * page arrives with the server's markup in the host, so wait for the swap before interacting.
+ */
+export async function waitForMounted(page: import('@playwright/test').Page, name: string): Promise<void> {
+  const slot = page.locator(`[data-slot="${name}"]`);
+  await slot.scrollIntoViewIfNeeded();
+  await expect(slot).toHaveAttribute('data-remote-state', 'mounted', { timeout: 15_000 });
+}

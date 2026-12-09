@@ -20,11 +20,11 @@ beforeAll(async () => {
 const head = (html: string) => html.slice(html.indexOf('<head>'), html.indexOf('</head>'));
 
 describe('renderPage', () => {
-  it('home contains the profile, roles, and achievement titles without JavaScript', () => {
+  it('home contains the profile and achievement titles without JavaScript', () => {
+    // The timeline, skills and patents previews are filled by the Worker from each remote's fragment.
     const { html } = renderPage(template, '/', b, SITE);
     expect(html).toContain(esc(b.profile.name));
     expect(html).toContain(esc(b.profile.headline));
-    for (const r of b.roles) expect(html).toContain(esc(r.title));
     for (const a of b.achievements.filter((x) => x.featured)) expect(html).toContain(esc(a.title));
     expect(html).toContain('data-route-path="/"');
     expect(html).not.toContain('<!--bf:');
@@ -53,9 +53,24 @@ describe('renderPage', () => {
     expect(meta.imagePath).toBe('/og/patents.png');
   });
 
-  it('the home page declares its patents preview slot; pages without one declare none', () => {
-    expect(head(renderPage(template, '/', b, SITE).html)).toContain('<meta name="bf-slots" content="patents:summary">');
-    expect(renderPage(template, '/skills', b, SITE).html).not.toContain('bf-slots');
+  it('declares each page\'s remote-rendered slots; pages without one declare none', () => {
+    const slots = (path: string) => head(renderPage(template, path, b, SITE).html);
+    expect(slots('/')).toContain('<meta name="bf-slots" content="timeline:summary,skills:summary,patents:summary">');
+    expect(slots('/timeline')).toContain('<meta name="bf-slots" content="timeline:page">');
+    expect(slots('/skills')).toContain('<meta name="bf-slots" content="skills:page">');
+    expect(renderPage(template, '/achievements', b, SITE).html).not.toContain('bf-slots');
+  });
+
+  it.each([
+    ['/timeline', 'timeline', 'Career timeline'],
+    ['/skills', 'skills', 'Skills'],
+  ])('%s carries an empty page slot and keeps its metadata', (path, name, title) => {
+    const { html, meta } = renderPage(template, path, b, SITE);
+    expect(html.slice(html.indexOf('<body'))).toContain(`data-slot="${name}" data-view="page"></div>`);
+    expect(html).not.toContain(`${name}-heading`);
+    expect(html).toContain(`<title>${title} · ${esc(b.profile.name)}</title>`);
+    expect(html).toContain(`<link rel="canonical" href="https://befreeman.com${path}"`);
+    expect(meta.imagePath).toBe(`/og${path}.png`);
   });
 
   it('the patents achievement links to the patents page', () => {

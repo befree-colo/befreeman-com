@@ -46,9 +46,11 @@ describe('routes', () => {
   });
 
   it('lists the remote-rendered slots of a route', () => {
-    expect(remoteRenderedSlots(matchRoute('/'))).toEqual(['patents:summary']);
+    expect(remoteRenderedSlots(matchRoute('/'))).toEqual(['timeline:summary', 'skills:summary', 'patents:summary']);
     expect(remoteRenderedSlots(matchRoute('/patents'))).toEqual(['patents:page']);
-    expect(remoteRenderedSlots(matchRoute('/skills'))).toEqual([]);
+    expect(remoteRenderedSlots(matchRoute('/timeline'))).toEqual(['timeline:page']);
+    expect(remoteRenderedSlots(matchRoute('/skills'))).toEqual(['skills:page']);
+    expect(remoteRenderedSlots(matchRoute('/achievements'))).toEqual([]);
   });
 
   it('normalizes paths and lists pre-render paths', () => {
@@ -77,17 +79,24 @@ describe('html helpers', () => {
 });
 
 describe('views', () => {
-  it('home contains hero, featured achievements, every role, and every skill, with four slots', () => {
+  it('home contains hero and featured achievements, with remote-rendered summary slots for timeline, skills and patents', () => {
     const out = routeView(matchRoute('/'), bundle).__html;
     expect(out).toContain(esc(bundle.profile.name));
     expect(out).toContain(esc(bundle.profile.headline));
     for (const a of bundle.achievements.filter((x) => x.featured)) expect(out).toContain(`/achievements/${a.id}`);
-    for (const r of bundle.roles) expect(out).toContain(esc(r.title));
-    for (const s of bundle.skills) expect(out).toContain(esc(s.name));
-    expect(out.match(/data-slot="/g)).toHaveLength(4);
-    // The patents preview is remote-rendered: an empty summary slot after skills, with no shell heading.
-    expect(out).toContain('data-slot="patents" data-view="summary"></div>');
-    expect(out.indexOf('data-slot="skills"')).toBeLessThan(out.indexOf('data-slot="patents"'));
+    expect(out.match(/data-slot="[a-z]+"/g)).toEqual([
+      'data-slot="achievements"',
+      'data-slot="timeline"',
+      'data-slot="skills"',
+      'data-slot="patents"',
+    ]);
+    // Each preview is an empty summary slot inside its own section, with no shell heading or copy.
+    for (const name of ['timeline', 'skills', 'patents']) {
+      expect(out).toContain(`<section id="${name}" class="py-10"><div class="bf-slot relative min-h-[18rem]" data-slot="${name}" data-view="summary"></div></section>`);
+      expect(out).not.toContain(`${name}-heading`);
+    }
+    for (const r of bundle.roles) for (const x of r.responsibilities) expect(out).not.toContain(esc(x));
+    for (const c of bundle.skillCategories) expect(out).not.toContain(esc(c.name));
     for (const p of bundle.patents) expect(out).not.toContain(esc(p.title));
   });
 
@@ -126,14 +135,15 @@ describe('views', () => {
     expect(routeView(matchRoute('/achievements/ghost'), bundle).__html).toContain('Achievement not found');
   });
 
-  it('patents page is an empty remote-rendered slot: the shell renders no patents markup', () => {
-    const out = routeView(matchRoute('/patents'), bundle).__html;
-    expect(out.match(/data-slot="[a-z]+"/g)).toEqual(['data-slot="patents"']);
-    expect(out).toMatch(/<div class="bf-slot relative min-h-\[40rem\]" data-slot="patents" data-view="page"><\/div>/);
-    expect(out).not.toContain('data-prerendered');
-    expect(out).not.toContain('patents-heading');
-    for (const p of bundle.patents) expect(out).not.toContain(esc(p.title));
-    expect(pageTitle(matchRoute('/patents'), bundle)).toBe(`Patents · ${bundle.profile.name}`);
+  it.each([
+    ['patents', '/patents', 'min-h-[40rem]', 'Patents'],
+    ['timeline', '/timeline', 'min-h-[32rem]', 'Career timeline'],
+    ['skills', '/skills', 'min-h-[30rem]', 'Skills'],
+  ])('%s page is an empty remote-rendered slot: the shell renders no section markup', (name, path, height, title) => {
+    const out = routeView(matchRoute(path), bundle).__html;
+    expect(out.match(/data-slot="[a-z]+"/g)).toEqual([`data-slot="${name}"`]);
+    expect(out).toBe(`<div class="py-16"><div class="bf-slot relative ${height}" data-slot="${name}" data-view="page"></div></div>`);
+    expect(pageTitle(matchRoute(path), bundle)).toBe(`${title} · ${bundle.profile.name}`);
   });
 
   it('not-found page links home', () => {

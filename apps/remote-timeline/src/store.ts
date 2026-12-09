@@ -6,7 +6,13 @@ import { resolveMotion } from '@befreeman/design-system';
 
 export type ViewMode = 'timeline' | 'list';
 
-export function createTimelineStore(ctx: RemoteContext<CareerContentBundle>) {
+export interface TimelineStoreOptions {
+  /** Play the cards' entrance animation. Off when taking over server-rendered markup that already showed it. */
+  entrance?: boolean;
+}
+
+export function createTimelineStore(ctx: RemoteContext<CareerContentBundle>, opts: TimelineStoreOptions = {}) {
+  const entrance = opts.entrance ?? true;
   const state = reactive({
     content: ctx.content,
     path: ctx.route.path,
@@ -50,6 +56,7 @@ export function createTimelineStore(ctx: RemoteContext<CareerContentBundle>) {
 
   return {
     state: readonly(state),
+    entrance,
     achievementsByRole,
     toggle,
     focusRole,
@@ -65,6 +72,20 @@ export function createTimelineStore(ctx: RemoteContext<CareerContentBundle>) {
     motion: () => resolveMotion(),
     dispose: off,
   };
+}
+
+/** A bus that does nothing, for rendering on the server where no other remote listens. */
+const silentBus: EventBus = { publish: () => false, subscribe: () => () => undefined };
+
+/** A store for server rendering: the same derived state over `content`, with no bus traffic. */
+export function createServerStore(content: CareerContentBundle, path: string) {
+  return createTimelineStore({
+    content,
+    route: { path, subPath: '', query: new URLSearchParams() },
+    bus: silentBus,
+    theme: 'light',
+    meta: { name: 'timeline', version: 'ssr', framework: 'vue' },
+  });
 }
 
 export type TimelineStore = ReturnType<typeof createTimelineStore>;
