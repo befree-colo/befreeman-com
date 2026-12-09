@@ -1,5 +1,5 @@
 import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, ElementRef, effect, inject } from '@angular/core';
-import type { ChipToggleDetail } from '@befreeman/ui-components/types';
+import type { ChipPickerChangeDetail, ChipToggleDetail } from '@befreeman/ui-components/types';
 import { STORE } from './store';
 
 @Component({
@@ -9,12 +9,19 @@ import { STORE } from './store';
   template: `
     @if (store.view() === 'list') {
       <div class="mb-8 space-y-4" role="group" aria-label="Filter achievements">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="mr-1 font-mono text-xs uppercase tracking-widest text-ink-muted">Technology</span>
-          @for (s of store.technologies(); track s.id) {
-            <bf-chip interactive [value]="s.id" [selected]="store.techFilter() === s.id" (bf-toggle)="onTech($event)">{{ s.name }}</bf-chip>
-          }
-        </div>
+        <bf-chip-picker
+          class="block"
+          label="Technology"
+          more-label="More technologies"
+          search-label="Search technologies"
+          count-noun="achievements"
+          empty-label="No technologies match"
+          [options]="store.pickerOptions()"
+          [inline]="store.pickerInline()"
+          [groups]="store.pickerGroups()"
+          [selected]="store.selectedTechs()"
+          (bf-change)="onTechs($event)"
+        ></bf-chip-picker>
         <div class="flex flex-wrap items-center gap-2">
           <span class="mr-1 font-mono text-xs uppercase tracking-widest text-ink-muted">Role</span>
           @for (r of store.content().roles; track r.id) {
@@ -73,16 +80,15 @@ export class AchievementListComponent {
     });
   }
 
-  onTech(e: CustomEvent<ChipToggleDetail>): void {
-    this.store.setFilter('tech', e.detail.selected ? (e.detail.value ?? null) : null);
+  onTechs(e: CustomEvent<ChipPickerChangeDetail>): void {
+    this.store.setTechs(e.detail.selected);
   }
 
   onRole(e: CustomEvent<ChipToggleDetail>): void {
-    this.store.setFilter('role', e.detail.selected ? (e.detail.value ?? null) : null);
+    this.store.setRole(e.detail.selected ? (e.detail.value ?? null) : null);
   }
 
   clear(): void {
-    this.store.setFilter('tech', null);
-    this.store.setFilter('role', null);
+    this.store.clearFilters();
   }
 }

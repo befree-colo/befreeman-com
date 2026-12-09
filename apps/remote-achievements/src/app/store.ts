@@ -2,6 +2,7 @@ import { InjectionToken, computed, signal } from '@angular/core';
 import type { Achievement, CareerContentBundle, Role, Skill } from '@befreeman/content';
 import type { EventBus, RemoteContext } from '@befreeman/mfe-contract';
 import { prefersReducedMotion } from '@befreeman/design-system';
+import type { ChipPickerGroup, ChipPickerOption } from '@befreeman/ui-components/types';
 
 export type View = 'featured' | 'list' | 'detail';
 
@@ -10,6 +11,28 @@ export type View = 'featured' | 'list' | 'detail';
  * over the limit shows them all, since "+1 more" would take the same room as the chip it hides.
  */
 export const CARD_CHIP_LIMIT = 5;
+
+/** Technologies the filter row shows before "More technologies": the ones used on the most achievements. */
+export const TOP_TECH_LIMIT = 8;
+
+/** A technology the filter offers, with the number of achievements that use it. */
+export interface TechOption {
+  skill: Skill;
+  count: number;
+}
+
+/** A skill category's technologies, as the "More technologies" panel groups them. */
+export interface TechGroup {
+  id: string;
+  name: string;
+  techs: TechOption[];
+}
+
+/** Parse `?tech=` into ids: comma-separated, trimmed, de-duplicated, in order. Unknown ids are left to the caller. */
+export function parseTechs(value: string | null): string[] {
+  if (!value) return [];
+  return [...new Set(value.split(',').map((t) => t.trim()).filter(Boolean))];
+}
 
 export interface Focus {
   type: string;
@@ -27,30 +50,75 @@ export class AchievementsStore {
   readonly view = computed<View>(() => (this.subPath() ? 'detail' : this.path().startsWith('/achievements') ? 'list' : 'featured'));
   readonly roles = computed(() => new Map<string, Role>(this.content().roles.map((r) => [r.id, r])));
   readonly skills = computed(() => new Map<string, Skill>(this.content().skills.map((s) => [s.id, s])));
-  readonly techFilter = computed(() => this.query().get('tech'));
   readonly roleFilter = computed(() => this.query().get('role'));
 
-  /** Technologies that appear on at least one achievement, in skill order. */
-  readonly technologies = computed(() => {
-    const used = new Set(this.content().achievements.flatMap((a) => a.skills));
-    return this.content().skills.filter((s) => used.has(s.id));
+  /**
+   * How many achievements use each technology, over all achievements. It doesn't follow the filters, so the
+   * short list and the counts stay put while a visitor picks.
+   */
+  readonly techCounts = computed(() => {
+    const counts = new Map<string, number>();
+    for (const a of this.content().achievements) for (const id of new Set(a.skills)) counts.set(id, (counts.get(id) ?? 0) + 1);
+    return counts;
+  });
+
+  /** Technologies that appear on at least one achievement, in skills list order, with their counts. */
+  readonly technologies = computed<TechOption[]>(() => {
+    const counts = this.techCounts();
+    return this.content().skills.flatMap((skill) => {
+      const count = counts.get(skill.id);
+      return count ? [{ skill, count }] : [];
+    });
+  });
+
+  /** The `TOP_TECH_LIMIT` most-used technologies; ties keep skills list order (the sort is stable). */
+  readonly topTechs = computed(() => [...this.technologies()].sort((a, b) => b.count - a.count).slice(0, TOP_TECH_LIMIT));
+
+  /** Every used technology under its skill category, in skills list order; categories with none are dropped. */
+  readonly techGroups = computed<TechGroup[]>(() => {
+    const byId = new Map(this.technologies().map((t) => [t.skill.id, t]));
+    return this.content()
+      .skillCategories.map((c) => ({ id: c.id, name: c.name, techs: c.skills.flatMap((id) => byId.get(id) ?? []) }))
+      .filter((g) => g.techs.length > 0);
+  });
+
+  /** The Technology picker's options: every used technology with its count and category, in skills list order. */
+  readonly pickerOptions = computed<ChipPickerOption[]>(() =>
+    this.technologies().map(({ skill, count }) => ({ value: skill.id, label: skill.name, count, group: skill.category })),
+  );
+
+  /** The picker's inline chips: the most-used technologies. */
+  readonly pickerInline = computed(() => this.topTechs().map((t) => t.skill.id));
+
+  /** The picker's panel headings: the skill categories that have a used technology. */
+  readonly pickerGroups = computed<ChipPickerGroup[]>(() => this.techGroups().map((g) => ({ id: g.id, label: g.name })));
+
+  /** The selected technology ids from `?tech=a,b`, keeping only technologies used on an achievement. */
+  readonly selectedTechs = computed(() => {
+    const used = this.techCounts();
+    return parseTechs(this.query().get('tech')).filter((id) => used.has(id));
   });
 
   readonly visible = computed<Achievement[]>(() => {
     const all = this.content().achievements;
     if (this.view() === 'featured') return all.filter((a) => a.featured);
-    const tech = this.techFilter();
+    const techs = this.selectedTechs();
     const role = this.roleFilter();
-    return all.filter((a) => (!tech || a.skills.includes(tech)) && (!role || a.role === role));
+    return all.filter((a) => (techs.length === 0 || techs.some((t) => a.skills.includes(t))) && (!role || a.role === role));
   });
 
+  isTechSelected(id: string): boolean {
+    return this.selectedTechs().includes(id);
+  }
+
   /**
-   * The technology chips a list card shows: at most `CARD_CHIP_LIMIT`, with the active technology filter
-   * first so a filtered card always shows why it matched. `more` counts the rest (the detail page lists all).
+   * The technology chips a list card shows: at most `CARD_CHIP_LIMIT`, with the selected technologies it has
+   * first (in the card's own order) so a filtered card always shows why it matched. `more` counts the rest
+   * (the detail page lists all).
    */
   cardChips(a: Achievement): { shown: string[]; more: number } {
-    const tech = this.techFilter();
-    const ordered = tech && a.skills.includes(tech) ? [tech, ...a.skills.filter((s) => s !== tech)] : a.skills;
+    const selected = new Set(this.selectedTechs());
+    const ordered = selected.size ? [...a.skills.filter((s) => selected.has(s)), ...a.skills.filter((s) => !selected.has(s))] : a.skills;
     if (ordered.length <= CARD_CHIP_LIMIT + 1) return { shown: ordered, more: 0 };
     return { shown: ordered.slice(0, CARD_CHIP_LIMIT), more: ordered.length - CARD_CHIP_LIMIT };
   }
@@ -81,13 +149,48 @@ export class AchievementsStore {
     this.bus.publish('nav:request', { path });
   }
 
-  /** Update filters locally and reflect them in the URL (replace, no re-route). */
-  setFilter(key: 'tech' | 'role', value: string | null): void {
+  /** Set or clear the role filter. */
+  setRole(value: string | null): void {
+    this.writeQuery((q) => (value ? q.set('role', value) : q.delete('role')));
+  }
+
+  /** Add a technology to the selection, or remove it if it's already selected. */
+  toggleTech(id: string): void {
+    this.selectTech(id, !this.isTechSelected(id));
+  }
+
+  /** Add (`on`) or remove a technology; a no-op when it's already in that state. */
+  selectTech(id: string, on: boolean): void {
+    if (on === this.isTechSelected(id)) return;
+    this.setTechs(on ? [...this.selectedTechs(), id] : this.selectedTechs().filter((t) => t !== id));
+  }
+
+  removeTech(id: string): void {
+    this.setTechs(this.selectedTechs().filter((t) => t !== id));
+  }
+
+  /** Remove every technology and role filter. */
+  clearFilters(): void {
+    this.writeQuery((q) => {
+      q.delete('tech');
+      q.delete('role');
+    });
+  }
+
+  /** Replace the technology selection (the picker's `bf-change`); an empty list removes `tech` and keeps `role`. */
+  setTechs(ids: string[]): void {
+    this.writeQuery((q) => (ids.length ? q.set('tech', ids.join(',')) : q.delete('tech')));
+  }
+
+  /**
+   * Update the query locally and reflect it in the URL (replace, no re-route). Commas stay literal, so a
+   * selection reads `?tech=vue,angular` rather than `?tech=vue%2Cangular`.
+   */
+  private writeQuery(change: (q: URLSearchParams) => void): void {
     const next = new URLSearchParams(this.query());
-    if (value) next.set(key, value);
-    else next.delete(key);
+    change(next);
     this.query.set(next);
-    const qs = next.toString();
+    const qs = next.toString().replace(/%2C/gi, ',');
     this.bus.publish('nav:request', { path: `${this.path()}${qs ? `?${qs}` : ''}`, replace: true });
   }
 

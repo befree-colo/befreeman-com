@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
-const TAGS = ['bf-button', 'bf-card', 'bf-chip', 'bf-dialog', 'bf-theme-toggle'];
+const TAGS = ['bf-button', 'bf-card', 'bf-chip', 'bf-chip-picker', 'bf-dialog', 'bf-theme-toggle'];
 const artifact = fileURLToPath(new URL('../../../../dist/libs/ui-components/ui.js', import.meta.url));
 const code = await readFile(artifact, 'utf8');
 

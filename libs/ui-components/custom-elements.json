@@ -295,6 +295,358 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/components/chip-picker.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "",
+          "name": "BfChipPicker",
+          "cssParts": [
+            {
+              "description": "the picker's outer element",
+              "name": "picker"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "options",
+              "type": {
+                "text": "ChipPickerOption[]"
+              },
+              "default": "[]",
+              "description": "Every option, in the panel's display order."
+            },
+            {
+              "kind": "field",
+              "name": "inline",
+              "type": {
+                "text": "string[] | undefined"
+              },
+              "description": "Values shown as inline chips, in order. Unset: every option is inline and there's no \"More\" button."
+            },
+            {
+              "kind": "field",
+              "name": "groups",
+              "type": {
+                "text": "ChipPickerGroup[]"
+              },
+              "default": "[]",
+              "description": "The panel's group headings, in order. Options with no (known) group go under one unlabelled section."
+            },
+            {
+              "kind": "field",
+              "name": "selected",
+              "type": {
+                "text": "string[]"
+              },
+              "default": "[]",
+              "description": "The selected values, in selection order."
+            },
+            {
+              "kind": "field",
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "default": "'Filter'",
+              "description": "Visible name of the picker, shown before the inline chips.",
+              "attribute": "label"
+            },
+            {
+              "kind": "field",
+              "name": "moreLabel",
+              "type": {
+                "text": "string"
+              },
+              "default": "'More'",
+              "attribute": "more-label"
+            },
+            {
+              "kind": "field",
+              "name": "searchLabel",
+              "type": {
+                "text": "string"
+              },
+              "default": "'Search'",
+              "attribute": "search-label"
+            },
+            {
+              "kind": "field",
+              "name": "selectedLabel",
+              "type": {
+                "text": "string"
+              },
+              "default": "'Selected'",
+              "attribute": "selected-label"
+            },
+            {
+              "kind": "field",
+              "name": "clearLabel",
+              "type": {
+                "text": "string"
+              },
+              "default": "'Clear'",
+              "attribute": "clear-label"
+            },
+            {
+              "kind": "field",
+              "name": "countNoun",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Read after each count by screen readers, e.g. \"achievements\". Omitted, the count reads as a bare number.",
+              "attribute": "count-noun"
+            },
+            {
+              "kind": "field",
+              "name": "emptyLabel",
+              "type": {
+                "text": "string"
+              },
+              "default": "'No matches'",
+              "attribute": "empty-label"
+            },
+            {
+              "kind": "field",
+              "name": "panelOpen",
+              "type": {
+                "text": "boolean"
+              },
+              "privacy": "private",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "search",
+              "type": {
+                "text": "string"
+              },
+              "privacy": "private",
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "moreButton",
+              "type": {
+                "text": "HTMLButtonElement | null"
+              },
+              "privacy": "private"
+            },
+            {
+              "kind": "field",
+              "name": "searchInput",
+              "type": {
+                "text": "HTMLInputElement | null"
+              },
+              "privacy": "private"
+            },
+            {
+              "kind": "method",
+              "name": "emit",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "selected",
+                  "type": {
+                    "text": "string[]"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "onToggle",
+              "privacy": "private"
+            },
+            {
+              "kind": "method",
+              "name": "removeValue",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "value",
+                  "type": {
+                    "text": "string"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "clear",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "openPanel",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "closePanel",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onKeydown",
+              "privacy": "private"
+            },
+            {
+              "kind": "method",
+              "name": "inlineOptions",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "ChipPickerOption[]"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "sections",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "{ group: ChipPickerGroup | null; options: ChipPickerOption[] }[]"
+                }
+              },
+              "description": "The panel's sections: known groups in order, then options with no known group; empty ones dropped."
+            },
+            {
+              "kind": "method",
+              "name": "chip",
+              "privacy": "private",
+              "parameters": [
+                {
+                  "name": "o",
+                  "type": {
+                    "text": "ChipPickerOption"
+                  }
+                }
+              ],
+              "description": "An option chip. With a count, screen readers get one hidden name (\"Vue, 6 achievements\") and the visible\n\"Vue 6\" is hidden from them: split hidden spans would be read with extra breaks between them."
+            },
+            {
+              "kind": "method",
+              "name": "renderPanel",
+              "privacy": "private"
+            }
+          ],
+          "events": [
+            {
+              "name": "bf-change",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "CustomEvent<ChipPickerChangeDetail> when the visitor changes the selection"
+            }
+          ],
+          "attributes": [
+            {
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "default": "'Filter'",
+              "description": "Visible name of the picker, shown before the inline chips.",
+              "fieldName": "label"
+            },
+            {
+              "name": "more-label",
+              "type": {
+                "text": "string"
+              },
+              "default": "'More'",
+              "fieldName": "moreLabel"
+            },
+            {
+              "name": "search-label",
+              "type": {
+                "text": "string"
+              },
+              "default": "'Search'",
+              "fieldName": "searchLabel"
+            },
+            {
+              "name": "selected-label",
+              "type": {
+                "text": "string"
+              },
+              "default": "'Selected'",
+              "fieldName": "selectedLabel"
+            },
+            {
+              "name": "clear-label",
+              "type": {
+                "text": "string"
+              },
+              "default": "'Clear'",
+              "fieldName": "clearLabel"
+            },
+            {
+              "name": "count-noun",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Read after each count by screen readers, e.g. \"achievements\". Omitted, the count reads as a bare number.",
+              "fieldName": "countNoun"
+            },
+            {
+              "name": "empty-label",
+              "type": {
+                "text": "string"
+              },
+              "default": "'No matches'",
+              "fieldName": "emptyLabel"
+            }
+          ],
+          "superclass": {
+            "name": "BfElement",
+            "module": "/src/base"
+          },
+          "tagName": "bf-chip-picker",
+          "customElement": true
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "BfChipPicker",
+          "declaration": {
+            "name": "BfChipPicker",
+            "module": "src/components/chip-picker.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/components/chip.ts",
       "declarations": [
         {

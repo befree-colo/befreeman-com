@@ -12,6 +12,7 @@ declare module 'vue' {
     'bf-button': El<'bf-button'>;
     'bf-card': El<'bf-card'>;
     'bf-chip': El<'bf-chip'>;
+    'bf-chip-picker': El<'bf-chip-picker'>;
     'bf-dialog': El<'bf-dialog'>;
     'bf-theme-toggle': El<'bf-theme-toggle'>;
   }

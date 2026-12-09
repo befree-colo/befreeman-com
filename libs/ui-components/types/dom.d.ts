@@ -6,11 +6,13 @@ declare global {
     'bf-button': HTMLElement & BfElementProps['bf-button'];
     'bf-card': HTMLElement & BfElementProps['bf-card'];
     'bf-chip': HTMLElement & BfElementProps['bf-chip'];
+    'bf-chip-picker': HTMLElement & BfElementProps['bf-chip-picker'];
     'bf-dialog': HTMLElement & BfElementProps['bf-dialog'];
     'bf-theme-toggle': HTMLElement & BfElementProps['bf-theme-toggle'];
   }
   interface HTMLElementEventMap {
     'bf-toggle': BfElementEvents['bf-chip']['bf-toggle'];
+    'bf-change': BfElementEvents['bf-chip-picker']['bf-change'];
     'bf-close': BfElementEvents['bf-dialog']['bf-close'];
     'bf-theme-change': BfElementEvents['bf-theme-toggle']['bf-theme-change'];
   }
