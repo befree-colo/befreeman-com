@@ -2,7 +2,7 @@
 title: Public client SDK for a large enterprise customer
 summary: Worked directly with a large enterprise customer on a new public client SDK, from a proof of concept in days to production in a few months.
 role: liveperson-principal-engineer
-skills: [typescript, openspec, claude-code, oauth-oidc, tdd, spec-driven-development]
+skills: [typescript, openspec, claude-code, oauth-oidc, tdd, spec-driven-development, ci-cd, gitlab]
 impact:
   - In production, used daily by hundreds of contact center agents
   - A working proof of concept in days, built utilizing Claude Code and OpenSpec

@@ -12,6 +12,7 @@ declare module 'react' {
       'bf-button': Base & BfElementProps['bf-button'] & ReactEvents<BfElementEvents['bf-button']>;
       'bf-card': Base & BfElementProps['bf-card'] & ReactEvents<BfElementEvents['bf-card']>;
       'bf-chip': Base & BfElementProps['bf-chip'] & ReactEvents<BfElementEvents['bf-chip']>;
+      'bf-chip-picker': Base & BfElementProps['bf-chip-picker'] & ReactEvents<BfElementEvents['bf-chip-picker']>;
       'bf-dialog': Base & BfElementProps['bf-dialog'] & ReactEvents<BfElementEvents['bf-dialog']>;
       'bf-theme-toggle': Base & BfElementProps['bf-theme-toggle'] & ReactEvents<BfElementEvents['bf-theme-toggle']>;
     }

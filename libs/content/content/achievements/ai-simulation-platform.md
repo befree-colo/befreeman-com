@@ -2,7 +2,7 @@
 title: AI-powered simulation platform, concept to production in five months
 summary: Led the architecture and development of a new AI-powered simulation platform, from first concept to a multi-region production launch.
 role: liveperson-principal-engineer
-skills: [agent-evaluation, agile, auth, auth0, claude-code, claude-design, couchbase, css, gke, helm, html5, llm-integration, microservices, nestjs, pinia, typescript, vite, vue]
+skills: [agent-evaluation, agile, auth, auth0, claude-code, claude-design, couchbase, css, gke, helm, html5, llm-integration, microservices, nestjs, pinia, typescript, vite, vue, ci-cd, gitlab]
 impact:
   - Partnered with product stakeholders to define requirements and validate user workflows
   - Delivered a multi-region solution from concept to production in 5 months

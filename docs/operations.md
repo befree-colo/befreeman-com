@@ -259,6 +259,8 @@ pnpm release rollback <name> <version>  # an explicit published version
 
 Rolling back is one manifest write with no rebuild, confirmed like every update. The faulty version's files stay in R2, unreferenced. Rollback has no smoke check and doesn't need `PREVIEW_SECRET`, so `rollback <name> <version>` can also point a remote forward at a version that already passed its checks (for example, one a deploy published but lost).
 
+**`ui` has a rollback floor.** The shell waits for every tag in its `UI_TAGS` list ([ui-loader.ts](../apps/shell/src/app/ui-loader.ts)) before it mounts any remote. Rolling `ui` back to a version that doesn't define one of them leaves every section on its pre-rendered fallback, not just the component that's missing. Don't roll `ui` back below the release that added `bf-chip-picker` (TODOS-93). To undo a bad `ui` release from before then, roll the shell back with it (whole-site rollback, below).
+
 **Whole-site rollback** (shell or Worker code): `(cd apps/edge && pnpm exec wrangler rollback [--env staging])`.
 
 ### Inspect

@@ -1,4 +1,4 @@
-import { expect, loadBundle, test, waitForRemotes, waitForShell } from './fixtures';
+import { expect, loadBundle, test, topTechs, waitForRemotes, waitForShell } from './fixtures';
 
 const bundle = loadBundle();
 const WIDTH = 375;
@@ -80,9 +80,9 @@ test.describe('phone-width viewport (375px)', () => {
     await page.getByRole('switch', { name: 'Dark mode' }).tap();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
-    const skill = bundle.skills.find((s) => bundle.achievements.some((a) => a.skills.includes(s.id)))!;
+    const skill = topTechs(bundle)[0]!;
     const live = page.locator('.bf-remote-host[data-remote="achievements"]');
-    await live.getByRole('button', { name: skill.name, exact: true }).tap();
+    await live.getByRole('button', { name: skill.label, exact: true }).tap();
     await expect(page).toHaveURL(new RegExp(`tech=${skill.id}`));
     expect(await pageWidth(page)).toBeLessThanOrEqual(WIDTH);
 

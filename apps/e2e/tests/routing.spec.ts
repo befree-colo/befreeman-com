@@ -1,4 +1,4 @@
-import { expect, loadBundle, test, waitForShell } from './fixtures';
+import { expect, loadBundle, test, topTechs, waitForShell } from './fixtures';
 
 const bundle = loadBundle();
 const achievement = bundle.achievements.find((a) => a.caseStudy) ?? bundle.achievements[0]!;
@@ -162,12 +162,45 @@ test.describe('achievements remote (Angular) in the composed site', () => {
     await page.goto('/achievements');
     await waitForShell(page);
     const live = page.locator('.bf-remote-host[data-remote="achievements"]');
-    const tech = bundle.skills.find((s) => s.id === bundle.achievements[0]!.skills[0])!;
-    const chip = live.getByRole('button', { name: tech.name, exact: true });
+    const top = topTechs(bundle);
+    const tech = top[0]!;
+    const other = top[1]!;
+    const chip = live.getByRole('button', { name: tech.label, exact: true });
     await chip.click();
     await expect(page).toHaveURL(`/achievements?tech=${tech.id}`);
     const count = bundle.achievements.filter((a) => a.skills.includes(tech.id)).length;
     await expect(live.getByTestId('result-count')).toHaveText(`Showing ${count} of ${bundle.achievements.length} achievements`);
     await expect(chip).toHaveAttribute('aria-pressed', 'true');
+
+    // A second technology widens the list to achievements with either, kept in the URL with a literal comma.
+    await live.getByRole('button', { name: other.label, exact: true }).click();
+    await expect(page).toHaveURL(`/achievements?tech=${tech.id},${other.id}`);
+    const either = bundle.achievements.filter((a) => a.skills.includes(tech.id) || a.skills.includes(other.id)).length;
+    await expect(live.getByTestId('result-count')).toHaveText(`Showing ${either} of ${bundle.achievements.length} achievements`);
+  });
+
+  test('the More technologies panel opens, searches, and closes with Escape', async ({ page }) => {
+    await page.goto('/achievements');
+    await waitForShell(page);
+    const live = page.locator('.bf-remote-host[data-remote="achievements"]');
+    const more = live.getByRole('button', { name: 'More technologies', exact: true });
+    await more.click();
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    const search = live.getByRole('searchbox', { name: 'Search technologies' });
+    await expect(search).toBeFocused();
+    const top = new Set(topTechs(bundle).map((t) => t.id));
+    const used = bundle.skills.filter((s) => !top.has(s.id) && bundle.achievements.some((a) => a.skills.includes(s.id)));
+    const outside = used[0]!;
+    await search.fill(outside.name);
+    const outsideCount = bundle.achievements.filter((a) => a.skills.includes(outside.id)).length;
+    const outsideLabel = `${outside.name}, ${outsideCount} ${outsideCount === 1 ? 'achievement' : 'achievements'}`;
+    // The picker's panel is in its shadow root; Playwright's locators pierce it.
+    await live.locator('bf-chip-picker #panel').getByRole('button', { name: outsideLabel, exact: true }).click();
+    await expect(page).toHaveURL(`/achievements?tech=${outside.id}`);
+    await page.keyboard.press('Escape');
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await expect(more).toBeFocused();
+    await expect(live.locator('bf-chip-picker #panel')).toHaveCount(0);
+    await expect(live.getByRole('button', { name: `Remove ${outside.name}`, exact: true })).toBeVisible();
   });
 });

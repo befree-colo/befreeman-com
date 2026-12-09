@@ -12,13 +12,14 @@ describe('generated framework typings', () => {
     for (const [name, content] of Object.entries(generated)) expect(await read(`types/${name}`), name).toBe(content);
   });
 
-  it('the manifest describes all five components with their events', async () => {
+  it('the manifest describes all six components with their events', async () => {
     const manifest = JSON.parse(await read('custom-elements.json')) as {
       modules: { declarations?: { tagName?: string; events?: { name: string }[] }[] }[];
     };
     const decls = manifest.modules.flatMap((m) => m.declarations ?? []).filter((d) => d.tagName);
-    expect(decls.map((d) => d.tagName).sort()).toEqual(['bf-button', 'bf-card', 'bf-chip', 'bf-dialog', 'bf-theme-toggle']);
+    expect(decls.map((d) => d.tagName).sort()).toEqual(['bf-button', 'bf-card', 'bf-chip', 'bf-chip-picker', 'bf-dialog', 'bf-theme-toggle']);
     expect(decls.find((d) => d.tagName === 'bf-chip')?.events?.map((e) => e.name)).toEqual(['bf-toggle']);
+    expect(decls.find((d) => d.tagName === 'bf-chip-picker')?.events?.map((e) => e.name)).toEqual(['bf-change']);
   });
 
   it('maps events to React `on<event>` and Vue `on<CamelEvent>` props', async () => {

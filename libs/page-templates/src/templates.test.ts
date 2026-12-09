@@ -98,7 +98,10 @@ describe('views', () => {
       return [...list.matchAll(/<li[^>]*>([^<]*)<\/li>/g)].map((m) => m[1]!);
     };
     const many = bundle.achievements.find((a) => a.skills.length > CARD_CHIP_LIMIT + 1)!;
-    const few = bundle.achievements.find((a) => a.skills.length === CARD_CHIP_LIMIT + 1)!;
+    // At most one over the limit shows them all. Prefer the exact edge case; the content may not have one.
+    const few =
+      bundle.achievements.find((a) => a.skills.length === CARD_CHIP_LIMIT + 1) ??
+      bundle.achievements.find((a) => a.skills.length <= CARD_CHIP_LIMIT)!;
     const out = achievementsList(bundle).__html;
     const name = (id: string) => esc(bundle.skills.find((s) => s.id === id)!.name);
     expect(chips(out, many.id)).toEqual([

@@ -20,14 +20,51 @@
     @apply absolute top-2 left-2 z-50 -translate-y-24 rounded-md bg-accent px-4 py-2 font-semibold text-accent-ink no-underline focus:translate-y-0;
   }
 
+  /* Spans the full viewport width (main is max-w-6xl) so the glow fades out at the
+     window edge instead of stopping at the content edge. It clips its two glow layers
+     (overflow: hidden, so they never add page scroll or spill above or below the hero,
+     even where overflow: clip isn't supported) and the mask fades the bottom. The glow centres stay anchored to the
+     content column: about 85% and 10% across max-w-6xl.
+     Each glow is its own layer that drifts and resizes through transform only (see
+     bf-glow-a / bf-glow-b), so the animation runs on the compositor without repainting. */
   .bf-hero-glow {
-    background:
-      radial-gradient(40rem 24rem at 85% 10%, color-mix(in oklab, var(--bf-accent) 32%, transparent), transparent 70%),
-      radial-gradient(30rem 20rem at 10% 90%, color-mix(in oklab, var(--bf-accent-2) 22%, transparent), transparent 70%);
+    left: calc(50% - 50vw);
+    width: 100vw;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(to bottom, #000 75%, transparent);
+    mask-image: linear-gradient(to bottom, #000 75%, transparent);
+  }
+  .bf-hero-glow::before,
+  .bf-hero-glow::after {
+    content: '';
+    position: absolute;
+    transform: translate(-50%, -50%);
+  }
+  .bf-hero-glow::before {
+    left: calc(50% + min(35vw, 25rem));
+    top: 10%;
+    width: 80rem;
+    height: 48rem;
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--bf-accent) 32%, transparent), transparent 70%);
+  }
+  .bf-hero-glow::after {
+    left: calc(50% - min(40vw, 29rem));
+    top: 70%;
+    width: 60rem;
+    height: 40rem;
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--bf-accent-2) 40%, transparent), transparent 70%);
   }
   @media (prefers-reduced-motion: no-preference) {
-    .bf-hero-glow {
-      animation: bf-drift 18s var(--ease-standard) infinite alternate;
+    /* Different lengths keep the two glows out of step. */
+    .bf-hero-glow::before,
+    .bf-hero-glow::after {
+      will-change: transform;
+    }
+    .bf-hero-glow::before {
+      animation: bf-glow-a 14s ease-in-out infinite alternate;
+    }
+    .bf-hero-glow::after {
+      animation: bf-glow-b 11s ease-in-out infinite alternate;
     }
   }
 
@@ -111,12 +148,29 @@
   }
 }
 
-@keyframes bf-drift {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
+/* Hero glow animation: each glow layer drifts and resizes through transform alone. The
+   translate(-50%, -50%) in every frame keeps the layer centred on its left/top anchor. */
+@keyframes bf-glow-a {
+  0% {
+    transform: translate(-50%, -50%) scale(1);
   }
-  to {
-    transform: translate3d(-4%, 3%, 0) scale(1.08);
+  50% {
+    transform: translate(calc(-50% - 6rem), calc(-50% + 2rem)) scale(1.35);
+  }
+  100% {
+    transform: translate(calc(-50% - 2rem), calc(-50% - 1rem)) scale(0.85);
+  }
+}
+
+@keyframes bf-glow-b {
+  0% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    transform: translate(calc(-50% + 5rem), calc(-50% - 3rem)) scale(1.45);
+  }
+  100% {
+    transform: translate(calc(-50% + 2rem), calc(-50% + 1rem)) scale(0.9);
   }
 }
 
