@@ -21,37 +21,47 @@
   }
 
   /* Spans the full viewport width (main is max-w-6xl) so the glow fades out at the
-     window edge instead of stopping at the content edge; the section clips only
-     vertically (overflow-y-clip), and the mask fades the bottom so that clip leaves
-     no hard line. The glow centres stay anchored to the content column: about 85%
-     and 10% across max-w-6xl.
-     Each glow drifts and resizes on its own through the registered --bf-glow-*
-     properties (see bf-glow-a / bf-glow-b). The var() fallbacks keep the gradient
-     valid, and static, where @property isn't supported. */
+     window edge instead of stopping at the content edge. It clips its two glow layers
+     (overflow: hidden, so they never add page scroll or spill above or below the hero,
+     even where overflow: clip isn't supported) and the mask fades the bottom. The glow centres stay anchored to the
+     content column: about 85% and 10% across max-w-6xl.
+     Each glow is its own layer that drifts and resizes through transform only (see
+     bf-glow-a / bf-glow-b), so the animation runs on the compositor without repainting. */
   .bf-hero-glow {
     left: calc(50% - 50vw);
     width: 100vw;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(to bottom, #000 75%, transparent);
     mask-image: linear-gradient(to bottom, #000 75%, transparent);
-    background:
-      radial-gradient(
-        calc(40rem * var(--bf-glow-a, 1)) calc(24rem * var(--bf-glow-a, 1))
-          at calc(50% + min(35vw, 25rem) + var(--bf-glow-a-x, 0px)) calc(10% + var(--bf-glow-a-y, 0px)),
-        color-mix(in oklab, var(--bf-accent) 32%, transparent),
-        transparent 70%
-      ),
-      radial-gradient(
-        calc(30rem * var(--bf-glow-b, 1)) calc(20rem * var(--bf-glow-b, 1))
-          at calc(50% - min(40vw, 29rem) + var(--bf-glow-b-x, 0px)) calc(70% + var(--bf-glow-b-y, 0px)),
-        color-mix(in oklab, var(--bf-accent-2) 40%, transparent),
-        transparent 70%
-      );
+  }
+  .bf-hero-glow::before,
+  .bf-hero-glow::after {
+    content: '';
+    position: absolute;
+    transform: translate(-50%, -50%);
+    will-change: transform;
+  }
+  .bf-hero-glow::before {
+    left: calc(50% + min(35vw, 25rem));
+    top: 10%;
+    width: 80rem;
+    height: 48rem;
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--bf-accent) 32%, transparent), transparent 70%);
+  }
+  .bf-hero-glow::after {
+    left: calc(50% - min(40vw, 29rem));
+    top: 70%;
+    width: 60rem;
+    height: 40rem;
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--bf-accent-2) 40%, transparent), transparent 70%);
   }
   @media (prefers-reduced-motion: no-preference) {
-    .bf-hero-glow {
-      /* Different lengths keep the two glows out of step. */
-      animation:
-        bf-glow-a 14s ease-in-out infinite alternate,
-        bf-glow-b 11s ease-in-out infinite alternate;
+    /* Different lengths keep the two glows out of step. */
+    .bf-hero-glow::before {
+      animation: bf-glow-a 14s ease-in-out infinite alternate;
+    }
+    .bf-hero-glow::after {
+      animation: bf-glow-b 11s ease-in-out infinite alternate;
     }
   }
 
@@ -136,70 +146,27 @@
 }
 
 /* Hero glow animation: a size factor and an offset per glow, registered so they interpolate. */
-@property --bf-glow-a {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 1;
-}
-@property --bf-glow-a-x {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-@property --bf-glow-a-y {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-@property --bf-glow-b {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 1;
-}
-@property --bf-glow-b-x {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-@property --bf-glow-b-y {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
 @keyframes bf-glow-a {
   0% {
-    --bf-glow-a: 1;
-    --bf-glow-a-x: 0px;
-    --bf-glow-a-y: 0px;
+    transform: translate(-50%, -50%) scale(1);
   }
   50% {
-    --bf-glow-a: 1.35;
-    --bf-glow-a-x: -6rem;
-    --bf-glow-a-y: 2rem;
+    transform: translate(calc(-50% - 6rem), calc(-50% + 2rem)) scale(1.35);
   }
   100% {
-    --bf-glow-a: 0.85;
-    --bf-glow-a-x: -2rem;
-    --bf-glow-a-y: -1rem;
+    transform: translate(calc(-50% - 2rem), calc(-50% - 1rem)) scale(0.85);
   }
 }
 
 @keyframes bf-glow-b {
   0% {
-    --bf-glow-b: 1;
-    --bf-glow-b-x: 0px;
-    --bf-glow-b-y: 0px;
+    transform: translate(-50%, -50%) scale(1);
   }
   50% {
-    --bf-glow-b: 1.45;
-    --bf-glow-b-x: 5rem;
-    --bf-glow-b-y: -3rem;
+    transform: translate(calc(-50% + 5rem), calc(-50% - 3rem)) scale(1.45);
   }
   100% {
-    --bf-glow-b: 0.9;
-    --bf-glow-b-x: 2rem;
-    --bf-glow-b-y: 1rem;
+    transform: translate(calc(-50% + 2rem), calc(-50% + 1rem)) scale(0.9);
   }
 }
 
