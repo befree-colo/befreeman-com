@@ -39,13 +39,23 @@
 
 ## 5. Staging verification
 
-- [ ] 5.1 After merge and the staging deploy, confirm on staging:
+- [x] 5.1 After merge and the staging deploy, confirm on staging:
   - no-JS `/`, `/timeline` and `/skills` show the previews and pages from the remotes' fragments;
   - `/` loads no timeline or skills script;
   - `/timeline` and `/skills` take over without visible jumps;
   - a content-only release changes `/timeline` without a shell release, if one is available.
 
   Record the results in this file before approving production
+
+  Done 2026-12-10 on `https://staging.befreeman.com` at `583ebea` (all four remotes at `0.0.0-583ebea`):
+  - No-JS `/`, `/timeline` and `/skills`: pass. The previews and pages come from the remotes' fragments, checked with `remote-rendering.spec.ts` against staging (12 passed; the 4 missing-fragment tests are local-only and skipped).
+  - `/` loads no timeline or skills script: pass. Both slots stay `static` after scrolling the whole page.
+  - Takeover on `/timeline` and `/skills`: pass. CLS is 0 at 1280px and 390px wide, with no console errors.
+  - Content-only release: not exercised, as none was available. This deploy released every remote.
+
+  The first deploy attempt (`1fb78c1`) stopped at Lighthouse: the new fragments' stylesheets put `/`, `/timeline` and `/skills` over their stylesheet budgets. `acd381b` re-measured and raised them.
+
+  Repeated 2026-12-10 on `https://befreeman.com` after the production deploy of `583ebea`: the same checks pass (12 passed, 4 local-only skipped; CLS 0 at both widths; no console errors).
 
 ## Workflow follow-up
 
