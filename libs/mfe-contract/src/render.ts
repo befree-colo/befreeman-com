@@ -36,7 +36,7 @@ export interface RenderEntry<TContent = unknown> {
 }
 
 /** Remotes whose pre-rendered markup comes from the remote (until every remote is). */
-export const REMOTE_RENDERED: readonly string[] = ['patents'];
+export const REMOTE_RENDERED: readonly string[] = ['patents', 'timeline', 'skills'];
 
 export function isRemoteRendered(name: string): boolean {
   return REMOTE_RENDERED.includes(name);

@@ -78,14 +78,16 @@ test.describe('shell routing', () => {
       await new Promise((r) => setTimeout(r, 1500));
       await route.continue();
     });
-    await page.goto('/skills');
+    // Sample from the first byte: by the load event the delayed ui.js may already be defined.
+    await page.goto('/skills', { waitUntil: 'commit' });
     const samples: { defined: boolean; hosts: number }[] = [];
     const deadline = Date.now() + 6000;
     while (Date.now() < deadline) {
       samples.push(
         await page.evaluate(() => ({
           defined: !!customElements.get('bf-button'),
-          hosts: document.querySelectorAll('.bf-remote-host').length,
+          // The server root ([data-ssr]) arrives with the page; a client root appears only once the remote mounts.
+          hosts: [...document.querySelectorAll('.bf-remote-host')].filter((h) => h.shadowRoot?.querySelector('.bf-remote-root:not([data-ssr])')).length,
         })),
       );
       if (samples.at(-1)!.hosts > 0) break;

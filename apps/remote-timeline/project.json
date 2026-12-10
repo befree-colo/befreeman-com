@@ -9,7 +9,7 @@
   ],
   "targets": {
     "build": {
-      "command": "vite build",
+      "command": "vite build && vite build -c vite.ssr.config.ts",
       "options": {
         "cwd": "{projectRoot}"
       },
@@ -31,7 +31,11 @@
       "command": "vitest run",
       "options": {
         "cwd": "{projectRoot}"
-      }
+      },
+      "dependsOn": [
+        "^build",
+        "build"
+      ]
     }
   }
 }

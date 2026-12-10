@@ -8,6 +8,8 @@ describe('smoke: remote-rendered fragments', () => {
 
   it('passes when the fragment was filled, and ignores remotes that are not remote-rendered', () => {
     expect(fragmentFailures('patents', {})).toEqual([]);
-    expect(fragmentFailures('timeline', { 'x-bf-fragment-missing': 'timeline/page' })).toEqual([]);
+    expect(fragmentFailures('timeline', {})).toEqual([]);
+    expect(fragmentFailures('skills', { 'x-bf-fragment-missing': 'skills/page' })).toEqual(['skills: page served without its fragment (skills/page)']);
+    expect(fragmentFailures('achievements', { 'x-bf-fragment-missing': 'achievements/page' })).toEqual([]);
   });
 });

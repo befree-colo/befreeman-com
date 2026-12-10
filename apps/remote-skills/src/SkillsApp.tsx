@@ -111,6 +111,13 @@ export function SkillsApp({ content, bus, initialTheme, initialSelected }: Skill
 
   return (
     <div className="text-ink" data-view={view}>
+      <header className="mb-10 max-w-3xl">
+        <p className="mb-3 font-mono text-sm uppercase tracking-[0.2em] text-accent">Toolbox</p>
+        <h1 id="skills-heading" className="font-display text-4xl font-bold">
+          Skills
+        </h1>
+        <p className="mt-4 text-lg text-ink-muted">What I work with, and where I have proven it.</p>
+      </header>
       <div className="mb-6 flex justify-end">
         <div
           className="inline-flex rounded-pill bg-surface-sunken p-1 ring-1 ring-border"

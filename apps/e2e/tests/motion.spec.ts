@@ -52,13 +52,12 @@ async function expandFirstRole(page: import('@playwright/test').Page) {
 }
 
 test.describe('reduced motion', () => {
-  test('with no preference, entrance and expand animations play (control)', async ({ page }) => {
+  test('with no preference, the expand animation plays (control)', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.addInitScript(countAnimateCalls);
     await page.goto('/timeline');
     await waitForShell(page);
     await waitForRemotes(page);
-    expect((await riseAnimations(page)).filter((n) => n !== 'none').length).toBeGreaterThan(0);
     await expandFirstRole(page);
     expect(await page.evaluate(() => window.__animateCalls)).toBeGreaterThan(0);
   });
@@ -86,4 +85,23 @@ test.describe('reduced motion', () => {
       expect(consoleErrors).toEqual([]);
     });
   }
+});
+
+test.describe('entrance motion in the server-rendered timeline', () => {
+  // The cards rise in from the server's markup; the client takes over without replaying it.
+  test.use({ javaScriptEnabled: false });
+
+  test('with no preference, the cards rise in (control)', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/timeline');
+    const names = await riseAnimations(page);
+    expect(names.length).toBe(bundle.roles.length);
+    expect(names.filter((n) => n !== 'none').length).toBe(bundle.roles.length);
+  });
+
+  test('with reduced motion, nothing rises', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/timeline');
+    expect((await riseAnimations(page)).filter((n) => n !== 'none')).toEqual([]);
+  });
 });

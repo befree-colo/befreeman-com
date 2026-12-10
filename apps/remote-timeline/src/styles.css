@@ -1,3 +1,19 @@
 /* Compiled to a string and adopted into this remote's shadow root. */
 @import '@befreeman/design-system/tailwind.css';
 @source './';
+
+/*
+ * Server-rendered cards arrive before ui.js defines bf-card. Until then, give them the defined card's box
+ * (raised variant: radius, padding, surface, shadow) and heading so the role is readable and nothing moves
+ * when the element upgrades. Block, not flex: the defined card wraps its body in one element, so its
+ * children flow as blocks inside it.
+ */
+@layer components {
+  bf-card:not(:defined) {
+    /* pb-10 = the card's p-6 plus its footer row's pt-4, which stays even with an empty footer slot. */
+    @apply block rounded-lg bg-surface-raised p-6 pb-10 text-ink shadow-md;
+  }
+  bf-card:not(:defined) > [slot='heading'] {
+    @apply mb-2 font-display text-xl font-bold;
+  }
+}

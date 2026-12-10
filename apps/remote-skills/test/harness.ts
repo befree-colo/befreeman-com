@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { buildBundle } from '@befreeman/content/node';
 import type { CareerContentBundle } from '@befreeman/content';
-import type { Theme } from '@befreeman/mfe-contract';
+import type { Theme, ViewName } from '@befreeman/mfe-contract';
 import { mountInShadow } from '@befreeman/mfe-contract/testing';
 import type { MountedRemote } from '@befreeman/mfe-contract/testing';
 import { mount } from '../src/mount';
@@ -14,11 +14,21 @@ export async function content(): Promise<CareerContentBundle> {
   return cached;
 }
 
-export async function mountAt(path = '/skills', theme: Theme = 'light'): Promise<MountedRemote<CareerContentBundle>> {
-  const c = await content();
+export async function mountAt(
+  path = '/skills',
+  theme: Theme = 'light',
+  opts: { view?: ViewName; content?: CareerContentBundle } = {},
+): Promise<MountedRemote<CareerContentBundle>> {
+  const c = opts.content ?? (await content());
   let m!: MountedRemote<CareerContentBundle>;
   await act(async () => {
-    m = await mountInShadow(mount, { route: { path }, content: c, theme, meta: { name: 'skills', version: 'test', framework: 'react' } });
+    m = await mountInShadow(mount, {
+      route: { path },
+      view: opts.view ?? 'page',
+      content: c,
+      theme,
+      meta: { name: 'skills', version: 'test', framework: 'react' },
+    });
   });
   return m;
 }

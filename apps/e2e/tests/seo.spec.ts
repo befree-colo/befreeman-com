@@ -7,12 +7,12 @@ const bundle = loadBundle();
 test.describe('crawlable without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('home contains the profile, roles, and achievement titles', async ({ page }) => {
+  test('home contains the profile, the newest roles, and achievement titles', async ({ page }) => {
     const res = await page.goto('/');
     expect(res?.status()).toBe(200);
     await expect(page.getByRole('heading', { level: 1, name: bundle.profile.name })).toBeVisible();
     await expect(page.getByText(bundle.profile.valueStatement)).toBeVisible();
-    for (const r of bundle.roles) await expect(page.getByRole('heading', { name: r.title, exact: true })).toBeVisible();
+    for (const r of bundle.roles.slice(0, 3)) await expect(page.getByRole('heading', { name: r.title, exact: true })).toBeVisible();
     for (const a of bundle.achievements.filter((x) => x.featured)) await expect(page.getByRole('heading', { name: a.title })).toBeVisible();
   });
 
@@ -28,9 +28,16 @@ test.describe('crawlable without JavaScript', () => {
 
   test('timeline and skills pages carry their content', async ({ page }) => {
     await page.goto('/timeline');
-    for (const r of bundle.roles) await expect(page.getByRole('heading', { name: r.title, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Timeline' })).toBeVisible();
+    for (const r of bundle.roles) {
+      const role = page.locator(`li[data-entity-id="${r.id}"]`);
+      await expect(role).toContainText(r.title);
+      await expect(role).toContainText(r.company);
+      await expect(role).toContainText(r.summary);
+    }
     await page.goto('/skills');
-    for (const s of bundle.skills) await expect(page.getByText(s.name, { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Skills' })).toBeVisible();
+    for (const s of bundle.skills) await expect(page.locator(`button[data-skill="${s.id}"]`)).toContainText(`${s.name}${s.proficiency}/5`);
   });
 
   test('the patents page lists every patent with its number and Google Patents link', async ({ page }) => {

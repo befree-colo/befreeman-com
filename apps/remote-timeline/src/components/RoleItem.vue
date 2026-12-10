@@ -45,7 +45,7 @@ function enter(el: Element, done: () => void) {
       :class="focused ? 'bg-accent-2' : 'bg-accent'"
       aria-hidden="true"
     />
-    <bf-card :variant="focused ? 'glow' : 'raised'" :highlighted="focused" class="block motion-safe:animate-rise">
+    <bf-card :variant="focused ? 'glow' : 'raised'" :highlighted="focused" class="block" :class="{ 'motion-safe:animate-rise': store.entrance }">
       <span slot="heading" class="flex flex-col gap-1">
         <span class="font-mono text-sm font-normal text-ink-muted">{{ formatRange(role.start, role.end) }}</span>
         <span>{{ role.title }}</span>
