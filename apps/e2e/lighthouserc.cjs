@@ -2,7 +2,7 @@
 // Budgets: CLS <= 0.1 everywhere; script/stylesheet transfer per remote page.
 // Remotes compile their CSS into JS (adopted shadow-root sheets), so each remote's
 // CSS weight counts in its script budget; tests/budgets.spec.ts checks the CSS itself.
-// Remote-rendered remotes (patents) link a versioned stylesheet from their fragment instead,
+// Remote-rendered remotes (patents, timeline, skills) link a versioned stylesheet from their fragment instead,
 // so their CSS counts in the stylesheet budget of every page that shows them.
 const { chromium } = require('@playwright/test');
 const budgets = require('./budgets.json');
