@@ -31,11 +31,14 @@ const fragmentFor = (version: string, view: string, body: string) =>
   `<template shadowrootmode="open"><link rel="stylesheet" href="/remotes/patents/${version}/styles.css">` +
   `<div class="bf-remote-root" data-ssr>${body}</div></template></div>`;
 
+const DETAIL_PAGE = SLOT_PAGE.replace('content="patents:page"', 'content="patents:page/us-123"');
+
 const assets = {
   fetch: async (req: Request) => {
     const path = new URL(req.url).pathname;
     if (path === '/' || path === '/skills') return new Response('<!doctype html><title>page</title>', { headers: { 'content-type': 'text/html' } });
     if (path === '/patents') return new Response(SLOT_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    if (path === '/patents/us-123') return new Response(DETAIL_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
     if (path === '/home-with-preview') return new Response(HOME_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
     return new Response('<!doctype html><title>404</title>', { status: 404, headers: { 'content-type': 'text/html' } });
   },
@@ -329,6 +332,28 @@ describe('remote-rendered slots', () => {
     expect(JSON.parse(String(errors[0]))).toMatchObject({ event: 'fragment-missing', remote: 'patents', version: '1.0.0-p', content: 'c9', view: 'page' });
   });
 
+  it('fills a sub-page with its own fragment', async () => {
+    await env.ARTIFACTS.put('fragments/patents/1.0.0-p/c1/page/us-123.html', fragmentFor('1.0.0-p', 'page', '<p>detail of us-123</p>'));
+    const html = await (await call('/patents/us-123')).text();
+    expect(html).toContain('<p>detail of us-123</p>');
+    expect(html).not.toContain('<p>live page</p>');
+  });
+
+  it('reports which sub-page is missing, without falling back to the remote’s own page', async () => {
+    const errors: unknown[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((m: unknown) => void errors.push(m));
+    const next = structuredClone(live);
+    next.content = { version: 'c8', url: '/content/content.c8.json' };
+    await env.MANIFESTS.put(LIVE_MANIFEST_KEY, JSON.stringify(next));
+    await env.ARTIFACTS.put('fragments/patents/1.0.0-p/c8/page.html', fragmentFor('1.0.0-p', 'page', '<p>live page</p>'));
+    const res = await call('/patents/us-123');
+    spy.mockRestore();
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('data-view="page"></div>');
+    expect(res.headers.get('x-bf-fragment-missing')).toBe('patents/page/us-123');
+    expect(JSON.parse(String(errors[0]))).toMatchObject({ event: 'fragment-missing', remote: 'patents', view: 'page', subPath: 'us-123' });
+  });
+
   it('revalidates with an ETag that changes when the manifest changes', async () => {
     const first = await call('/patents');
     const etag = first.headers.get('etag');
@@ -356,11 +381,20 @@ describe('/fragments artifacts', () => {
     expect(await res.text()).toBe('<div>f</div>');
   });
 
+  it('serves a sub-page fragment', async () => {
+    await env.ARTIFACTS.put('fragments/patents/1.0.0-p/c1/page/us-123.html', '<div>detail</div>');
+    expect(await (await call('/fragments/patents/1.0.0-p/c1/page/us-123.html')).text()).toBe('<div>detail</div>');
+  });
+
   it('404s a missing fragment without caching, and refuses other paths', async () => {
     const miss = await call('/fragments/patents/9.9.9-none/c1/summary.html');
     expect(miss.status).toBe(404);
     expect(miss.headers.get('cache-control')).toBe('no-store');
     expect((await call('/fragments/patents/1.0.0-p/c1/other.html')).status).toBe(404);
+    for (const path of ['page/Upper.html', 'page/a/b.html', 'page/.html', 'summary/us-123.html', 'page/a--b.html']) {
+      await env.ARTIFACTS.put(`fragments/patents/1.0.0-p/c1/${path}`, 'x');
+      expect((await call(`/fragments/patents/1.0.0-p/c1/${path}`)).status).toBe(404);
+    }
     expect([400, 404]).toContain((await call('/fragments/patents/%2e%2e/c1/page.html')).status);
   });
 });

@@ -3,7 +3,7 @@ import type { ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { patentNumber } from '@befreeman/content';
 import { formatYearMonth } from '@befreeman/page-templates';
-import { expect, loadBundle, test, waitForMounted, waitForShell } from './fixtures';
+import { expect, layoutShift, loadBundle, test, trackLayoutShift, waitForMounted, waitForRemotes, waitForShell } from './fixtures';
 
 const bundle = loadBundle();
 const newest = bundle.patents.slice(0, 3);
@@ -17,6 +17,24 @@ const topSkills = bundle.skillCategories.map((c) => {
   return { category: c, ids: c.skills.map((id, i) => ({ id, i, n: count(id) })).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 6).map((x) => x.id) };
 });
 const skill = (id: string) => bundle.skills.find((s) => s.id === id)!;
+
+/** An achievement with a case study, so its page has everything a detail page can show. */
+const detailed = bundle.achievements.find((a) => a.caseStudy)!;
+
+/** Every script requested from a remote, from now on. */
+const remoteScripts = (page: import('@playwright/test').Page) => {
+  const urls: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/remotes/') && r.resourceType() === 'script') urls.push(r.url());
+  });
+  return urls;
+};
+
+/** Go to the home page inside the app, so its summaries are fetched rather than already in the response. */
+const goHome = async (page: import('@playwright/test').Page) => {
+  await page.getByRole('navigation', { name: 'Primary' }).locator('a[href="/"]').first().click(); // the brand link
+  await expect(page).toHaveURL('/');
+};
 
 /** The ids a remote's client root shows, in order, once it has taken over. */
 const liveIds = (page: import('@playwright/test').Page, name: string, selector: string, attr: string) =>
@@ -51,7 +69,7 @@ test.describe('remote-rendered patents with JavaScript', () => {
     await waitForShell(page);
     const slot = page.locator('[data-slot="patents"]');
     await slot.scrollIntoViewIfNeeded();
-    await expect(slot).toHaveAttribute('data-remote-state', 'static');
+    await expect(slot).toHaveAttribute('data-remote-state', 'summary');
     await page.waitForTimeout(500);
     expect(patentsScripts).toEqual([]);
     expect(consoleErrors).toEqual([]);
@@ -81,7 +99,7 @@ test.describe('remote-rendered patents with JavaScript', () => {
     await expect(page).toHaveURL('/');
     const slot = page.locator('[data-slot="patents"][data-view="summary"]');
     await slot.scrollIntoViewIfNeeded();
-    await expect(slot).toHaveAttribute('data-remote-state', 'static');
+    await expect(slot).toHaveAttribute('data-remote-state', 'summary');
     expect(await slot.locator('.bf-remote-host').evaluate((el) => !!el.shadowRoot?.querySelector('[data-ssr]'))).toBe(true);
     await expect(slot.getByRole('heading', { level: 2, name: 'Patents' })).toBeVisible();
     expect(await page.evaluate(() => performance.getEntriesByType('navigation').length)).toBe(before);
@@ -142,7 +160,7 @@ test.describe('remote-rendered timeline and skills with JavaScript', () => {
     for (const name of ['timeline', 'skills']) {
       const slot = page.locator(`[data-slot="${name}"]`);
       await slot.scrollIntoViewIfNeeded();
-      await expect(slot).toHaveAttribute('data-remote-state', 'static');
+      await expect(slot).toHaveAttribute('data-remote-state', 'summary');
     }
     await page.waitForTimeout(500);
     expect(scripts).toEqual([]);
@@ -185,7 +203,7 @@ test.describe('remote-rendered timeline and skills with JavaScript', () => {
     for (const [name, heading] of [['timeline', 'Timeline'], ['skills', 'Skills']] as const) {
       const slot = page.locator(`[data-slot="${name}"][data-view="summary"]`);
       await slot.scrollIntoViewIfNeeded();
-      await expect(slot).toHaveAttribute('data-remote-state', 'static');
+      await expect(slot).toHaveAttribute('data-remote-state', 'summary');
       expect(await slot.locator('.bf-remote-host').evaluate((el) => !!el.shadowRoot?.querySelector('[data-ssr]'))).toBe(true);
       await expect(slot.getByRole('heading', { level: 2, name: heading })).toBeVisible();
     }
@@ -214,6 +232,268 @@ test.describe('remote-rendered timeline and skills with JavaScript', () => {
   });
 });
 
+test.describe('remote-rendered achievements without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('the home page carries every featured achievement with its link', async ({ page }) => {
+    await page.goto('/');
+    const summary = page.locator('[data-slot="achievements"][data-view="summary"]');
+    await expect(summary.getByRole('heading', { level: 2, name: 'Achievements' })).toBeVisible();
+    const featured = bundle.achievements.filter((a) => a.featured);
+    await expect(summary.locator('[data-entity-id]')).toHaveCount(featured.length);
+    for (const a of featured) {
+      const card = summary.locator(`[data-entity-id="${a.id}"]`);
+      await expect(card.getByRole('link')).toHaveAttribute('href', `/achievements/${a.id}`);
+      await expect(card.getByRole('heading', { level: 3, name: a.title, exact: true })).toBeVisible();
+      await expect(card).toContainText(a.summary);
+    }
+    await expect(summary.getByRole('link', { name: 'See all achievements →' })).toHaveAttribute('href', '/achievements');
+  });
+
+  test('/achievements lists and links every achievement, with no filters that can’t work', async ({ page }) => {
+    await page.goto('/achievements');
+    const slot = page.locator('[data-slot="achievements"][data-view="page"]');
+    await expect(slot.getByRole('heading', { level: 1, name: 'Achievements' })).toBeVisible();
+    await expect(slot.locator('li[data-entity-id]')).toHaveCount(bundle.achievements.length);
+    for (const a of bundle.achievements) {
+      await expect(slot.getByRole('link', { name: a.title, exact: true })).toHaveAttribute('href', `/achievements/${a.id}`);
+    }
+    await expect(slot.getByRole('group', { name: 'Filter achievements' })).toHaveCount(0);
+    for (const held of await slot.getByTestId('filter-placeholder').all()) await expect(held).toBeHidden();
+  });
+
+  test('/achievements/<id> carries the summary, impact and case study', async ({ page }) => {
+    await page.goto(`/achievements/${detailed.id}`);
+    const slot = page.locator('[data-slot="achievements"][data-view="page"]');
+    await expect(slot.getByRole('heading', { level: 1, name: detailed.title })).toBeVisible();
+    await expect(slot.getByText(detailed.summary, { exact: true })).toBeVisible();
+    for (const i of detailed.impact) await expect(slot.getByText(i, { exact: true })).toBeVisible();
+    const study = bundle.caseStudies.find((c) => c.id === detailed.caseStudy)!;
+    await expect(slot.getByTestId('case-study')).toContainText(study.title);
+    await expect(slot.getByTestId('case-study')).toContainText(study.summary);
+  });
+
+  test('an empty section shows no placeholder that would never resolve', async ({ page }) => {
+    await page.route('**/*', async (route) => {
+      if (route.request().resourceType() !== 'document') return route.continue();
+      const res = await route.fetch();
+      // Drop the timeline's fragment from the response, as the Worker leaves it when storage has none.
+      const html = (await res.text()).replace(/(<div[^>]*data-slot="timeline"[^>]*>)[\s\S]*?<\/template>\s*<\/div>/, '$1');
+      await route.fulfill({ response: res, body: html });
+    });
+    await page.goto('/');
+    const slot = page.locator('[data-slot="timeline"]');
+    await expect(slot.locator('.bf-remote-host')).toHaveCount(0);
+    expect(await slot.evaluate((el) => getComputedStyle(el, '::before').content)).toBe('none');
+  });
+});
+
+test.describe('the home page is composed of published summaries', () => {
+  const SECTIONS = ['achievements', 'timeline', 'skills', 'patents'] as const;
+
+  test('a direct visit loads no remote script and no content bundle', async ({ page, consoleErrors }) => {
+    const scripts = remoteScripts(page);
+    const content: string[] = [];
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname.startsWith('/content/')) content.push(r.url());
+    });
+    await page.goto('/');
+    await waitForShell(page);
+    for (const name of SECTIONS) {
+      const slot = page.locator(`[data-slot="${name}"]`);
+      await slot.scrollIntoViewIfNeeded();
+      await expect(slot).toHaveAttribute('data-remote-state', 'summary');
+    }
+    await page.waitForTimeout(500);
+    expect(scripts).toEqual([]);
+    expect(content).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  for (const width of [1280, 390]) {
+    test(`a slow summary shows its placeholder while the others appear, without moving the page (${width}px)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await trackLayoutShift(page);
+      let answer = () => {};
+      const held = new Promise<void>((r) => (answer = r));
+      await page.route('**/fragments/achievements/**/summary.html', async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.goto('/skills');
+      await waitForShell(page);
+      await waitForMounted(page, 'skills');
+      await page.waitForTimeout(500);
+      const before = await layoutShift(page);
+
+      await goHome(page);
+      const slow = page.locator('[data-slot="achievements"]');
+      for (const name of ['timeline', 'skills', 'patents']) {
+        await expect(page.locator(`[data-slot="${name}"]`)).toHaveAttribute('data-remote-state', 'summary');
+      }
+      await expect(slow).toHaveAttribute('aria-busy', 'true');
+      expect(await slow.evaluate((el) => getComputedStyle(el, '::before').content)).toBe('""');
+      await expect(page.locator('[data-page-status]')).toHaveText('Loading…');
+      // Past the 500ms in which the browser excuses shifts after a click, so one here would count.
+      await page.waitForTimeout(600);
+
+      answer();
+      await expect(slow).toHaveAttribute('data-remote-state', 'summary');
+      await expect(slow.getByRole('heading', { level: 2, name: 'Achievements' })).toBeVisible();
+      await expect(slow).not.toHaveAttribute('aria-busy');
+      await expect(page.locator('[data-page-status]')).toHaveText('');
+      await page.waitForTimeout(300);
+      expect((await layoutShift(page)) - before).toBeLessThanOrEqual(0.1);
+    });
+  }
+
+  test('a failed summary shows an error in its section only, and “Try again” brings it back', async ({ page }) => {
+    const blocked = '**/fragments/achievements/**/summary.html';
+    await page.route(blocked, (route) => route.abort());
+    await page.goto('/skills');
+    await waitForShell(page);
+    await waitForMounted(page, 'skills');
+    const scripts = remoteScripts(page);
+    await goHome(page);
+
+    const slot = page.locator('[data-slot="achievements"]');
+    await expect(slot).toHaveAttribute('data-remote-state', 'failed');
+    await expect(slot).toContainText('Achievements couldn’t be loaded.');
+    for (const name of ['timeline', 'skills', 'patents']) {
+      await expect(page.locator(`[data-slot="${name}"]`)).toHaveAttribute('data-remote-state', 'summary');
+    }
+    await expect(page.locator('.bf-slot-error')).toHaveCount(1);
+    const retry = slot.getByRole('button', { name: 'Try again to load Achievements' });
+
+    await retry.click(); // still blocked: the error comes back, with focus on its button
+    await expect(slot).toHaveAttribute('data-remote-state', 'failed');
+    await expect(retry).toBeFocused();
+
+    await page.unroute(blocked);
+    await retry.click();
+    await expect(slot).toHaveAttribute('data-remote-state', 'summary');
+    await expect(slot).toBeFocused();
+    await expect(slot.getByRole('heading', { level: 2, name: 'Achievements' })).toBeVisible();
+    await expect(page.locator('.bf-slot-error')).toHaveCount(0);
+    expect(scripts).toEqual([]);
+  });
+
+  test('a failed summary’s link opens the section’s own page', async ({ page }) => {
+    await page.route('**/fragments/achievements/**/summary.html', (route) => route.abort());
+    await page.goto('/skills');
+    await waitForShell(page);
+    await goHome(page);
+    await page.locator('[data-slot="achievements"]').getByRole('link', { name: 'Open the Achievements page' }).click();
+    await expect(page).toHaveURL('/achievements');
+    await waitForMounted(page, 'achievements');
+    await expect(page.locator('[data-slot="achievements"] li[data-entity-id]')).toHaveCount(bundle.achievements.length);
+  });
+});
+
+test.describe('remote-rendered achievements with JavaScript', () => {
+  for (const width of [1280, 390]) {
+    test(`the list and a detail page take over with the same facts and no visible jump (${width}px)`, async ({ page, request, consoleErrors }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await trackLayoutShift(page);
+      const html = await (await request.get('/achievements')).text();
+      for (const a of bundle.achievements) expect(html).toContain(`data-entity-id="${a.id}"`);
+      for (const path of ['/achievements', `/achievements/${detailed.id}`]) {
+        await page.goto(path);
+        await waitForShell(page);
+        await waitForMounted(page, 'achievements');
+        const host = page.locator('[data-slot="achievements"] .bf-remote-host');
+        await expect(host).toHaveCount(1);
+        expect(await host.evaluate((el) => !!el.shadowRoot?.querySelector('[data-ssr]'))).toBe(false);
+        await page.waitForTimeout(800); // let late shifts settle
+        expect(await layoutShift(page), path).toBeLessThanOrEqual(0.1);
+        if (path === '/achievements') {
+          expect(await liveIds(page, 'achievements', 'li[data-entity-id]', 'data-entity-id')).toEqual(bundle.achievements.map((a) => a.id));
+        } else {
+          for (const fact of [detailed.summary, ...detailed.impact]) await expect(host.getByText(fact, { exact: true })).toBeVisible();
+        }
+      }
+      expect(consoleErrors).toEqual([]);
+    });
+  }
+
+  test('navigating list → detail → home shows each page’s own fragment', async ({ page, consoleErrors }) => {
+    const fragments: string[] = [];
+    page.on('request', (r) => {
+      const m = /\/fragments\/achievements\/[^/]+\/[^/]+\/(.+)\.html$/.exec(new URL(r.url()).pathname);
+      if (m) fragments.push(m[1]!);
+    });
+    await page.goto('/achievements');
+    await waitForShell(page);
+    await waitForMounted(page, 'achievements');
+    const slot = page.locator('[data-slot="achievements"]');
+    await slot.locator(`li[data-entity-id="${detailed.id}"]`).getByRole('link', { name: detailed.title }).click();
+    await expect(page).toHaveURL(`/achievements/${detailed.id}`);
+    await waitForMounted(page, 'achievements');
+    await expect(slot.getByRole('heading', { level: 1, name: detailed.title })).toBeVisible();
+    await expect(page).toHaveTitle(new RegExp(`^${detailed.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+    await goHome(page);
+    await expect(slot).toHaveAttribute('data-remote-state', 'summary');
+    await expect(slot.getByRole('heading', { level: 2, name: 'Achievements' })).toBeVisible();
+    expect(fragments).toEqual([`page/${detailed.id}`, 'summary']);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('an unknown achievement says so, and is not reported as a remote failure', async ({ page }) => {
+    const failures: string[] = [];
+    page.on('console', (m) => {
+      if (m.text().includes('[shell] remote')) failures.push(m.text());
+    });
+    await page.goto('/achievements');
+    await waitForShell(page);
+    await waitForMounted(page, 'achievements');
+    await page.evaluate(() => {
+      const t = (window as unknown as { __befreemanBus__: { target: EventTarget } }).__befreemanBus__.target;
+      t.dispatchEvent(new CustomEvent('bf:nav:request', { detail: { v: 1, name: 'nav:request', payload: { path: '/achievements/no-such-thing' } } }));
+    });
+    await expect(page).toHaveURL('/achievements/no-such-thing');
+    await waitForMounted(page, 'achievements');
+    await expect(page.locator('[data-slot="achievements"]').getByRole('heading', { level: 1, name: 'Achievement not found' })).toBeVisible();
+    expect(failures).toEqual([]);
+  });
+
+  for (const width of [1280, 390]) {
+    test(`cards and chips keep their size when the shared elements are defined (${width}px)`, async ({ browser }) => {
+      const id = detailed.id;
+      const measure = async (path: string, selector: string, ui: boolean) => {
+        const page = await browser.newPage({ viewport: { width, height: 900 } });
+        if (!ui) await page.route('**/ui/**', (r) => r.abort());
+        await page.goto(path);
+        if (ui) await waitForRemotes(page);
+        await page.evaluate(() => document.fonts.ready);
+        const sizes = await page.locator(`[data-slot="achievements"] ${selector}`).evaluateAll((els) =>
+          els.map((el) => {
+            const r = el.getBoundingClientRect();
+            return [r.width, r.height];
+          }),
+        );
+        await page.close();
+        return sizes;
+      };
+      for (const [path, selector] of [
+        ['/achievements', 'li[data-entity-id] > bf-card'],
+        ['/achievements', 'li[data-entity-id] bf-chip'],
+        // On a detail page the chips are inline in a link, so compare the items they size.
+        [`/achievements/${id}`, '[data-testid="technologies"] > li'],
+        [`/achievements/${id}`, '[data-testid="case-study"] > bf-card'],
+      ] as const) {
+        const before = await measure(path, selector, false);
+        const after = await measure(path, selector, true);
+        expect(before.length, selector).toBeGreaterThan(0);
+        expect(after.length, selector).toBe(before.length);
+        before.forEach(([w, h], i) => {
+          expect(Math.abs(w! - after[i]![0]!), `${selector} ${i} width`).toBeLessThanOrEqual(2);
+          expect(Math.abs(h! - after[i]![1]!), `${selector} ${i} height`).toBeLessThanOrEqual(2);
+        });
+      }
+    });
+  }
+});
+
 test.describe('a missing fragment', () => {
   test.skip(external, 'needs a local compose server with an override');
   const PORT = 4311;
@@ -221,6 +501,7 @@ test.describe('a missing fragment', () => {
 
   test.beforeAll(async () => {
     const overrides = {
+      achievements: { version: 'nofrag', entry: '/remotes/achievements/nofrag/remoteEntry.js', type: 'module', scope: 'bf_achievements', framework: 'angular' },
       patents: { version: 'nofrag', entry: '/remotes/patents/nofrag/remoteEntry.js', type: 'module', scope: 'bf_patents', framework: 'svelte' },
       timeline: { version: 'nofrag', entry: '/remotes/timeline/nofrag/remoteEntry.js', type: 'module', scope: 'bf_timeline', framework: 'vue' },
       skills: { version: 'nofrag', entry: '/remotes/skills/nofrag/remoteEntry.js', type: 'script', scope: 'bf_skills', framework: 'react' },
@@ -267,15 +548,26 @@ test.describe('a missing fragment', () => {
     });
   }
 
-  test('a home page missing its previews mounts them client-side', async ({ page }) => {
-    const res = await page.goto(`http://localhost:${PORT}/`);
-    expect(res?.headers()['x-bf-fragment-missing']).toContain('timeline/summary');
+  test('still shows an achievement by mounting the remote client-side', async ({ page }) => {
+    const res = await page.goto(`http://localhost:${PORT}/achievements/${detailed.id}`);
+    expect(res?.headers()['x-bf-fragment-missing']).toBe(`achievements/page/${detailed.id}`);
     await waitForShell(page);
-    for (const name of ['timeline', 'skills']) {
-      const slot = page.locator(`[data-slot="${name}"]`);
-      await slot.scrollIntoViewIfNeeded();
-      await expect(slot).toHaveAttribute('data-remote-state', 'mounted', { timeout: 15_000 });
-      await expect(slot.getByRole('heading', { level: 2 })).toBeVisible();
+    await waitForMounted(page, 'achievements');
+    await expect(page.locator('[data-slot="achievements"]').getByRole('heading', { level: 1, name: detailed.title })).toBeVisible();
+  });
+
+  test('a home page missing its summaries shows an error in each section and loads no remote', async ({ page }) => {
+    const scripts = remoteScripts(page);
+    const res = await page.goto(`http://localhost:${PORT}/`);
+    expect(res?.headers()['x-bf-fragment-missing']).toBe('achievements/summary,timeline/summary,skills/summary,patents/summary');
+    await waitForShell(page);
+    for (const name of ['Achievements', 'Timeline', 'Skills', 'Patents']) {
+      const slot = page.locator(`[data-slot="${name.toLowerCase()}"]`);
+      await expect(slot).toHaveAttribute('data-remote-state', 'failed');
+      await expect(slot.getByRole('button', { name: `Try again to load ${name}` })).toBeVisible();
+      await expect(slot.getByRole('link', { name: `Open the ${name} page` })).toHaveAttribute('href', `/${name.toLowerCase()}`);
     }
+    await page.waitForTimeout(500);
+    expect(scripts).toEqual([]);
   });
 });

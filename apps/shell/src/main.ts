@@ -1,10 +1,11 @@
 import './styles.css';
 import { configureBus, getBus } from '@befreeman/mfe-contract';
-import type { CareerContentBundle } from '@befreeman/content';
-import { footer, matchRoute, pageTitle, routeView } from '@befreeman/page-templates';
+import { contactLinks, footer, matchRoute } from '@befreeman/page-templates';
 import type { RouteMatch } from '@befreeman/page-templates';
 import { ArchitectureView } from './app/arch-view';
 import { initContact } from './app/contact';
+import { createContentLoader } from './app/content-loader';
+import type { ContentLoader } from './app/content-loader';
 import { PRODUCTION, REMOTE_TIMEOUT_MS, UI_TIMEOUT_MS } from './app/env';
 import { createRemoteLoader } from './app/federation';
 import { fetchContent, fetchManifest } from './app/manifest';
@@ -12,24 +13,18 @@ import { MountManager } from './app/mounts';
 import { createRouter } from './app/router';
 import { createThemeController } from './app/theme';
 import { loadUi } from './app/ui-loader';
+import { createView } from './app/view';
 
-function renderChrome(doc: Document, content: CareerContentBundle) {
-  const brand = doc.querySelector('[data-brand]');
-  if (brand) brand.textContent = content.profile.name;
+/** Fill the header and footer when the page wasn't pre-rendered (the dev server). */
+async function renderChrome(doc: Document, content: ContentLoader) {
   const foot = doc.getElementById('contact');
-  if (foot && foot.children.length === 0) foot.innerHTML = footer(content).__html;
-}
-
-function renderView(doc: Document, route: RouteMatch, content: CareerContentBundle, force: boolean) {
-  const main = doc.getElementById('main');
-  if (!main) throw new Error('missing <main id="main">');
-  // Keep pre-rendered HTML for the initial page; render client-side otherwise.
-  if (force || main.dataset['routePath'] !== route.path) {
-    main.innerHTML = routeView(route, content).__html;
-    main.dataset['routePath'] = route.path;
-  }
-  doc.title = pageTitle(route, content);
-  return main;
+  if (!foot || foot.children.length) return;
+  const bundle = await content.load();
+  const brand = doc.querySelector('[data-brand]');
+  if (brand) brand.textContent = bundle.profile.name;
+  foot.innerHTML = footer(bundle).__html;
+  const links = doc.querySelector('[data-contact-links]');
+  if (links) links.innerHTML = contactLinks(bundle).__html;
 }
 
 async function bootstrap(doc: Document = document): Promise<void> {
@@ -45,50 +40,43 @@ async function bootstrap(doc: Document = document): Promise<void> {
   );
 
   const manifest = await fetchManifest();
-  const content = await fetchContent(manifest.content.url);
-  renderChrome(doc, content);
+  const content = createContentLoader(() => fetchContent(manifest.content.url));
+  await renderChrome(doc, content);
   initContact(doc, content);
 
-  let uiReady = false;
-  const ui = loadUi(manifest.ui.entry, UI_TIMEOUT_MS).then(
-    () => {
-      uiReady = true;
-    },
-    (error: unknown) => {
-      console.error('[shell] shared ui components failed to load', error);
-      bus.publish('remote:error', { name: 'ui', version: manifest.ui.version, phase: 'load', message: String(error) });
-    },
-  );
+  const ui = loadUi(manifest.ui.entry, UI_TIMEOUT_MS);
+  ui.catch((error: unknown) => {
+    console.error('[shell] shared ui components failed to load', error);
+    bus.publish('remote:error', { name: 'ui', version: manifest.ui.version, phase: 'load', message: String(error) });
+  });
 
   mounts = new MountManager({
     manifest,
     loader: createRemoteLoader(manifest),
-    content,
+    content: () => content.load(),
     bus,
     theme: () => theme.current,
     timeoutMs: REMOTE_TIMEOUT_MS,
-    canMount: () => uiReady,
+    ui: () => ui,
     onStatus: () => arch.refresh(),
   });
   const remotes = mounts;
   arch.setManifest(manifest);
 
-  // Navigations can overlap (a tap while the first page still waits for the ui components). Only the
-  // latest may render and mount; an older one that resumes would otherwise mount the newer page's slots too.
-  let latest = 0;
+  // Navigations can overlap (a tap while the first page is still starting). Only the latest may render and
+  // mount: `view.render` resolves to null for one that was overtaken.
+  const view = createView({ doc, content, reload: () => location.reload() });
   const show = async (route: RouteMatch, prev: RouteMatch | null) => {
-    const ticket = ++latest;
-    await remotes.unmountAll();
-    if (ticket !== latest) return;
-    const main = renderView(doc, route, content, prev !== null);
+    // Every section page's remote needs the content: ask for it now, alongside the page's fragment.
+    if (route.owner) content.load().catch(() => undefined);
+    const main = await view.render(route, prev === null, () => remotes.unmountAll());
+    if (!main) return;
     arch.refresh();
     if (prev) {
       window.scrollTo({ top: 0 });
       main.focus({ preventScroll: true });
     }
     bus.publish('route:changed', { path: route.path, subPath: route.subPath, owner: route.owner });
-    await ui;
-    if (ticket !== latest) return;
     remotes.mountRoute(route, main, { lazy: route.kind === 'home' });
   };
 

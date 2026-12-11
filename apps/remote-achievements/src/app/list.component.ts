@@ -7,8 +7,32 @@ import { STORE } from './store';
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (store.view() === 'list') {
-      <div class="mb-8 space-y-4" role="group" aria-label="Filter achievements">
+    <header class="mb-10 max-w-3xl">
+      <p class="mb-3 font-mono text-sm uppercase tracking-[0.2em] text-accent">Selected work</p>
+      <h1 id="achievements-heading" class="font-display text-4xl font-bold">Achievements</h1>
+      <p class="mt-4 text-lg text-ink-muted">Outcomes I delivered, with the evidence behind them.</p>
+    </header>
+    <div class="mb-8 space-y-4" [attr.role]="store.server ? null : 'group'" [attr.aria-label]="store.server ? null : 'Filter achievements'">
+      @if (store.server) {
+        <!-- The filters need JavaScript: hold their place with the same chips, invisible and out of reach. -->
+        <div class="invisible flex flex-wrap items-center gap-2" aria-hidden="true" data-testid="filter-placeholder">
+          <span class="mr-1 font-mono text-xs uppercase tracking-widest">Technology</span>
+          @for (t of store.topTechs(); track t.skill.id) {
+            <bf-chip
+              ><span>{{ t.skill.name }} <span class="font-normal">{{ t.count }}</span></span></bf-chip
+            >
+          }
+          @if (store.technologies().length > store.topTechs().length) {
+            <span class="inline-flex items-center px-3 py-1 text-sm font-semibold">More technologies</span>
+          }
+        </div>
+        <div class="invisible flex flex-wrap items-center gap-2" aria-hidden="true" data-testid="filter-placeholder">
+          <span class="mr-1 font-mono text-xs uppercase tracking-widest">Role</span>
+          @for (r of store.content().roles; track r.id) {
+            <bf-chip>{{ r.company }}</bf-chip>
+          }
+        </div>
+      } @else {
         <bf-chip-picker
           class="block"
           label="Technology"
@@ -29,16 +53,20 @@ import { STORE } from './store';
             <bf-chip interactive [value]="r.id" [selected]="store.roleFilter() === r.id" (bf-toggle)="onRole($event)">{{ r.company }}</bf-chip>
           }
         </div>
-        <p class="text-sm text-ink-muted" aria-live="polite" data-testid="result-count">
-          Showing {{ store.visible().length }} of {{ store.content().achievements.length }} achievements
-        </p>
-      </div>
-    }
+      }
+      <p class="text-sm text-ink-muted" aria-live="polite" data-testid="result-count">
+        Showing {{ store.visible().length }} of {{ store.content().achievements.length }} achievements
+      </p>
+    </div>
     <ul class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="achievement-list">
       @for (a of store.visible(); track a.id) {
         <li [attr.data-entity-id]="a.id" [attr.data-focused]="store.isFocused(a) ? 'true' : null">
           <bf-card class="block h-full" variant="raised" [href]="'/achievements/' + a.id" [highlighted]="store.isFocused(a)" (click)="store.navigate('/achievements/' + a.id, $event)">
-            <span slot="heading">{{ a.title }}</span>
+            @if (store.server) {
+              <a slot="heading" class="text-ink no-underline hover:text-accent" [attr.href]="'/achievements/' + a.id">{{ a.title }}</a>
+            } @else {
+              <span slot="heading">{{ a.title }}</span>
+            }
             @if (store.roles().get(a.role); as role) {
               <span class="block text-sm">{{ role.title }} · {{ role.company }}</span>
             }

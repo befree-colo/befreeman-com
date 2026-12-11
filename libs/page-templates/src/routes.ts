@@ -1,4 +1,4 @@
-import { isRemoteRendered } from '@befreeman/mfe-contract/render';
+import { isRemoteRendered, isSubPath } from '@befreeman/mfe-contract/render';
 import type { ViewName } from '@befreeman/mfe-contract/render';
 
 export const REMOTE_NAMES = ['achievements', 'timeline', 'skills', 'patents'] as const;
@@ -60,7 +60,7 @@ export function prerenderPaths(achievementIds: string[]): string[] {
   return ['/', '/achievements', ...achievementIds.map((id) => `/achievements/${id}`), '/timeline', '/skills', '/patents'];
 }
 
-/** Slots on `route` whose markup the remote renders (the Worker fills them), e.g. `patents:summary`. */
+/** Slots on `route` whose markup the remote renders (the Worker fills them), e.g. `patents:summary` or `achievements:page/<id>`. */
 export function remoteRenderedSlots(route: RouteMatch): string[] {
-  return route.slots.filter((s) => isRemoteRendered(s.name)).map((s) => `${s.name}:${s.view}`);
+  return route.slots.filter((s) => isRemoteRendered(s.name)).map((s) => `${s.name}:${s.view}${s.view === 'page' && isSubPath(route.subPath) ? `/${route.subPath}` : ''}`);
 }

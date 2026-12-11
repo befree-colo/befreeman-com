@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { DeploymentManifest } from '@befreeman/mfe-contract/manifest';
 import { REMOTE_REGISTRY, isRegisteredRemote } from '@befreeman/mfe-contract/registry';
-import { fragmentEnvelope, fragmentKey, remoteAssetUrl } from '@befreeman/mfe-contract/render';
+import { fragmentEnvelope, fragmentKeyFor, isSubPath, remoteAssetUrl, viewRoute } from '@befreeman/mfe-contract/render';
 import type { RenderEntry, ViewName } from '@befreeman/mfe-contract/render';
 import { ReleaseError } from './errors';
-import type { Stores } from './stores';
+import type { ArtifactStore, Stores } from './stores';
 
 /** Where a remote version keeps its server-render entry. */
 export const renderEntryKey = (name: string, version: string) => `remotes/${name}/${version}/ssr/render.mjs`;
@@ -32,57 +32,135 @@ async function loadEntry(stores: Stores, name: string, version: string, dir: str
   if (!mod.default || typeof mod.default.render !== 'function' || !mod.default.views) {
     throw new Error('ssr/render.mjs does not export a RenderEntry as its default export');
   }
+  const { summary } = mod.default.views;
+  if (summary && summary.js !== 'never') throw new Error(`its summary view declares js "${summary.js}", but a summary must be "never"`);
   return mod.default;
 }
 
-function routeFor(name: string, view: ViewName) {
-  const path = view === 'summary' || !isRegisteredRemote(name) ? '/' : REMOTE_REGISTRY[name].page;
-  return { path, subPath: '', query: new URLSearchParams() };
+/** A fragment the manifest calls for. */
+interface Job {
+  name: string;
+  version: string;
+  view: ViewName;
+  subPath: string;
+  key: string;
+  entry: RenderEntry;
 }
 
 /**
- * Make sure a fragment exists for every view of every remote-rendered remote in
- * `manifest`, rendered against the manifest's content. Missing fragments are
- * rendered from the remote version's stored entry and written once; existing ones
- * are left alone. Throws a `render-failed` ReleaseError naming the remote, version,
- * content version, and view if any fragment cannot be produced.
+ * Remote and content version pairs whose fragments are known to exist, per store; the value says whether the
+ * remote had no server-render entry. Fragments are written once, so a pair never needs checking twice in a run.
+ */
+const ensured = new WeakMap<ArtifactStore, Map<string, { skipped: boolean }>>();
+
+/** Run `task` over `items`, at most `limit` at a time. Stops starting new ones after a failure, then throws it. */
+async function inParallel<T>(items: T[], limit: number, task: (item: T) => Promise<void>): Promise<void> {
+  const queue = [...items];
+  let failure: { error: unknown } | null = null;
+  const worker = async () => {
+    for (let item = queue.shift(); item !== undefined && !failure; item = queue.shift()) {
+      try {
+        await task(item);
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, limit) }, worker));
+  if (failure) throw (failure as { error: unknown }).error;
+}
+
+const describeView = (job: Pick<Job, 'view' | 'subPath'>) => (job.subPath ? `the ${job.view} view of "${job.subPath}"` : `the ${job.view} view`);
+
+/**
+ * Make sure a fragment exists for every view and sub-page of every remote-rendered remote in `manifest`,
+ * rendered against the manifest's content. Missing fragments are rendered from the remote version's stored
+ * entry and written once; existing ones are left alone. Throws a `render-failed` ReleaseError naming the
+ * remote, version, content version, view, and sub-page if any fragment cannot be produced.
+ *
+ * Storage calls overlap up to the store's `concurrency`; rendering is one at a time.
  */
 export async function ensureFragments(stores: Stores, manifest: DeploymentManifest, opts: { only?: string[] } = {}): Promise<EnsureResult> {
   const result: EnsureResult = { rendered: [], skipped: [] };
-  const names = Object.keys(manifest.remotes).filter((n) => !opts.only || opts.only.includes(n));
-  if (!names.length) return result;
+  const known = ensured.get(stores.artifacts) ?? new Map<string, { skipped: boolean }>();
+  ensured.set(stores.artifacts, known);
+  const limit = stores.artifacts.concurrency ?? 1;
+  const contentVersion = manifest.content.version;
+  const pair = (name: string, version: string) => `${name}@${version}/${contentVersion}`;
+  const where = (name: string, version: string) => `${name}@${version} for content ${contentVersion}`;
+
+  const pending: { name: string; version: string }[] = [];
+  for (const [name, { version }] of Object.entries(manifest.remotes)) {
+    if (opts.only && !opts.only.includes(name)) continue;
+    const before = known.get(pair(name, version));
+    if (!before) pending.push({ name, version });
+    else if (before.skipped) result.skipped.push(name);
+  }
+  if (!pending.length) return result;
+
   const dir = await mkdtemp(join(tmpdir(), 'bf-ssr-'));
-  let content: unknown;
   try {
-    for (const [name, remote] of Object.entries(manifest.remotes)) {
-      if (!names.includes(name)) continue;
-      const { version } = remote;
-      const where = `${name}@${version} for content ${manifest.content.version}`;
+    const jobs: Job[] = [];
+    const done = new Map<string, { skipped: boolean }>();
+    let content: unknown;
+    for (const { name, version } of pending) {
       let entry: RenderEntry | null;
       try {
         entry = await loadEntry(stores, name, version, dir);
       } catch (error) {
-        throw new ReleaseError(`could not load the server-render entry of ${where}: ${message(error)}`, 'render-failed');
+        throw new ReleaseError(`could not load the server-render entry of ${where(name, version)}: ${message(error)}`, 'render-failed');
       }
+      done.set(pair(name, version), { skipped: !entry });
       if (!entry) {
         result.skipped.push(name);
         continue;
       }
-      for (const [view, spec] of Object.entries(entry.views) as [ViewName, { js: 'never' | 'visible' | 'load' }][]) {
-        const key = fragmentKey(manifest, name, view);
-        if (!key || (await stores.artifacts.exists(key))) continue;
+      let subPaths: string[] = [];
+      if (entry.subPaths) {
         try {
           content ??= await readContent(stores, manifest);
-          const html = await entry.render(view, { content, route: routeFor(name, view) });
-          const styles = entry.styles.map((s) => remoteAssetUrl(name, version, s));
-          const body = fragmentEnvelope({ name, version, view, js: spec.js, styles, html });
-          await stores.artifacts.put(key, encoder.encode(body), 'text/html; charset=utf-8');
-          result.rendered.push(key);
+          subPaths = entry.subPaths(content);
         } catch (error) {
-          throw new ReleaseError(`could not render the ${view} view of ${where}: ${message(error)}`, 'render-failed');
+          throw new ReleaseError(`could not list the sub-pages of ${where(name, version)}: ${message(error)}`, 'render-failed');
+        }
+        const bad = subPaths.find((s) => !isSubPath(s));
+        if (bad !== undefined) throw new ReleaseError(`${where(name, version)} lists an invalid sub-page "${bad}"`, 'render-failed');
+      }
+      for (const view of Object.keys(entry.views) as ViewName[]) {
+        for (const subPath of view === 'page' ? ['', ...subPaths] : ['']) {
+          jobs.push({ name, version, view, subPath, key: fragmentKeyFor(name, version, contentVersion, view, subPath), entry });
         }
       }
     }
+
+    const missing = new Set<Job>();
+    await inParallel(jobs, limit, async (job) => {
+      if (!(await stores.artifacts.exists(job.key))) missing.add(job);
+    });
+
+    const writes: { job: Job; body: Uint8Array }[] = [];
+    for (const job of jobs.filter((j) => missing.has(j))) {
+      const { name, version, view, subPath, entry } = job;
+      try {
+        content ??= await readContent(stores, manifest);
+        const page = isRegisteredRemote(name) ? REMOTE_REGISTRY[name].page : '/';
+        const html = await entry.render(view, { content, route: viewRoute(page, view, subPath) });
+        const styles = entry.styles.map((s) => remoteAssetUrl(name, version, s));
+        writes.push({ job, body: encoder.encode(fragmentEnvelope({ name, version, view, js: entry.views[view]?.js ?? 'load', styles, html })) });
+      } catch (error) {
+        throw new ReleaseError(`could not render ${describeView(job)} of ${where(name, version)}: ${message(error)}`, 'render-failed');
+      }
+    }
+
+    await inParallel(writes, limit, async ({ job, body }) => {
+      try {
+        await stores.artifacts.put(job.key, body, 'text/html; charset=utf-8');
+      } catch (error) {
+        throw new ReleaseError(`could not store ${describeView(job)} of ${where(job.name, job.version)}: ${message(error)}`, 'render-failed');
+      }
+      result.rendered.push(job.key);
+    });
+    for (const [key, value] of done) known.set(key, value);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

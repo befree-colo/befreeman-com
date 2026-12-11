@@ -9,7 +9,7 @@
   ],
   "targets": {
     "build": {
-      "command": "rspack build -c rspack.config.mjs",
+      "command": "rspack build -c rspack.config.mjs && rspack build -c rspack.ssr.config.mjs",
       "options": {
         "cwd": "{projectRoot}",
         "env": {
@@ -28,7 +28,11 @@
       "command": "vitest run",
       "options": {
         "cwd": "{projectRoot}"
-      }
+      },
+      "dependsOn": [
+        "^build",
+        "build"
+      ]
     }
   }
 }

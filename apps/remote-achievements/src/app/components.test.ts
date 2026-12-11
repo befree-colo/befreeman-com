@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getBus } from '@befreeman/mfe-contract';
 import { content, mountAt, settle, text, vi } from '../../test/harness';
-import { CARD_CHIP_LIMIT, TOP_TECH_LIMIT, parseTechs } from './store';
+import { CARD_CHIP_LIMIT, TOP_TECH_LIMIT, createServerStore, parseTechs } from './store';
 import type { CareerContentBundle } from '@befreeman/content';
 import type { ChipPickerGroup, ChipPickerOption } from '@befreeman/ui-components/types';
 
@@ -95,11 +95,12 @@ describe('achievement list', () => {
     expect(shown.slice(0, 2)).toEqual([name(second), name(first)]);
   });
 
-  it('home (featured) shows only featured achievements without filters', async () => {
-    const b = await content();
-    const m = await mountAt('/');
-    expect(cards(m.el)).toHaveLength(b.achievements.filter((a) => a.featured).length);
-    expect(m.el.querySelector('[role="group"]')).toBeNull();
+  it('has the page heading, and no extra filter placeholder or card links in the browser', async () => {
+    const m = await mountAt('/achievements');
+    expect(m.el.querySelector('h1#achievements-heading')?.textContent).toBe('Achievements');
+    expect(m.el.querySelector('[data-testid="filter-placeholder"]')).toBeNull();
+    // The card itself is the link, so its heading must not be one too.
+    expect(m.el.querySelector('bf-card a')).toBeNull();
   });
 
   it('/achievements lists everything with technology and role filters', async () => {
@@ -288,5 +289,56 @@ describe('entity:focus', () => {
     getBus('x').publish('entity:focus', { type: 'achievement', id: 'not-here' });
     await settle();
     expect(m.el.querySelectorAll('li[data-focused="true"]')).toHaveLength(0);
+  });
+});
+
+describe('home page summary', () => {
+  const mountSummary = () => mountAt('/', '', '', 'summary');
+
+  it('shows the featured achievements as plain links under an h2, with no shared elements or filters', async () => {
+    const b = await content();
+    const m = await mountSummary();
+    const featured = b.achievements.filter((a) => a.featured);
+    expect(m.el.querySelector('h1')).toBeNull();
+    const section = m.el.querySelector('section')!;
+    expect(m.el.querySelector(`h2#${section.getAttribute('aria-labelledby')}`)?.textContent).toBe('Achievements');
+    const items = [...m.el.querySelectorAll('li[data-entity-id]')];
+    expect(items.map((li) => li.querySelector('a')!.getAttribute('href'))).toEqual(featured.map((a) => `/achievements/${a.id}`));
+    expect(items.map((li) => li.querySelector('h3')!.textContent)).toEqual(featured.map((a) => a.title));
+    expect(m.el.querySelector('[role="group"]')).toBeNull();
+    const shared = [...m.el.querySelectorAll('*')].map((e) => e.localName).filter((n) => n.startsWith('bf-') && !n.startsWith('bf-achievement'));
+    expect(shared).toEqual([]);
+    expect([...m.el.querySelectorAll('a')].at(-1)?.getAttribute('href')).toBe('/achievements');
+    expect(text([...m.el.querySelectorAll('a')].at(-1)!)).toBe('See all achievements →');
+  });
+
+  it('shows at most CARD_CHIP_LIMIT technologies per card, then "+N more"', async () => {
+    const b = await content();
+    const m = await mountSummary();
+    const many = b.achievements.find((a) => a.featured && a.skills.length > CARD_CHIP_LIMIT + 1)!;
+    const chips = [...m.el.querySelectorAll(`li[data-entity-id="${many.id}"] ul[aria-label="Technologies"] > li`)].map(text);
+    expect(chips).toHaveLength(CARD_CHIP_LIMIT + 1);
+    expect(chips.at(-1)).toBe(`+${many.skills.length - CARD_CHIP_LIMIT} more`);
+  });
+});
+
+describe('server store', () => {
+  const at = async (view: 'summary' | 'page', path: string, subPath = '') =>
+    createServerStore(await content(), view, { path, subPath, query: new URLSearchParams() });
+
+  it('picks the view from the mounted view and the sub-path, not from the URL', async () => {
+    const b = await content();
+    expect((await at('summary', '/')).view()).toBe('summary');
+    expect((await at('page', '/achievements')).view()).toBe('list');
+    const detail = await at('page', `/achievements/${b.achievements[0]!.id}`, b.achievements[0]!.id);
+    expect(detail.view()).toBe('detail');
+    expect(detail.current()).toBe(b.achievements[0]);
+  });
+
+  it('is marked as the server, and its bus does nothing', async () => {
+    const store = await at('page', '/achievements');
+    expect(store.server).toBe(true);
+    expect(() => store.setRole('x')).not.toThrow();
+    expect(store.bus.publish('nav:request', { path: '/' })).toBe(false);
   });
 });

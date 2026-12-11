@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Miniflare } from 'miniflare';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { parseManifest } from '@befreeman/mfe-contract/manifest';
 import { ensureFragments } from './fragments';
 import { LIVE, init, promote, promoteContent, publish, publishContent, readLive, rollback } from './release';
 import type { SmokeCheck } from './release';
@@ -35,6 +36,19 @@ async function build(files: Record<string, string>): Promise<string> {
   }
   return dir;
 }
+/** The same with a sub-page per achievement in the content; `boomId` makes one of them fail. */
+const SUB_PAGES_MJS = `
+export default {
+  views: { summary: { js: 'never' }, page: { js: 'visible' } },
+  styles: ['styles.css'],
+  subPaths: (content) => content.ids,
+  render(view, { content, route }) {
+    if (route.subPath && route.subPath === content.boomId) throw new Error('boom');
+    return '<p>' + view + ':' + content.version + ':' + route.path + ':' + route.subPath + '</p>';
+  },
+};
+`;
+const subPagesBuild = () => build({ 'ssr/render.mjs': SUB_PAGES_MJS, 'styles.css': 'p{}' });
 const ssrBuild = () => build({ 'ssr/render.mjs': RENDER_MJS, 'styles.css': 'p{}' });
 
 async function content(version: string, extra: Record<string, unknown> = {}) {
@@ -128,6 +142,127 @@ describe('ensureFragments', () => {
     const bad = await content('c2', { boom: true });
     const live = (await readLive(stores))!;
     await expect(ensureFragments(stores, { ...live, content: bad })).rejects.toThrow(/view of patents@1\.0\.0-a for content c2: boom/);
+  });
+});
+
+describe('sub-pages', () => {
+  const prefix = 'fragments/achievements/1.0.0-a';
+  async function bootstrapAchievements() {
+    await publish(stores, 'ui', '1.0.0-a', await build({ 'ui.js': '' }));
+    const c1 = await content('c1', { ids: ['cloud-move', 'api'] });
+    await init(stores, { ui: '1.0.0-a', content: c1, remotes: {} }, t(0));
+    await publish(stores, 'achievements', '1.0.0-a', await subPagesBuild());
+    await promote(stores, 'achievements', '1.0.0-a', pass, t(1));
+  }
+
+  it('each get a page fragment, beside the remote’s own page', async () => {
+    await bootstrapAchievements();
+    expect(await fragment(`${prefix}/c1/page/cloud-move.html`)).toContain('<p>page:c1:/achievements/cloud-move:cloud-move</p>');
+    expect(await fragment(`${prefix}/c1/page/cloud-move.html`)).toContain('data-view="page" data-js="visible"');
+    expect(await fragment(`${prefix}/c1/page/api.html`)).toContain('<p>page:c1:/achievements/api:api</p>');
+    expect(await fragment(`${prefix}/c1/page.html`)).toContain('<p>page:c1:/achievements:</p>');
+    expect(await fragment(`${prefix}/c1/summary.html`)).toContain('<p>summary:c1:/:</p>');
+    expect(await stores.artifacts.exists(`${prefix}/c1/summary/api.html`)).toBe(false);
+  });
+
+  it('follow the content that is released', async () => {
+    await bootstrapAchievements();
+    await promoteContent(stores, await content('c2', { ids: ['api', 'new-one'] }), t(2));
+    expect(await fragment(`${prefix}/c2/page/new-one.html`)).toContain(':c2:');
+    expect(await stores.artifacts.exists(`${prefix}/c2/page/cloud-move.html`)).toBe(false);
+  });
+
+  it('that fail to render are named, and leave the live manifest unchanged', async () => {
+    await bootstrapAchievements();
+    const before = await stores.manifests.get(LIVE);
+    const bad = await content('c2', { ids: ['api'], boomId: 'api' });
+    await expect(promoteContent(stores, bad, t(2))).rejects.toThrow(/page view of "api" of achievements@1\.0\.0-a for content c2: boom/);
+    expect(await stores.manifests.get(LIVE)).toBe(before);
+  });
+
+  it('with an invalid sub-path fail the release', async () => {
+    await bootstrapAchievements();
+    const bad = await content('c2', { ids: ['../escape'] });
+    await expect(promoteContent(stores, bad, t(2))).rejects.toThrow(/invalid sub-page "\.\.\/escape"/);
+  });
+});
+
+describe('storage calls', () => {
+  it('are not repeated for fragments this run has already seen', async () => {
+    await bootstrap();
+    const live = (await readLive(stores))!;
+    await ensureFragments(stores, live);
+    const exists = vi.spyOn(stores.artifacts, 'exists');
+    const get = vi.spyOn(stores.artifacts, 'get');
+    const res = await ensureFragments(stores, live);
+    expect(exists).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalled();
+    expect(res).toEqual({ rendered: [], skipped: ['timeline'] });
+  });
+
+  /** In-memory storage that records how many calls overlap. */
+  function countingStores(concurrency: number | undefined, files: Map<string, Uint8Array>, failOn?: string) {
+    const stats = { running: 0, peak: 0 };
+    const call = async <T>(fn: () => T): Promise<T> => {
+      stats.peak = Math.max(stats.peak, ++stats.running);
+      await new Promise((r) => setTimeout(r, 2));
+      stats.running--;
+      return fn();
+    };
+    const artifacts = {
+      ...(concurrency ? { concurrency } : {}),
+      exists: (key: string) => call(() => files.has(key)),
+      get: (key: string) => call(() => files.get(key) ?? null),
+      put: (key: string, body: Uint8Array) =>
+        call(() => {
+          if (key === failOn) throw new Error('storage is down');
+          files.set(key, body);
+        }),
+    };
+    return { stats, files, stores: { artifacts, manifests: stores.manifests } satisfies Stores };
+  }
+  const ids = Array.from({ length: 20 }, (_, i) => `entry-${i}`);
+  const manifest = parseManifest({
+    v: 1,
+    content: { version: 'c1', url: '/content/content.c1.json' },
+    ui: { version: '1', entry: '/ui/1/ui.js' },
+    remotes: {
+      achievements: { version: '1', entry: '/remotes/achievements/1/remoteEntry.js', type: 'module', scope: 'bf_achievements', framework: 'angular' },
+    },
+  });
+  const seeded = () =>
+    new Map([
+      ['remotes/achievements/1/ssr/render.mjs', new TextEncoder().encode(SUB_PAGES_MJS)],
+      ['content/content.c1.json', new TextEncoder().encode(JSON.stringify({ version: 'c1', ids }))],
+    ]);
+
+  it.each([
+    [8, 8],
+    [undefined, 1],
+  ])('with a limit of %s, at most %s overlap', async (limit, peak) => {
+    const s = countingStores(limit, seeded());
+    expect((await ensureFragments(s.stores, manifest)).rendered).toHaveLength(22);
+    expect(s.stats.peak).toBe(peak);
+  });
+
+  it('fail the release when one write fails, and are tried again next time', async () => {
+    const files = seeded();
+    const failing = 'fragments/achievements/1/c1/page/entry-3.html';
+    const s = countingStores(8, files, failing);
+    await expect(ensureFragments(s.stores, manifest)).rejects.toThrow(/could not store the page view of "entry-3" .*storage is down/);
+    expect(files.has(failing)).toBe(false);
+    const retry = countingStores(8, files);
+    expect((await ensureFragments(retry.stores, manifest)).rendered).toContain(failing);
+  });
+});
+
+describe('a summary that asks for JavaScript', () => {
+  it('fails the release, naming the remote and the view', async () => {
+    await bootstrap();
+    const before = await stores.manifests.get(LIVE);
+    const greedy = await build({ 'ssr/render.mjs': RENDER_MJS.replace("js: 'never'", "js: 'visible'"), 'styles.css': '' });
+    await expect(publish(stores, 'patents', '1.1.0-b', greedy)).rejects.toThrow(/patents@1\.1\.0-b .*summary view declares js "visible"/);
+    expect(await stores.manifests.get(LIVE)).toBe(before);
   });
 });
 

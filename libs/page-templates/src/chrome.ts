@@ -46,23 +46,25 @@ export function footer(b: CareerContentBundle): SafeHtml {
   </div>`;
 }
 
+const SECTION_TITLES: Record<Exclude<RouteMatch['kind'], 'home'>, string> = {
+  achievements: 'Achievements',
+  timeline: 'Career timeline',
+  skills: 'Skills',
+  patents: 'Patents',
+  'not-found': 'Page not found',
+};
+
+/** A section page's title from the profile name alone, before the content has loaded. */
+export function sectionTitle(kind: keyof typeof SECTION_TITLES, name: string): string {
+  return `${SECTION_TITLES[kind]} · ${name}`;
+}
+
 export function pageTitle(route: RouteMatch, b: CareerContentBundle): string {
-  const site = `${b.profile.name} · ${b.profile.headline}`;
-  switch (route.kind) {
-    case 'home':
-      return site;
-    case 'achievements': {
-      if (!route.subPath) return `Achievements · ${b.profile.name}`;
-      const a = b.achievements.find((x) => x.id === route.subPath);
-      return a ? `${a.title} · ${b.profile.name}` : `Achievement not found · ${b.profile.name}`;
-    }
-    case 'timeline':
-      return `Career timeline · ${b.profile.name}`;
-    case 'skills':
-      return `Skills · ${b.profile.name}`;
-    case 'patents':
-      return `Patents · ${b.profile.name}`;
-    case 'not-found':
-      return `Page not found · ${b.profile.name}`;
+  const { name, headline } = b.profile;
+  if (route.kind === 'home') return `${name} · ${headline}`;
+  if (route.kind === 'achievements' && route.subPath) {
+    const a = b.achievements.find((x) => x.id === route.subPath);
+    return `${a?.title ?? 'Achievement not found'} · ${name}`;
   }
+  return sectionTitle(route.kind, name);
 }

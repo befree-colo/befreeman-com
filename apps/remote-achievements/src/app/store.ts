@@ -1,10 +1,10 @@
 import { InjectionToken, computed, signal } from '@angular/core';
 import type { Achievement, CareerContentBundle, Role, Skill } from '@befreeman/content';
-import type { EventBus, RemoteContext } from '@befreeman/mfe-contract';
+import type { EventBus, RemoteContext, RemoteRoute } from '@befreeman/mfe-contract';
 import { prefersReducedMotion } from '@befreeman/design-system';
 import type { ChipPickerGroup, ChipPickerOption } from '@befreeman/ui-components/types';
 
-export type View = 'featured' | 'list' | 'detail';
+export type View = 'summary' | 'list' | 'detail';
 
 /**
  * Technology chips a list card shows before collapsing the rest into "+N more". A card with one chip
@@ -39,6 +39,13 @@ export interface Focus {
   id: string;
 }
 
+export interface StoreOptions {
+  /** Rendering on the server: links are plain anchors, because shared elements only link once defined. */
+  server?: boolean;
+  /** Play entrance animations; off when the remote takes over markup that is already on screen. */
+  entrance?: boolean;
+}
+
 /** All remote state as signals, fed from the shell's mount context. Zoneless-friendly. */
 export class AchievementsStore {
   readonly content = signal<CareerContentBundle>(null as unknown as CareerContentBundle);
@@ -47,7 +54,12 @@ export class AchievementsStore {
   readonly query = signal(new URLSearchParams());
   readonly focus = signal<Focus | null>(null);
 
-  readonly view = computed<View>(() => (this.subPath() ? 'detail' : this.path().startsWith('/achievements') ? 'list' : 'featured'));
+  private readonly mounted = signal<RemoteContext['view']>('page');
+
+  readonly server: boolean;
+  readonly entrance: boolean;
+
+  readonly view = computed<View>(() => (this.mounted() === 'summary' ? 'summary' : this.subPath() ? 'detail' : 'list'));
   readonly roles = computed(() => new Map<string, Role>(this.content().roles.map((r) => [r.id, r])));
   readonly skills = computed(() => new Map<string, Skill>(this.content().skills.map((s) => [s.id, s])));
   readonly roleFilter = computed(() => this.query().get('role'));
@@ -101,14 +113,16 @@ export class AchievementsStore {
 
   readonly visible = computed<Achievement[]>(() => {
     const all = this.content().achievements;
-    if (this.view() === 'featured') return all.filter((a) => a.featured);
     const techs = this.selectedTechs();
     const role = this.roleFilter();
     return all.filter((a) => (techs.length === 0 || techs.some((t) => a.skills.includes(t))) && (!role || a.role === role));
   });
 
+  /** The achievements the home page summary shows. */
+  readonly featured = computed<Achievement[]>(() => this.content().achievements.filter((a) => a.featured));
+
   /**
-   * The technology chips a list card shows: at most `CARD_CHIP_LIMIT`, with the selected technologies it has
+   * The technology chips a card shows: at most `CARD_CHIP_LIMIT`, with the selected technologies it has
    * first (in the card's own order) so a filtered card always shows why it matched. `more` counts the rest
    * (the detail page lists all).
    */
@@ -123,12 +137,18 @@ export class AchievementsStore {
 
   private offFocus: (() => void) | null = null;
 
-  constructor(readonly bus: EventBus) {
+  constructor(
+    readonly bus: EventBus,
+    opts: StoreOptions = {},
+  ) {
+    this.server = opts.server ?? false;
+    this.entrance = opts.entrance ?? true;
     this.offFocus = bus.subscribe('entity:focus', (f) => this.focus.set(f));
   }
 
   apply(ctx: RemoteContext<CareerContentBundle>): void {
     this.content.set(ctx.content);
+    this.mounted.set(ctx.view);
     this.path.set(ctx.route.path);
     this.subPath.set(ctx.route.subPath);
     this.query.set(new URLSearchParams(ctx.route.query));
@@ -183,6 +203,16 @@ export class AchievementsStore {
     this.offFocus?.();
     this.offFocus = null;
   }
+}
+
+/** A bus for server rendering, where nothing listens and nothing is published. */
+const silentBus: EventBus = { publish: () => false, subscribe: () => () => undefined };
+
+/** The store the server-render entry uses: fixed content and route, no bus, plain links. */
+export function createServerStore(content: CareerContentBundle, view: 'summary' | 'page', route: RemoteRoute): AchievementsStore {
+  const store = new AchievementsStore(silentBus, { server: true });
+  store.apply({ content, route, view, bus: silentBus, theme: 'light', meta: { name: 'achievements', version: 'ssr', framework: 'angular' } });
+  return store;
 }
 
 export const STORE = new InjectionToken<AchievementsStore>('AchievementsStore');

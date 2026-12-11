@@ -7,12 +7,17 @@ import css from './styles.css?inline';
 import { AppComponent } from './app/app.component';
 import { AchievementsStore, STORE } from './app/store';
 
-/** Achievements remote (Angular, zoneless). Exposed as `./mount`. */
+/**
+ * Achievements remote (Angular, zoneless), exposed as `./mount`: the list and each achievement under
+ * `/achievements` (`page`), and the featured ones on the home page (`summary`).
+ */
 export const mount = defineRemote<CareerContentBundle>(async (el, ctx) => {
   const root = el.getRootNode();
   if (root instanceof ShadowRoot) adoptStyles(root, createShadowStyles(css));
 
-  const store = new AchievementsStore(ctx.bus);
+  // Taking over server-rendered markup: it is already on screen, so don't animate it in again.
+  const takingOver = root instanceof ShadowRoot && root.querySelector('[data-ssr]') !== null;
+  const store = new AchievementsStore(ctx.bus, { entrance: !takingOver });
   store.apply(ctx);
 
   const appRef = await createApplication({

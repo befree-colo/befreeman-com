@@ -44,15 +44,28 @@ export async function waitForShell(page: import('@playwright/test').Page): Promi
 
 export { expect, dist };
 
+/** Add up layout shifts from the first paint on. Call before navigating; read the total with `layoutShift`. */
+export async function trackLayoutShift(page: import('@playwright/test').Page): Promise<void> {
+  await page.addInitScript(() => {
+    (window as unknown as { __cls: number }).__cls = 0;
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) {
+        if (!e.hadRecentInput) (window as unknown as { __cls: number }).__cls += e.value;
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+}
+export const layoutShift = (page: import('@playwright/test').Page) => page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+
 /**
  * Scroll every remote slot into view (they mount lazily) and wait until each is mounted,
- * or static (a remote-rendered view that loads no JavaScript).
+ * or showing its summary (a remote-rendered view that loads no JavaScript).
  */
 export async function waitForRemotes(page: import('@playwright/test').Page): Promise<void> {
   const slots = await page.locator('[data-slot]').all();
   for (const slot of slots) {
     await slot.scrollIntoViewIfNeeded();
-    await expect(slot).toHaveAttribute('data-remote-state', /^(mounted|static)$/, { timeout: 15_000 });
+    await expect(slot).toHaveAttribute('data-remote-state', /^(mounted|summary)$/, { timeout: 15_000 });
   }
 }
 

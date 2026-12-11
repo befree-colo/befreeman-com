@@ -11,6 +11,8 @@ export interface ArtifactStore {
   /** The object's bytes, or null when it does not exist. */
   get(key: string): Promise<Uint8Array | null>;
   put(key: string, body: Uint8Array, contentType: string): Promise<void>;
+  /** How many calls may run at once (default 1). */
+  concurrency?: number;
 }
 
 /** Manifest storage (KV). A single put of `manifest:live` is the atomic promotion. */
@@ -61,6 +63,9 @@ export async function miniflareStores(mf: Miniflare): Promise<Stores> {
 
 const run = promisify(execFile);
 
+/** Each call is a Wrangler process; against Cloudflare they can overlap, but local ones share a database file. */
+const REMOTE_CONCURRENCY = 8;
+
 /**
  * Stores backed by the Wrangler CLI.
  * - `remote`: real Cloudflare R2/KV (needs CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID).
@@ -73,6 +78,7 @@ export function wranglerStores(opts: { cwd: string; bucket: string; env?: string
     run('pnpm', ['exec', 'wrangler', ...args, ...envArgs], { cwd: opts.cwd, maxBuffer: 64 * 1024 * 1024 });
   return {
     artifacts: {
+      concurrency: opts.mode === 'remote' ? REMOTE_CONCURRENCY : 1,
       exists: async (key) => {
         const dir = await mkdtemp(join(tmpdir(), 'bf-r2-'));
         try {

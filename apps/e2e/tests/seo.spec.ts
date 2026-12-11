@@ -1,6 +1,6 @@
 
 import { patentNumber } from '@befreeman/content';
-import { expect, loadBundle, test } from './fixtures';
+import { expect, layoutShift, loadBundle, test, trackLayoutShift } from './fixtures';
 
 const bundle = loadBundle();
 
@@ -80,30 +80,27 @@ test.describe('discovery files', () => {
 test.describe('progressive enhancement', () => {
   for (const path of ['/skills', '/timeline', '/patents', `/achievements/${bundle.achievements[0]!.id}`]) {
     test(`remote takeover on ${path} keeps layout shift at or below 0.1`, async ({ page }) => {
-      await page.addInitScript(() => {
-        (window as unknown as { __cls: number }).__cls = 0;
-        new PerformanceObserver((list) => {
-          for (const e of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) {
-            if (!e.hadRecentInput) (window as unknown as { __cls: number }).__cls += e.value;
-          }
-        }).observe({ type: 'layout-shift', buffered: true });
-      });
+      await trackLayoutShift(page);
       await page.goto(path);
       await expect(page.locator('[data-slot]').first()).toHaveAttribute('data-remote-state', 'mounted', { timeout: 15_000 });
       await page.waitForTimeout(1200); // let animations and late shifts settle
-      const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
-      expect(cls).toBeLessThanOrEqual(0.1);
+      expect(await layoutShift(page)).toBeLessThanOrEqual(0.1);
     });
   }
 
-  test('the live achievements remote shows the same facts as the pre-rendered page', async ({ page }) => {
+  test('the live achievements remote shows the same facts as the server-rendered page', async ({ page, request }) => {
     const a = bundle.achievements.find((x) => x.metrics?.length)!;
+    const html = await (await request.get(`/achievements/${a.id}`)).text();
     await page.goto(`/achievements/${a.id}`);
+    await expect(page.locator('[data-slot="achievements"]')).toHaveAttribute('data-remote-state', 'mounted', { timeout: 15_000 });
     const live = page.locator('.bf-remote-host[data-remote="achievements"]');
     await expect(live.getByRole('heading', { level: 1 })).toHaveText(a.title);
-    const staticText = await page.locator('[data-slot="achievements"] [data-prerendered]').evaluate((el) => el.textContent ?? '');
+    const serverText = await page.evaluate((h) => {
+      const template = new DOMParser().parseFromString(h, 'text/html').querySelector<HTMLTemplateElement>('[data-slot="achievements"] template');
+      return template?.content.textContent ?? '';
+    }, html);
     for (const fact of [a.title, a.summary, ...a.impact, ...a.metrics!.map((m) => m.value)]) {
-      expect(staticText).toContain(fact);
+      expect(serverText).toContain(fact);
       await expect(live.getByText(fact, { exact: true }).first()).toBeVisible();
     }
   });

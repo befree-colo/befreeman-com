@@ -25,10 +25,10 @@ function view(statuses: RemoteStatus[]) {
 }
 
 describe('ArchitectureView labels', () => {
-  it('labels a static remote-rendered view with its name, framework, version, and "static"', () => {
-    const label = view([{ name: 'patents', version: '4.0.0-p', framework: 'svelte', state: 'static' }]);
-    expect(label('patents').textContent).toBe('patents · svelte · 4.0.0-p · static');
-    expect(label('patents').dataset['state']).toBe('static');
+  it('labels a published summary with its name, framework, version, and "summary"', () => {
+    const label = view([{ name: 'patents', version: '4.0.0-p', framework: 'svelte', state: 'summary' }]);
+    expect(label('patents').textContent).toBe('patents · svelte · 4.0.0-p · summary');
+    expect(label('patents').dataset['state']).toBe('summary');
   });
 
   it('labels mounted, loading, and failed remotes as before', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DeploymentManifest } from './manifest';
 import { parseManifest } from './manifest';
-import { fillSlotsText, fragmentEnvelope, fragmentKey, fragmentKeyFor, fragmentUrl, isRemoteRendered, parseSlotsMeta, remoteAssetUrl, stylesheetPreloads } from './render';
+import { fillSlotsText, fragmentEnvelope, fragmentKey, fragmentKeyFor, fragmentUrl, isRemoteRendered, isSubPath, parseSlotsMeta, remoteAssetUrl, stylesheetPreloads } from './render';
 
 const live: DeploymentManifest = parseManifest({
   v: 1,
@@ -37,6 +37,25 @@ describe('fragment keys', () => {
   });
 });
 
+describe('sub-page fragment keys', () => {
+  it('sit under the page view, and leave keys without a sub-path alone', () => {
+    expect(fragmentKey(live, 'patents', 'page', 'us-123')).toBe('fragments/patents/1.0.0-a/c1/page/us-123.html');
+    expect(fragmentUrl(live, 'patents', 'page', 'us-123')).toBe('/fragments/patents/1.0.0-a/c1/page/us-123.html');
+    expect(fragmentKey(live, 'patents', 'page', '')).toBe('fragments/patents/1.0.0-a/c1/page.html');
+  });
+
+  it.each(['../x', 'a/b', '..', 'Upper', 'a--b', '-a', 'a.html', 'a b'])('reject %s', (bad) => {
+    expect(isSubPath(bad)).toBe(false);
+    expect(() => fragmentKeyFor('patents', '1.0.0-a', 'c1', 'page', bad)).toThrow(/not a valid sub-page/);
+    expect(fragmentKey(live, 'patents', 'page', bad)).toBeNull();
+    expect(fragmentUrl(live, 'patents', 'page', bad)).toBeNull();
+  });
+
+  it('do not exist for summaries', () => {
+    expect(() => fragmentKeyFor('patents', '1.0.0-a', 'c1', 'summary', 'us-123')).toThrow(/not a valid sub-page/);
+  });
+});
+
 describe('fragmentEnvelope', () => {
   it('wraps the markup in a declarative shadow root with the remote identity and stylesheets', () => {
     const html = fragmentEnvelope({
@@ -64,17 +83,20 @@ describe('fragmentEnvelope', () => {
 });
 
 describe('REMOTE_RENDERED', () => {
-  it('covers patents, timeline and skills; achievements still ships a fallback', () => {
-    for (const name of ['patents', 'timeline', 'skills']) expect(isRemoteRendered(name)).toBe(true);
-    expect(isRemoteRendered('achievements')).toBe(false);
+  it('covers every content remote', () => {
+    for (const name of ['patents', 'timeline', 'skills', 'achievements']) expect(isRemoteRendered(name)).toBe(true);
+    expect(isRemoteRendered('ui')).toBe(false);
   });
 });
 
 describe('page slot helpers', () => {
   it('parse the bf-slots meta, ignoring malformed entries', () => {
     expect(parseSlotsMeta('<meta name="bf-slots" content="patents:summary, timeline:page,bad,x:nope,Up:page">')).toEqual([
-      { name: 'patents', view: 'summary' },
-      { name: 'timeline', view: 'page' },
+      { name: 'patents', view: 'summary', subPath: '' },
+      { name: 'timeline', view: 'page', subPath: '' },
+    ]);
+    expect(parseSlotsMeta('<meta name="bf-slots" content="achievements:page/cloud-move,a:page/../x,a:page/b/c,a:summary/d,a:page/">')).toEqual([
+      { name: 'achievements', view: 'page', subPath: 'cloud-move' },
     ]);
     expect(parseSlotsMeta('<title>no slots</title>')).toEqual([]);
   });

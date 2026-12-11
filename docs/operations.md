@@ -22,7 +22,34 @@ The Worker (`apps/edge`) runs first on every request:
 - it adds `X-Robots-Tag: noindex` to every response whose host isn't `CANONICAL_HOST` (`befreeman.com`), so staging, `*.workers.dev`, and local hosts are never indexed;
 - it redirects `www.befreeman.com` and `http://befreeman.com` to `https://befreeman.com` with the same path and query (301).
 
+For the HTML the remotes publish, see [Fragments](#fragments).
+
 Version paths are never overwritten. Promoting or rolling back a version is a single manifest write. Every write records the previous manifest under `manifest:history:<ISO timestamp>`.
+
+### Fragments
+
+Every remote publishes its views as HTML, and the Worker puts them into the pre-rendered pages. Each combination of remote version and content version has its own fragments in R2:
+
+| View                                     | Key                                                              |
+| ---------------------------------------- | ---------------------------------------------------------------- |
+| The section on the home page             | `fragments/<name>/<version>/<content hash>/summary.html`         |
+| The remote's own page                    | `fragments/<name>/<version>/<content hash>/page.html`            |
+| One of its sub-pages (achievements only) | `fragments/achievements/<version>/<content hash>/page/<id>.html` |
+
+The release tool writes them. Before it publishes or promotes a remote, promotes content, rolls back or runs `init`, it renders every fragment the resulting manifest needs and storage doesn't have yet. A fragment that can't be rendered stops the command with `render-failed`, and nothing is promoted. With `--remote`, up to 8 storage calls run at once.
+
+A content-only release updates the home page, every section's page and the existing achievement pages. **A new achievement's own page needs a shell release too**, because the shell's build creates the page at `/achievements/<id>`, its title and its sitemap entry. Until then the achievement is in the list, and its page opens from there, but a direct visit to it answers 404. The deploy always builds and deploys the shell, so this only matters when you run `promote content` by hand.
+
+#### When a fragment is missing
+
+The Worker still serves the page. It adds an `x-bf-fragment-missing` header listing what is missing, such as `achievements/summary` or `achievements/page/<id>`, and logs an error with `"event":"fragment-missing"` and the remote, its version, the content hash, the view and the path. Find those in the Worker's logs in the Cloudflare dashboard, or run `pnpm exec wrangler tail [--env staging]` from `apps/edge`.
+
+| What is missing | What visitors see                                                                                                                                                                            |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A `summary`     | The browser asks for it again. If that fails too, the section says "&lt;Section&gt; couldn't be loaded", with **Try again** and a link to its page. The rest of the home page is unaffected. |
+| A `page`        | The remote loads and renders the page itself. Without JavaScript, the section is empty.                                                                                                      |
+
+To write the missing fragments, run any command that updates the manifest, such as `release promote content <the live hash>`.
 
 ## One-time Cloudflare setup
 
@@ -260,6 +287,8 @@ pnpm release rollback <name> <version>  # an explicit published version
 Rolling back is one manifest write with no rebuild, confirmed like every update. The faulty version's files stay in R2, unreferenced. Rollback has no smoke check and doesn't need `PREVIEW_SECRET`, so `rollback <name> <version>` can also point a remote forward at a version that already passed its checks (for example, one a deploy published but lost).
 
 **`ui` has a rollback floor.** The shell waits for every tag in its `UI_TAGS` list ([ui-loader.ts](../apps/shell/src/app/ui-loader.ts)) before it mounts any remote. Rolling `ui` back to a version that doesn't define one of them leaves every section on its pre-rendered fallback, not just the component that's missing. Don't roll `ui` back below the release that added `bf-chip-picker` (TODOS-93). To undo a bad `ui` release from before then, roll the shell back with it (whole-site rollback, below).
+
+**A remote's floor is its first version with a summary.** The shell has no copy of a section to fall back to. Rolling a remote back to a version published before it rendered its own HTML leaves its section on the home page showing "couldn't be loaded", and its page without a header. The first versions with a summary are TODOS-64 for `patents`, TODOS-65 for `timeline` and `skills`, and TODOS-66 for `achievements`. To go back further, roll the shell back too (whole-site rollback, below).
 
 **Whole-site rollback** (shell or Worker code): `(cd apps/edge && pnpm exec wrangler rollback [--env staging])`.
 
