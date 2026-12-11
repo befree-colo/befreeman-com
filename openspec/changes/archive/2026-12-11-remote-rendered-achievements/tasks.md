@@ -60,7 +60,7 @@
 
 ## 7. Staging verification
 
-- [ ] 7.1 After merge and the staging deploy, confirm on staging:
+- [x] 7.1 After merge and the staging deploy, confirm on staging:
   - no-JS `/`, `/achievements` and every `/achievements/<id>` show the remote's fragments, and the list links to every detail page;
   - `/` loads no remote script and no content bundle, and the architecture view labels all four sections `summary`;
   - blocking one summary in the browser and navigating to `/` shows that section's error, and "Try again" restores it once unblocked;
@@ -69,6 +69,16 @@
   - a content-only release changes an achievement's page and `/timeline` without a shell release, if one is available (not exercised for TODOS-65).
 
   Record the results in this file before approving production
+
+  Done 2026-12-11 on `https://staging.befreeman.com` at `9841853` (all four remotes and `ui` at `9841853`):
+  - No-JS `/`, `/achievements` and every `/achievements/<id>`: pass. The list links all 19 achievements, each detail page returns 200 with the remote's fragment, and no response carries `x-bf-fragment-missing`. `remote-rendering.spec.ts` and `architecture.spec.ts` against staging: 32 passed, 5 local-only skipped.
+  - `/` loads no remote script and no content bundle, and the architecture view labels all four sections `summary`: pass.
+  - Blocked summary on `/`: pass. Only that section shows its error, "Try again" restores it once unblocked, and its link opens the section's page.
+  - Takeover on the list and a detail page: pass, with no layout shift at 1280px and 390px wide.
+  - Deploy time: pass. The staging deploy took 378s, against 384s for `583ebea`, the last deploy that released every remote. (`cc007f3` took 171s because it released no remote.)
+  - Content-only release: not exercised, as none was available. This deploy released every remote.
+
+  Repeated 2026-12-11 on `https://befreeman.com` after the production deploy of `9841853`: the same checks pass (all 19 achievement pages served from fragments with no `x-bf-fragment-missing`; 32 passed, 5 local-only skipped).
 
 ## Workflow follow-up
 
