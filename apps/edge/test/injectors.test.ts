@@ -9,7 +9,7 @@ import { rewriteSlots } from '../src/fragments';
 const PAGE =
   '<!doctype html>\n<html lang="en">\n  <head>\n    <title>Home</title>\n    <meta name="bf-slots" content="patents:summary,patents:page">\n  </head>\n' +
   '  <body>\n    <main id="main">\n' +
-  '      <div class="bf-slot relative min-h-[28rem]" data-slot="achievements"><div class="bf-prerendered" data-prerendered><p>static</p></div></div>\n' +
+  '      <div class="bf-slot relative min-h-[28rem]" data-slot="achievements" data-view="page"></div>\n' +
   '      <section id="patents" class="py-20"><div class="bf-slot relative min-h-[18rem]" data-slot="patents" data-view="summary"></div></section>\n' +
   '      <div class="bf-slot relative min-h-[40rem]" data-slot="patents" data-view="page"></div>\n' +
   '    </main>\n  </body>\n</html>\n';

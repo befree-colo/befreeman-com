@@ -24,7 +24,7 @@ export interface RenderInput<TContent = unknown> {
 }
 
 /**
- * The module a remote-rendered remote publishes as `ssr/render.mjs`: a
+ * The module every remote publishes as `ssr/render.mjs`: a
  * self-contained ESM bundle the release tool imports in plain Node.
  */
 export interface RenderEntry<TContent = unknown> {
@@ -51,13 +51,6 @@ const SUB_PATH = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** A sub-path that can name a fragment: one segment in the content id format, so it can't alter a storage key. */
 export function isSubPath(value: string): boolean {
   return SUB_PATH.test(value);
-}
-
-/** Remotes whose pre-rendered markup comes from the remote (until every remote is). */
-export const REMOTE_RENDERED: readonly string[] = ['patents', 'timeline', 'skills', 'achievements'];
-
-export function isRemoteRendered(name: string): boolean {
-  return REMOTE_RENDERED.includes(name);
 }
 
 export function isViewName(value: string | null | undefined): value is ViewName {
@@ -125,7 +118,7 @@ export function fragmentEnvelope(p: FragmentParts): string {
   );
 }
 
-/** A remote-rendered slot a page declares, e.g. `patents:summary` or `achievements:page/<id>`. */
+/** A remote slot a page declares, e.g. `patents:summary` or `achievements:page/<id>`. */
 export interface DeclaredSlot {
   name: string;
   view: ViewName;
@@ -135,7 +128,7 @@ export interface DeclaredSlot {
 
 const DECLARED_SLOT = /^([a-z][a-z0-9-]*):(summary|page)(?:\/(.+))?$/;
 
-/** `<meta name="bf-slots" content="patents:summary,…">`: the remote-rendered slots on a pre-rendered page. */
+/** `<meta name="bf-slots" content="patents:summary,…">`: the remote slots on a pre-rendered page. */
 const SLOTS_META = /<meta name="bf-slots" content="([^"]*)"/;
 const STYLESHEET = /<link rel="stylesheet" href="([^"]+)">/g;
 

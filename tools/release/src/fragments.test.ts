@@ -65,7 +65,7 @@ async function fragment(key: string): Promise<string | null> {
 
 async function bootstrap() {
   await publish(stores, 'ui', '1.0.0-a', await build({ 'ui.js': '' }));
-  await publish(stores, 'timeline', '1.0.0-a', await build({}));
+  await publish(stores, 'timeline', '1.0.0-a', await ssrBuild());
   const c1 = await content('c1');
   await init(stores, { ui: '1.0.0-a', content: c1, remotes: { timeline: '1.0.0-a' } }, t(0));
   await publish(stores, 'patents', '1.0.0-a', await ssrBuild());
@@ -121,11 +121,10 @@ describe('ensureFragments', () => {
     expect(put).not.toHaveBeenCalled();
   });
 
-  it('skips remotes without a server-render entry', async () => {
+  it('renders every live remote', async () => {
     await bootstrap();
-    const res = await ensureFragments(stores, (await readLive(stores))!);
-    expect(res.skipped).toEqual(['timeline']);
-    expect(await stores.artifacts.exists('fragments/timeline/1.0.0-a/c1/page.html')).toBe(false);
+    expect(await stores.artifacts.exists('fragments/timeline/1.0.0-a/c1/page.html')).toBe(true);
+    expect(await stores.artifacts.exists('fragments/patents/1.0.0-a/c1/page.html')).toBe(true);
   });
 
   it('renders a fragment that went missing', async () => {
@@ -134,14 +133,19 @@ describe('ensureFragments', () => {
     // A content version with no fragments yet stands in for deleted ones.
     const c9 = await content('c9');
     const res = await ensureFragments(stores, { ...live, content: c9 });
-    expect(res.rendered.sort()).toEqual(['fragments/patents/1.0.0-a/c9/page.html', 'fragments/patents/1.0.0-a/c9/summary.html']);
+    expect(res.rendered.sort()).toEqual([
+      'fragments/patents/1.0.0-a/c9/page.html',
+      'fragments/patents/1.0.0-a/c9/summary.html',
+      'fragments/timeline/1.0.0-a/c9/page.html',
+      'fragments/timeline/1.0.0-a/c9/summary.html',
+    ]);
   });
 
   it('names the remote, version, content version, and view when rendering fails', async () => {
     await bootstrap();
     const bad = await content('c2', { boom: true });
     const live = (await readLive(stores))!;
-    await expect(ensureFragments(stores, { ...live, content: bad })).rejects.toThrow(/view of patents@1\.0\.0-a for content c2: boom/);
+    await expect(ensureFragments(stores, { ...live, content: bad }, { only: ['patents'] })).rejects.toThrow(/view of patents@1\.0\.0-a for content c2: boom/);
   });
 });
 
@@ -197,7 +201,7 @@ describe('storage calls', () => {
     const res = await ensureFragments(stores, live);
     expect(exists).not.toHaveBeenCalled();
     expect(get).not.toHaveBeenCalled();
-    expect(res).toEqual({ rendered: [], skipped: ['timeline'] });
+    expect(res).toEqual({ rendered: [] });
   });
 
   /** In-memory storage that records how many calls overlap. */
@@ -253,6 +257,29 @@ describe('storage calls', () => {
     expect(files.has(failing)).toBe(false);
     const retry = countingStores(8, files);
     expect((await ensureFragments(retry.stores, manifest)).rendered).toContain(failing);
+  });
+});
+
+describe('a remote version without a server-render entry', () => {
+  it('fails publish, naming the remote and version, and leaves the live manifest unchanged', async () => {
+    await bootstrap();
+    const before = await stores.manifests.get(LIVE);
+    await expect(publish(stores, 'timeline', '1.1.0-b', await build({}))).rejects.toMatchObject({
+      code: 'render-failed',
+      message: expect.stringMatching(/timeline@1\.1\.0-b has no server-render entry/),
+    });
+    expect(await stores.artifacts.exists('remotes/timeline/1.1.0-b/.published')).toBe(false);
+    expect(await stores.manifests.get(LIVE)).toBe(before);
+  });
+
+  it('fails a rollback to a version published before every remote had one', async () => {
+    await bootstrap();
+    // A version from before the rule: published, but with no ssr/render.mjs.
+    await stores.artifacts.put('remotes/timeline/0.9.0-old/remoteEntry.js', new TextEncoder().encode('/* old */'), 'text/javascript');
+    await stores.artifacts.put('remotes/timeline/0.9.0-old/.published', new TextEncoder().encode(''), 'text/plain');
+    const before = await stores.manifests.get(LIVE);
+    await expect(rollback(stores, 'timeline', '0.9.0-old', t(2))).rejects.toThrow(/timeline@0\.9\.0-old has no server-render entry/);
+    expect(await stores.manifests.get(LIVE)).toBe(before);
   });
 });
 

@@ -24,7 +24,7 @@ const SLOT_PAGE =
   '<body><main><div class="bf-slot" data-slot="patents" data-view="page"></div></main></body></html>';
 const HOME_PAGE =
   '<!doctype html><html><head><title>Home</title><meta name="bf-slots" content="patents:summary"></head>' +
-  '<body><main><section data-slot="timeline"><div data-prerendered>timeline</div></section>' +
+  '<body><main><section id="timeline"><div class="bf-slot" data-slot="timeline" data-view="summary"></div></section>' +
   '<div class="bf-slot" data-slot="patents" data-view="summary"></div></main></body></html>';
 const fragmentFor = (version: string, view: string, body: string) =>
   `<div class="bf-remote-host" data-remote="patents" data-version="${version}" data-view="${view}" data-js="visible">` +
@@ -296,9 +296,9 @@ describe('remote-rendered slots', () => {
     expect(res.headers.get('content-security-policy')).toContain("script-src 'self'");
   });
 
-  it('fills only remote-rendered slots and leaves other markup alone', async () => {
+  it('fills the slots it has fragments for and leaves the others empty', async () => {
     const html = await (await call('/home-with-preview')).text();
-    expect(html).toContain('<section data-slot="timeline"><div data-prerendered>timeline</div></section>');
+    expect(html).toContain('<section id="timeline"><div class="bf-slot" data-slot="timeline" data-view="summary"></div></section>');
     expect(html).toContain('<p>live summary</p>');
   });
 

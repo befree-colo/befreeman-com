@@ -15,8 +15,6 @@ export const renderEntryKey = (name: string, version: string) => `remotes/${name
 export interface EnsureResult {
   /** Fragment keys written by this call. */
   rendered: string[];
-  /** Remotes in the manifest with no server-render entry (rendered client-side). */
-  skipped: string[];
 }
 
 const decoder = new TextDecoder();
@@ -48,10 +46,10 @@ interface Job {
 }
 
 /**
- * Remote and content version pairs whose fragments are known to exist, per store; the value says whether the
- * remote had no server-render entry. Fragments are written once, so a pair never needs checking twice in a run.
+ * Remote and content version pairs whose fragments are known to exist, per store. Fragments are written once,
+ * so a pair never needs checking twice in a run.
  */
-const ensured = new WeakMap<ArtifactStore, Map<string, { skipped: boolean }>>();
+const ensured = new WeakMap<ArtifactStore, Set<string>>();
 
 /** Run `task` over `items`, at most `limit` at a time. Stops starting new ones after a failure, then throws it. */
 async function inParallel<T>(items: T[], limit: number, task: (item: T) => Promise<void>): Promise<void> {
@@ -73,7 +71,7 @@ async function inParallel<T>(items: T[], limit: number, task: (item: T) => Promi
 const describeView = (job: Pick<Job, 'view' | 'subPath'>) => (job.subPath ? `the ${job.view} view of "${job.subPath}"` : `the ${job.view} view`);
 
 /**
- * Make sure a fragment exists for every view and sub-page of every remote-rendered remote in `manifest`,
+ * Make sure a fragment exists for every view and sub-page of every remote in `manifest`,
  * rendered against the manifest's content. Missing fragments are rendered from the remote version's stored
  * entry and written once; existing ones are left alone. Throws a `render-failed` ReleaseError naming the
  * remote, version, content version, view, and sub-page if any fragment cannot be produced.
@@ -81,8 +79,8 @@ const describeView = (job: Pick<Job, 'view' | 'subPath'>) => (job.subPath ? `the
  * Storage calls overlap up to the store's `concurrency`; rendering is one at a time.
  */
 export async function ensureFragments(stores: Stores, manifest: DeploymentManifest, opts: { only?: string[] } = {}): Promise<EnsureResult> {
-  const result: EnsureResult = { rendered: [], skipped: [] };
-  const known = ensured.get(stores.artifacts) ?? new Map<string, { skipped: boolean }>();
+  const result: EnsureResult = { rendered: [] };
+  const known = ensured.get(stores.artifacts) ?? new Set<string>();
   ensured.set(stores.artifacts, known);
   const limit = stores.artifacts.concurrency ?? 1;
   const contentVersion = manifest.content.version;
@@ -92,16 +90,14 @@ export async function ensureFragments(stores: Stores, manifest: DeploymentManife
   const pending: { name: string; version: string }[] = [];
   for (const [name, { version }] of Object.entries(manifest.remotes)) {
     if (opts.only && !opts.only.includes(name)) continue;
-    const before = known.get(pair(name, version));
-    if (!before) pending.push({ name, version });
-    else if (before.skipped) result.skipped.push(name);
+    if (!known.has(pair(name, version))) pending.push({ name, version });
   }
   if (!pending.length) return result;
 
   const dir = await mkdtemp(join(tmpdir(), 'bf-ssr-'));
   try {
     const jobs: Job[] = [];
-    const done = new Map<string, { skipped: boolean }>();
+    const done = new Set<string>();
     let content: unknown;
     for (const { name, version } of pending) {
       let entry: RenderEntry | null;
@@ -110,11 +106,9 @@ export async function ensureFragments(stores: Stores, manifest: DeploymentManife
       } catch (error) {
         throw new ReleaseError(`could not load the server-render entry of ${where(name, version)}: ${message(error)}`, 'render-failed');
       }
-      done.set(pair(name, version), { skipped: !entry });
-      if (!entry) {
-        result.skipped.push(name);
-        continue;
-      }
+      // Every remote renders its own views: a version without an entry can't go live.
+      if (!entry) throw new ReleaseError(`${name}@${version} has no server-render entry (ssr/render.mjs)`, 'render-failed');
+      done.add(pair(name, version));
       let subPaths: string[] = [];
       if (entry.subPaths) {
         try {
@@ -160,7 +154,7 @@ export async function ensureFragments(stores: Stores, manifest: DeploymentManife
       }
       result.rendered.push(job.key);
     });
-    for (const [key, value] of done) known.set(key, value);
+    for (const key of done) known.add(key);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

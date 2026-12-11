@@ -1,5 +1,5 @@
 import type { CareerContentBundle } from '@befreeman/content';
-import { contactLinks, esc, footer, matchRoute, remoteRenderedSlots, routeView } from '@befreeman/page-templates';
+import { contactLinks, esc, footer, fragmentSlots, matchRoute, routeView } from '@befreeman/page-templates';
 import { jsonLdScript, pageMeta, personJsonLd, renderHead } from './meta';
 import type { PageMeta } from './meta';
 
@@ -34,7 +34,7 @@ export function renderPage(template: string, path: string, b: CareerContentBundl
   const extra = route.kind === 'home' ? jsonLdScript(personJsonLd(b, site)) : '';
   const robots = route.kind === 'not-found' ? '<meta name="robots" content="noindex" />' : '';
   // The Worker reads this to fetch the route's remote fragments before it streams the page.
-  const rendered = remoteRenderedSlots(route);
+  const rendered = fragmentSlots(route);
   const slots = rendered.length ? `<meta name="bf-slots" content="${esc(rendered.join(','))}">` : '';
   let html = template
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(meta.title)}</title>`)

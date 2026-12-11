@@ -58,12 +58,19 @@ afterEach(async () => {
   await rm(tmp, { recursive: true, force: true });
 });
 
+const MINIMAL_RENDER_MJS = `export default { views: { page: { js: 'visible' } }, styles: [], render: (view) => view };`;
+
 /** Fake build output for `sha`: every part's dist, and a content bundle whose version is `contentVersion`. */
 async function fakeDists(sha: string, contentVersion: string) {
   const root = join(tmp, sha);
   for (const part of ['ui', 'achievements', 'timeline', 'skills', 'patents']) {
     await mkdir(join(root, part), { recursive: true });
     await writeFile(join(root, part, part === 'ui' ? 'ui.js' : 'remoteEntry.js'), `/* ${part} ${sha} */`);
+    if (part !== 'ui') {
+      // Every remote publishes a server-render entry.
+      await mkdir(join(root, part, 'ssr'), { recursive: true });
+      await writeFile(join(root, part, 'ssr', 'render.mjs'), MINIMAL_RENDER_MJS);
+    }
   }
   await mkdir(join(root, 'content'), { recursive: true });
   await writeFile(join(root, 'content', 'content.latest.json'), JSON.stringify({ version: contentVersion, file: `content.${contentVersion}.json` }));
@@ -435,7 +442,7 @@ describe('production receives what staging verified', () => {
   });
 });
 
-describe('deploy with a remote-rendered remote', () => {
+describe('deploy with fragments', () => {
   const RENDER_MJS = `export default { views: { page: { js: 'visible' } }, styles: [], render: (view, { content }) => view + ':' + content.version };`;
   const withSsr = async (head: string) => {
     await mkdir(join(tmp, head, 'patents', 'ssr'), { recursive: true });

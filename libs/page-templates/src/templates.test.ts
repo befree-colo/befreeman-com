@@ -3,7 +3,7 @@ import { buildBundle } from '@befreeman/content/node';
 import type { CareerContentBundle } from '@befreeman/content';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { esc, formatDate, formatYearMonth, html, raw } from './html';
-import { matchRoute, normalizePath, prerenderPaths, remoteRenderedSlots } from './routes';
+import { fragmentSlots, matchRoute, normalizePath, prerenderPaths } from './routes';
 import { routeView } from './views';
 import { pageTitle, sectionTitle } from './chrome';
 
@@ -46,15 +46,15 @@ describe('routes', () => {
   });
 
   it('lists the remote-rendered slots of a route', () => {
-    expect(remoteRenderedSlots(matchRoute('/'))).toEqual(['achievements:summary', 'timeline:summary', 'skills:summary', 'patents:summary']);
-    expect(remoteRenderedSlots(matchRoute('/patents'))).toEqual(['patents:page']);
-    expect(remoteRenderedSlots(matchRoute('/timeline'))).toEqual(['timeline:page']);
-    expect(remoteRenderedSlots(matchRoute('/skills'))).toEqual(['skills:page']);
-    expect(remoteRenderedSlots(matchRoute('/achievements'))).toEqual(['achievements:page']);
-    expect(remoteRenderedSlots(matchRoute('/achievements/cloud-move'))).toEqual(['achievements:page/cloud-move']);
+    expect(fragmentSlots(matchRoute('/'))).toEqual(['achievements:summary', 'timeline:summary', 'skills:summary', 'patents:summary']);
+    expect(fragmentSlots(matchRoute('/patents'))).toEqual(['patents:page']);
+    expect(fragmentSlots(matchRoute('/timeline'))).toEqual(['timeline:page']);
+    expect(fragmentSlots(matchRoute('/skills'))).toEqual(['skills:page']);
+    expect(fragmentSlots(matchRoute('/achievements'))).toEqual(['achievements:page']);
+    expect(fragmentSlots(matchRoute('/achievements/cloud-move'))).toEqual(['achievements:page/cloud-move']);
     // An id that can't name a fragment is never declared as one.
-    expect(remoteRenderedSlots(matchRoute('/achievements/Not_An_Id'))).toEqual(['achievements:page']);
-    expect(remoteRenderedSlots(matchRoute('/nope'))).toEqual([]);
+    expect(fragmentSlots(matchRoute('/achievements/Not_An_Id'))).toEqual(['achievements:page']);
+    expect(fragmentSlots(matchRoute('/nope'))).toEqual([]);
   });
 
   it('normalizes paths and lists pre-render paths', () => {

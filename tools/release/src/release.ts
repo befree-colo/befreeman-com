@@ -143,7 +143,7 @@ export async function readLiveUntil(
 
 /**
  * Make `next` live, recording `previous` in history, then read it back until it is visible. Every manifest
- * change goes through here, so every one first makes sure each live remote-rendered remote has fragments for
+ * change goes through here, so every one first makes sure each live remote has fragments for
  * `next`'s content; if any cannot be rendered, nothing changes.
  */
 async function writeLive(stores: Stores, previous: DeploymentManifest | null, next: DeploymentManifest, opts: WriteOptions): Promise<void> {

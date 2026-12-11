@@ -77,7 +77,7 @@ async function bootstrap(doc: Document = document): Promise<void> {
       main.focus({ preventScroll: true });
     }
     bus.publish('route:changed', { path: route.path, subPath: route.subPath, owner: route.owner });
-    remotes.mountRoute(route, main, { lazy: route.kind === 'home' });
+    remotes.mountRoute(route, main);
   };
 
   const router = createRouter(bus, (route, prev) => show(route, prev));

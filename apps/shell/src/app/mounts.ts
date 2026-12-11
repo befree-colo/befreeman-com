@@ -118,8 +118,8 @@ export class MountManager {
 
   constructor(private readonly deps: MountDeps) {}
 
-  /** Mount every slot under `root` for `route`; shell-rendered slots lazily (near the viewport) when `lazy`. */
-  mountRoute(route: RouteMatch, root: ParentNode, opts: { lazy: boolean }): Promise<void>[] {
+  /** Fill and mount every slot under `root` for `route`, as each view's JavaScript policy says. */
+  mountRoute(route: RouteMatch, root: ParentNode): Promise<void>[] {
     const gen = this.generation;
     const slots = [...root.querySelectorAll<HTMLElement>('[data-slot]')];
     return slots.map((slot) => {
@@ -129,7 +129,7 @@ export class MountManager {
       this.markSlot(slot, name, 'pending');
       const entry: Active = { name, slot, view, host: null, ssr: false, instance: null };
       this.active.push(entry);
-      return this.prepare(entry, route, gen, opts.lazy);
+      return this.prepare(entry, route, gen);
     });
   }
 
@@ -155,34 +155,31 @@ export class MountManager {
   }
 
   /** Resolve the slot's fragment and JavaScript policy, then mount now, when visible, or not at all. */
-  private async prepare(entry: Active, route: RouteMatch, gen: number, lazy: boolean): Promise<void> {
+  private async prepare(entry: Active, route: RouteMatch, gen: number): Promise<void> {
     const { name, slot, view } = entry;
     const stale = () => gen !== this.generation || !slot.isConnected;
-    let js: JsPolicy | null = null; // null: a shell-rendered fallback slot
-    if (slot.hasAttribute('data-view')) {
-      const subPath = view === 'page' && route.owner === name ? route.subPath : '';
-      const failure = ssrHost(slot) ? null : await this.fill(slot, name, view, subPath);
-      if (stale()) return;
-      const host = ssrHost(slot);
-      if (host) {
-        entry.host = host;
-        entry.ssr = true;
-        js = isJsPolicy(host.dataset['js']) ? host.dataset['js'] : 'load';
-      } else {
-        const error = failure?.error ?? new Error('the fragment has no markup');
-        if (view === 'summary') return this.failSummary(entry, route, gen, error);
-        // No fragment: the remote renders this page itself. A sub-page storage has never heard of isn't a
-        // failure (the remote says so on the page); anything else is.
-        if (!(failure?.missing && subPath)) this.report(name, 'fragment', error);
-        js = 'load';
-      }
+    let js: JsPolicy;
+    const subPath = view === 'page' && route.owner === name ? route.subPath : '';
+    const failure = ssrHost(slot) ? null : await this.fill(slot, name, view, subPath);
+    if (stale()) return;
+    const host = ssrHost(slot);
+    if (host) {
+      entry.host = host;
+      entry.ssr = true;
+      js = isJsPolicy(host.dataset['js']) ? host.dataset['js'] : 'load';
+    } else {
+      const error = failure?.error ?? new Error('the fragment has no markup');
+      if (view === 'summary') return this.failSummary(entry, route, gen, error);
+      // No fragment: the remote renders this page itself. A sub-page storage has never heard of isn't a
+      // failure (the remote says so on the page); anything else is.
+      if (!(failure?.missing && subPath)) this.report(name, 'fragment', error);
+      js = 'load';
     }
     if (js === 'never') {
       this.markSlot(slot, name, 'summary');
       return;
     }
-    const whenVisible = js === 'visible' || (js === null && lazy);
-    if (whenVisible && typeof IntersectionObserver !== 'undefined') {
+    if (js === 'visible' && typeof IntersectionObserver !== 'undefined') {
       return new Promise<void>((resolve) => {
         this.observer ??= new IntersectionObserver(
           (entries) => {
@@ -303,7 +300,6 @@ export class MountManager {
   private async mountOne(entry: Active, route: RouteMatch, gen: number): Promise<void> {
     const { name, slot } = entry;
     const stale = () => gen !== this.generation || !slot.isConnected;
-    const prerendered = slot.querySelector<HTMLElement>(':scope > [data-prerendered]');
     let phase: 'load' | 'mount' = 'load';
     let el: HTMLElement | null = null;
     this.markSlot(slot, name, 'mounting');
@@ -346,10 +342,9 @@ export class MountManager {
         return;
       }
       entry.instance = instance;
-      // Swap in one frame: hide the static fallback (or drop the server markup and its stylesheet), reveal the live remote.
+      // Swap in one frame: drop any server markup and its stylesheet, and reveal the live remote.
       await new Promise<void>((r) => requestAnimationFrame(() => r()));
       this.placeholders.hide(slot);
-      if (prerendered) prerendered.hidden = true;
       if (entry.ssr) {
         // `:scope` matches nothing on a ShadowRoot, so walk its direct children.
         for (const node of [...shadow.children]) if (node.hasAttribute('data-ssr') || node.matches('link[rel="stylesheet"]')) node.remove();
@@ -368,14 +363,13 @@ export class MountManager {
         entry.host = null;
       }
       this.placeholders.hide(slot);
-      if (prerendered) prerendered.hidden = false;
       if (!stale() && !slot.querySelector(':scope > .bf-remote-notice')) {
         const notice = document.createElement('p');
         notice.className = 'bf-remote-notice';
         notice.setAttribute('role', 'status');
         const label = LABELS[name] ?? name;
         notice.textContent =
-          prerendered || entry.ssr
+          entry.ssr
             ? `The interactive ${label} is unavailable right now, so you’re seeing a static version.`
             : `The ${label} is unavailable right now.`;
         slot.prepend(notice);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DeploymentManifest } from './manifest';
 import { parseManifest } from './manifest';
-import { fillSlotsText, fragmentEnvelope, fragmentKey, fragmentKeyFor, fragmentUrl, isRemoteRendered, isSubPath, parseSlotsMeta, remoteAssetUrl, stylesheetPreloads } from './render';
+import { fillSlotsText, fragmentEnvelope, fragmentKey, fragmentKeyFor, fragmentUrl, isSubPath, parseSlotsMeta, remoteAssetUrl, stylesheetPreloads } from './render';
 
 const live: DeploymentManifest = parseManifest({
   v: 1,
@@ -82,13 +82,6 @@ describe('fragmentEnvelope', () => {
   });
 });
 
-describe('REMOTE_RENDERED', () => {
-  it('covers every content remote', () => {
-    for (const name of ['patents', 'timeline', 'skills', 'achievements']) expect(isRemoteRendered(name)).toBe(true);
-    expect(isRemoteRendered('ui')).toBe(false);
-  });
-});
-
 describe('page slot helpers', () => {
   it('parse the bf-slots meta, ignoring malformed entries', () => {
     expect(parseSlotsMeta('<meta name="bf-slots" content="patents:summary, timeline:page,bad,x:nope,Up:page">')).toEqual([
@@ -108,7 +101,7 @@ describe('page slot helpers', () => {
     );
   });
 
-  it('fill empty remote-rendered slots and leave everything else alone', () => {
+  it('fill empty remote slots and leave everything else alone', () => {
     const page = '<head></head><div data-slot="patents" data-view="page"></div><div data-slot="timeline"><p>x</p></div>';
     const out = fillSlotsText(page, new Map([['patents/page', '<i>f</i>']]));
     expect(out).toBe('<head></head><div data-slot="patents" data-view="page"><i>f</i></div><div data-slot="timeline"><p>x</p></div>');
