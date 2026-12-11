@@ -78,6 +78,8 @@
   - Deploy time: pass. The staging deploy took 378s, against 384s for `583ebea`, the last deploy that released every remote. (`cc007f3` took 171s because it released no remote.)
   - Content-only release: not exercised, as none was available. This deploy released every remote.
 
+  Repeated 2026-12-11 on `https://befreeman.com` after the production deploy of `9841853`: the same checks pass (all 19 achievement pages served from fragments with no `x-bf-fragment-missing`; 32 passed, 5 local-only skipped).
+
 ## Workflow follow-up
 
 - Commit with `TODOS-66` in each subject, open the pull request, and comment its link on TODOS-66.
