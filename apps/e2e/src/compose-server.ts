@@ -20,7 +20,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { REMOTE_REGISTRY } from '@befreeman/mfe-contract/registry';
-import { fillSlotsText, fragmentEnvelope, isViewName, parseSlotsMeta, remoteAssetUrl } from '@befreeman/mfe-contract/render';
+import { fillSlotsText, fragmentEnvelope, isViewName, parseSlotsMeta, remoteAssetUrl, viewRoute } from '@befreeman/mfe-contract/render';
 import type { RenderEntry, ViewName } from '@befreeman/mfe-contract/render';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -98,8 +98,8 @@ function renderEntry(name: string): Promise<RenderEntry | null> {
 }
 
 /** Render a fragment exactly as the release tool stores it; only the `local` build of the live content exists. */
-function renderFragment(name: string, version: string, contentVersion: string, view: ViewName): Promise<string | null> {
-  const key = `${name}/${version}/${contentVersion}/${view}`;
+function renderFragment(name: string, version: string, contentVersion: string, view: ViewName, subPath = ''): Promise<string | null> {
+  const key = `${name}/${version}/${contentVersion}/${view}/${subPath}`;
   let out = fragments.get(key);
   if (!out) {
     out = (async () => {
@@ -109,9 +109,9 @@ function renderFragment(name: string, version: string, contentVersion: string, v
       const spec = entry?.views[view];
       if (!entry || !spec) return null;
       const content = JSON.parse(await readFile(join(DIST, 'libs/content', manifest.content.url.replace(/^\/content\//, '')), 'utf8')) as unknown;
+      if (subPath && !entry.subPaths?.(content).includes(subPath)) return null;
       const page = name in REMOTES ? REMOTES[name as keyof typeof REMOTES].page : '/';
-      const route = { path: view === 'summary' ? '/' : page, subPath: '', query: new URLSearchParams() };
-      const html = await entry.render(view, { content, route });
+      const html = await entry.render(view, { content, route: viewRoute(page, view, subPath) });
       return fragmentEnvelope({ name, version, view, js: spec.js, styles: entry.styles.map((s) => remoteAssetUrl(name, version, s)), html });
     })();
     fragments.set(key, out);
@@ -126,13 +126,14 @@ async function fillPage(html: string, path: string): Promise<{ html: string; mis
   const manifest = localManifest();
   const found = new Map<string, string>();
   const missing: string[] = [];
-  for (const { name, view } of slots) {
+  for (const { name, view, subPath } of slots) {
     const remote = manifest.remotes[name] as { version?: string } | undefined;
-    const fragment = remote?.version ? await renderFragment(name, remote.version, manifest.content.version, view) : null;
+    const fragment = remote?.version ? await renderFragment(name, remote.version, manifest.content.version, view, subPath) : null;
     if (fragment) found.set(`${name}/${view}`, fragment);
     else {
-      missing.push(`${name}/${view}`);
-      console.error(JSON.stringify({ event: 'fragment-missing', remote: name, version: remote?.version ?? null, content: manifest.content.version, view, path }));
+      missing.push(`${name}/${view}${subPath && `/${subPath}`}`);
+      const miss = { event: 'fragment-missing', remote: name, version: remote?.version ?? null, content: manifest.content.version, view, ...(subPath ? { subPath } : {}), path };
+      console.error(JSON.stringify(miss));
     }
   }
   return { html: fillSlotsText(html, found), missing };
@@ -205,10 +206,10 @@ export async function handle(req: IncomingMessage, res: ServerResponse): Promise
       res.writeHead(404).end('ui asset not found');
       return;
     }
-    m = /^\/fragments\/([a-z][a-z0-9-]*)\/([^/]+)\/([^/]+)\/([a-z]+)\.html$/.exec(path);
+    m = /^\/fragments\/([a-z][a-z0-9-]*)\/([^/]+)\/([^/]+)\/(summary|page)(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?\.html$/.exec(path);
     if (m) {
       const view = m[4];
-      const html = isViewName(view) ? await renderFragment(m[1] ?? '', m[2] ?? '', m[3] ?? '', view) : null;
+      const html = isViewName(view) ? await renderFragment(m[1] ?? '', m[2] ?? '', m[3] ?? '', view, m[5]) : null;
       if (!html) return void res.writeHead(404, { 'cache-control': 'no-store' }).end('fragment not found');
       res.writeHead(200, { 'content-type': TYPES['.html'] ?? 'text/html', 'cache-control': cacheFor(m[2]), 'content-security-policy': CSP });
       return void res.end(html);

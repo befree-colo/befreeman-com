@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, loadBundle, test, waitForRemotes, waitForShell } from './fixtures';
+import { expect, loadBundle, test, waitForMounted, waitForRemotes, waitForShell } from './fixtures';
 
 const bundle = loadBundle();
 const LABEL = 'See achievements';
@@ -139,6 +139,8 @@ test.describe('shared button across frameworks', () => {
       const button = await openButton(page, remote);
       await button.click();
       await expect(page).toHaveURL(`/achievements?${query}`);
+      // Until the remote takes over, the page shows the server's unfiltered list.
+      await waitForMounted(page, 'achievements');
       const live = page.locator('.bf-remote-host[data-remote="achievements"]');
       const expected = bundle.achievements.filter((a) =>
         query.startsWith('role') ? a.role === role.id : a.skills.includes(skill.id),

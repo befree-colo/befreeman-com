@@ -40,10 +40,11 @@
       <main id="main" tabindex="-1" class="mx-auto max-w-6xl px-4 outline-none sm:px-6"><!--bf:main--></main>
       <footer id="contact" class="border-t border-border bg-surface-sunken"><!--bf:footer--></footer>
     </div>
+    <p class="sr-only" role="status" data-page-status></p>
     <bf-dialog id="contact-dialog" close-label="Close contact dialog">
       <span slot="heading">Get in touch</span>
       <p>The fastest way to reach me:</p>
-      <div class="mt-4" data-contact-links></div>
+      <div class="mt-4" data-contact-links><!--bf:contact-links--></div>
       <bf-button slot="footer" id="contact-email" hidden>Email me</bf-button>
     </bf-dialog>
   </body>

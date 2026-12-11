@@ -1,12 +1,14 @@
-import { fragmentUrl, isJsPolicy, isViewName } from '@befreeman/mfe-contract';
+import { fragmentUrl, isJsPolicy, isSubPath, isViewName } from '@befreeman/mfe-contract';
 import type { DeploymentManifest, EventBus, JsPolicy, RemoteContext, RemoteInstance, ViewName } from '@befreeman/mfe-contract';
 import type { CareerContentBundle } from '@befreeman/content';
+import { PREFIXES } from '@befreeman/page-templates';
 import type { RemoteName, RouteMatch } from '@befreeman/page-templates';
 import type { RemoteLoader } from './federation';
+import { Placeholders, clearSlotError, showSlotError, stylesheetsSettled } from './slot-states';
 import { withTimeout } from './timeout';
 
-/** `static`: a remote-rendered view that needs no JavaScript, shown as the server rendered it. */
-export type RemoteState = 'pending' | 'mounting' | 'mounted' | 'static' | 'failed';
+/** `summary`: a view the remote published as HTML, shown without any of its JavaScript. */
+export type RemoteState = 'pending' | 'mounting' | 'mounted' | 'summary' | 'failed';
 
 export interface RemoteStatus {
   name: string;
@@ -19,15 +21,24 @@ export interface RemoteStatus {
 export interface MountDeps {
   manifest: DeploymentManifest;
   loader: RemoteLoader;
-  content: CareerContentBundle;
+  /** The career content, loaded when a remote first mounts. */
+  content: () => Promise<CareerContentBundle>;
   bus: EventBus;
   theme: () => 'light' | 'dark';
   timeoutMs: number;
   onStatus?: (status: RemoteStatus) => void;
-  /** Whether remotes may mount at all (false when the shared ui library failed). */
-  canMount?: () => boolean;
-  /** Fetch a fragment's HTML for in-app navigation; null when it does not exist. */
+  /** Resolves once the shared ui library is ready; remotes can't mount without it. Summaries don't wait. */
+  ui?: () => Promise<void>;
+  /** Fetch a fragment's HTML; null when it does not exist. */
   fetchFragment?: (url: string) => Promise<string | null>;
+  /** Resolves when an inserted fragment's stylesheets have loaded or failed. */
+  stylesReady?: (host: HTMLElement) => Promise<void>;
+}
+
+/** Why a slot's fragment could not be shown. `missing`: storage has no such fragment. */
+interface FragmentFailure {
+  missing: boolean;
+  error: Error;
 }
 
 const LABELS: Record<string, string> = {
@@ -35,6 +46,13 @@ const LABELS: Record<string, string> = {
   timeline: 'timeline',
   skills: 'skills radar',
   patents: 'patents',
+};
+
+const SECTION_NAMES: Record<RemoteName, string> = {
+  achievements: 'Achievements',
+  timeline: 'Timeline',
+  skills: 'Skills',
+  patents: 'Patents',
 };
 
 interface Active {
@@ -83,15 +101,19 @@ export function insertFragment(slot: HTMLElement, html: string): void {
  * on any error the slot's pre-rendered content stays visible with a notice.
  *
  * A remote-rendered slot holds the remote's own fragment (from the Worker, or
- * fetched on in-app navigation). Its `data-js` policy decides whether the remote
- * loads at all (`never`), when it scrolls into view (`visible`), or at once
- * (`load`); when it does, it mounts beside the server markup in the same shadow
- * root and replaces it in one frame.
+ * fetched on in-app navigation, behind a placeholder). Its `data-js` policy decides
+ * whether the remote loads at all (`never`), when it scrolls into view (`visible`),
+ * or at once (`load`); when it does, it mounts beside the server markup in the same
+ * shadow root and replaces it in one frame.
+ *
+ * Without its fragment, a `page` slot mounts the remote anyway. A `summary` slot
+ * never does: it shows an error the visitor can retry.
  */
 export class MountManager {
   private active: Active[] = [];
   private observer: IntersectionObserver | null = null;
   private generation = 0;
+  private readonly placeholders = new Placeholders(document);
   readonly statuses = new Map<string, RemoteStatus>();
 
   constructor(private readonly deps: MountDeps) {}
@@ -115,6 +137,7 @@ export class MountManager {
     this.generation++;
     this.observer?.disconnect();
     this.observer = null;
+    this.placeholders.clear();
     const current = this.active;
     this.active = [];
     await Promise.all(
@@ -137,25 +160,25 @@ export class MountManager {
     const stale = () => gen !== this.generation || !slot.isConnected;
     let js: JsPolicy | null = null; // null: a shell-rendered fallback slot
     if (slot.hasAttribute('data-view')) {
-      let host = ssrHost(slot);
-      if (!host) {
-        const html = await this.loadFragment(name, view);
-        if (stale()) return;
-        if (html) insertFragment(slot, html);
-        host = ssrHost(slot);
-      }
+      const subPath = view === 'page' && route.owner === name ? route.subPath : '';
+      const failure = ssrHost(slot) ? null : await this.fill(slot, name, view, subPath);
+      if (stale()) return;
+      const host = ssrHost(slot);
       if (host) {
         entry.host = host;
         entry.ssr = true;
         js = isJsPolicy(host.dataset['js']) ? host.dataset['js'] : 'load';
       } else {
-        // No fragment: render client-side whatever the policy, and say so loudly.
-        this.report(name, 'fragment', new Error(`no ${view} fragment for ${name}@${this.manifestEntry(name)?.version ?? 'n/a'}`));
+        const error = failure?.error ?? new Error('the fragment has no markup');
+        if (view === 'summary') return this.failSummary(entry, route, gen, error);
+        // No fragment: the remote renders this page itself. A sub-page storage has never heard of isn't a
+        // failure (the remote says so on the page); anything else is.
+        if (!(failure?.missing && subPath)) this.report(name, 'fragment', error);
         js = 'load';
       }
     }
     if (js === 'never') {
-      this.markSlot(slot, name, 'static');
+      this.markSlot(slot, name, 'summary');
       return;
     }
     const whenVisible = js === 'visible' || (js === null && lazy);
@@ -178,15 +201,63 @@ export class MountManager {
     return this.mountOne(entry, route, gen);
   }
 
-  private async loadFragment(name: string, view: ViewName): Promise<string | null> {
-    const url = fragmentUrl(this.deps.manifest, name, view);
-    if (!url) return null;
+  /**
+   * Fetch a slot's fragment and insert it behind the placeholder, revealing it once it is styled. Resolves to
+   * null, or to why there is nothing to show; the placeholder then stays for the caller to resolve.
+   */
+  private async fill(slot: HTMLElement, name: string, view: ViewName, subPath: string): Promise<FragmentFailure | null> {
+    this.placeholders.show(slot);
+    const version = this.manifestEntry(name)?.version ?? 'n/a';
+    const none = new Error(`no ${view} fragment for ${name}@${version}${subPath && ` (${subPath})`}`);
+    if (subPath && !isSubPath(subPath)) return { missing: true, error: none };
+    const url = fragmentUrl(this.deps.manifest, name, view, subPath);
+    if (!url) return { missing: false, error: none };
+    let html: string | null;
     try {
-      return await withTimeout((this.deps.fetchFragment ?? defaultFetchFragment)(url), this.deps.timeoutMs, `fetching ${url}`);
+      html = await withTimeout((this.deps.fetchFragment ?? defaultFetchFragment)(url), this.deps.timeoutMs, `fetching ${url}`);
     } catch (error) {
-      console.error(`[shell] fragment ${url} could not be fetched:`, error);
-      return null;
+      return { missing: false, error: error instanceof Error ? error : new Error(String(error)) };
     }
+    if (!html) return { missing: true, error: none };
+    if (!slot.isConnected) return null;
+    insertFragment(slot, html);
+    const host = ssrHost(slot);
+    if (!host) {
+      slot.replaceChildren();
+      return { missing: false, error: new Error(`${url} has no markup`) };
+    }
+    // Unstyled markup is still readable, so a stylesheet that never answers only delays the reveal.
+    await withTimeout((this.deps.stylesReady ?? stylesheetsSettled)(host), this.deps.timeoutMs, `styles of ${url}`).catch(() => undefined);
+    this.placeholders.hide(slot);
+    return null;
+  }
+
+  /** Show a summary's error with a way to retry. The remote's own code is never loaded in its place. */
+  private failSummary(entry: Active, route: RouteMatch, gen: number, error: Error, retried = false): void {
+    const { name, slot } = entry;
+    const label = SECTION_NAMES[name];
+    this.placeholders.hide(slot);
+    this.markSlot(slot, name, 'failed', error.message);
+    this.report(name, 'fragment', error);
+    this.placeholders.announce(`${label} couldn’t be loaded.`);
+    const button = showSlotError(slot, { label, href: PREFIXES[name], onRetry: () => void this.retrySummary(entry, route, gen) });
+    if (retried) button.focus();
+  }
+
+  private async retrySummary(entry: Active, route: RouteMatch, gen: number): Promise<void> {
+    const { name, slot } = entry;
+    clearSlotError(slot);
+    // The button that had focus is gone: hold it on the section, where the summary or the error will be.
+    slot.tabIndex = -1;
+    slot.focus({ preventScroll: true });
+    this.placeholders.announce('');
+    this.markSlot(slot, name, 'pending');
+    const failure = await this.fill(slot, name, 'summary', '');
+    if (gen !== this.generation || !slot.isConnected) return;
+    if (failure) return this.failSummary(entry, route, gen, failure.error, true);
+    entry.host = ssrHost(slot);
+    entry.ssr = true;
+    this.markSlot(slot, name, 'summary');
   }
 
   private manifestEntry(name: string) {
@@ -211,12 +282,12 @@ export class MountManager {
     });
   }
 
-  private context(name: string, route: RouteMatch, view: ViewName): RemoteContext<CareerContentBundle> {
+  private context(name: string, route: RouteMatch, view: ViewName, content: CareerContentBundle): RemoteContext<CareerContentBundle> {
     const entry = this.manifestEntry(name);
     return {
       route: { path: route.path, subPath: route.owner === name ? route.subPath : '', query: new URLSearchParams(location.search) },
       view,
-      content: this.deps.content,
+      content,
       bus: this.deps.bus,
       theme: this.deps.theme(),
       meta: { name, version: entry?.version ?? 'n/a', framework: entry?.framework ?? 'unknown' },
@@ -237,9 +308,15 @@ export class MountManager {
     let el: HTMLElement | null = null;
     this.markSlot(slot, name, 'mounting');
     try {
-      if (this.deps.canMount && !this.deps.canMount()) throw new Error('shared ui components unavailable');
+      await this.deps.ui?.().catch(() => {
+        throw new Error('shared ui components unavailable');
+      });
+      if (stale()) return;
       if (!this.manifestEntry(name)) throw new Error(`remote "${name}" is not in the manifest`);
-      const mod = await withTimeout(this.deps.loader.load(name), this.deps.timeoutMs, `loading ${name}`);
+      const [mod, content] = await Promise.all([
+        withTimeout(this.deps.loader.load(name), this.deps.timeoutMs, `loading ${name}`),
+        withTimeout(this.deps.content(), this.deps.timeoutMs, 'loading the career content'),
+      ]);
       if (stale()) return;
 
       phase = 'mount';
@@ -261,7 +338,7 @@ export class MountManager {
       if (entry.ssr) el.hidden = true;
       shadow.append(el);
 
-      const instance = await withTimeout(mod.mount(el, this.context(name, route, entry.view)), this.deps.timeoutMs, `mounting ${name}`);
+      const instance = await withTimeout(mod.mount(el, this.context(name, route, entry.view, content)), this.deps.timeoutMs, `mounting ${name}`);
       if (stale()) {
         await instance.unmount().catch(() => undefined);
         if (entry.ssr) el.remove();
@@ -271,6 +348,7 @@ export class MountManager {
       entry.instance = instance;
       // Swap in one frame: hide the static fallback (or drop the server markup and its stylesheet), reveal the live remote.
       await new Promise<void>((r) => requestAnimationFrame(() => r()));
+      this.placeholders.hide(slot);
       if (prerendered) prerendered.hidden = true;
       if (entry.ssr) {
         // `:scope` matches nothing on a ShadowRoot, so walk its direct children.
@@ -289,6 +367,7 @@ export class MountManager {
         entry.host?.remove();
         entry.host = null;
       }
+      this.placeholders.hide(slot);
       if (prerendered) prerendered.hidden = false;
       if (!stale() && !slot.querySelector(':scope > .bf-remote-notice')) {
         const notice = document.createElement('p');

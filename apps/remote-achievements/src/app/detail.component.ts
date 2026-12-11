@@ -46,7 +46,8 @@ const ym = (v: string | undefined) => (v ? `${MONTHS[Number(v.slice(5)) - 1]} ${
           <dl class="mt-8 grid gap-4 sm:grid-cols-2" data-testid="metrics">
             @for (m of a.metrics; track m.label) {
               <div
-                class="rounded-lg bg-surface-raised p-5 shadow-md ring-1 ring-border motion-safe:animate-rise"
+                class="rounded-lg bg-surface-raised p-5 shadow-md ring-1 ring-border"
+                [class]="store.entrance ? 'motion-safe:animate-rise' : ''"
               >
                 <dt class="text-sm text-ink-muted">{{ m.label }}</dt>
                 <dd class="mt-1 font-display text-3xl font-bold text-accent">{{ m.value }}</dd>
@@ -91,14 +92,23 @@ const ym = (v: string | undefined) => (v ? `${MONTHS[Number(v.slice(5)) - 1]} ${
         }
 
         <p class="mt-12">
-          <bf-button
-            variant="secondary"
-            size="sm"
-            [attr.href]="'/achievements?role=' + a.role"
-            data-testid="role-achievements"
-            (click)="store.navigate('/achievements?role=' + a.role, $event)"
-            >More achievements from this role</bf-button
-          >
+          @if (store.server) {
+            <a
+              class="inline-flex items-center justify-center rounded-pill bg-surface-raised px-3 py-1.5 font-display text-sm leading-none font-semibold text-ink no-underline ring-1 ring-border"
+              [attr.href]="'/achievements?role=' + a.role"
+              data-testid="role-achievements"
+              >More achievements from this role</a
+            >
+          } @else {
+            <bf-button
+              variant="secondary"
+              size="sm"
+              [attr.href]="'/achievements?role=' + a.role"
+              data-testid="role-achievements"
+              (click)="store.navigate('/achievements?role=' + a.role, $event)"
+              >More achievements from this role</bf-button
+            >
+          }
         </p>
       </article>
     } @else {

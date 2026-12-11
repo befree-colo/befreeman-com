@@ -1,4 +1,4 @@
-/* Runs before first paint (blocking, same-origin): apply the stored or system mode. */
+/* Runs before first paint (blocking, same-origin): apply the stored or system mode, and mark that scripts run. */
 (() => {
   let t = null;
   try {
@@ -10,4 +10,6 @@
     t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
   document.documentElement.setAttribute('data-theme', t);
+  // Placeholders show only when something can replace them.
+  document.documentElement.setAttribute('data-js', '');
 })();

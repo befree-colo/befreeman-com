@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "../../dist/out-tsc/remote-achievements-ssr"
+  },
+  "files": ["src/ssr.ts", "src/globals.d.ts"],
+  "include": [],
+  "exclude": ["src/**/*.test.ts", "test/**/*"]
+}

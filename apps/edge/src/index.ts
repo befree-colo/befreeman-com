@@ -5,7 +5,7 @@ import { servePage } from './fragments';
 import { PREVIEW_COOKIE, applyPreview, etagFor, previewParams, readLiveManifest } from './manifest';
 
 const ARTIFACT_ROUTE =
-  /^\/(remotes\/[a-z][a-z0-9-]*\/[0-9A-Za-z.+_-]+\/.+|ui\/[0-9A-Za-z.+_-]+\/.+|content\/[^/]+|fragments\/[a-z][a-z0-9-]*\/[0-9A-Za-z.+_-]+\/[0-9A-Za-z.+_-]+\/(?:summary|page)\.html)$/;
+  /^\/(remotes\/[a-z][a-z0-9-]*\/[0-9A-Za-z.+_-]+\/.+|ui\/[0-9A-Za-z.+_-]+\/.+|content\/[^/]+|fragments\/[a-z][a-z0-9-]*\/[0-9A-Za-z.+_-]+\/[0-9A-Za-z.+_-]+\/(?:summary|page|page\/[a-z0-9]+(?:-[a-z0-9]+)*)\.html)$/;
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...headers } });

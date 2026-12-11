@@ -20,7 +20,7 @@ async function readFragment(env: Env, key: string): Promise<string | null> {
 
 export interface FilledPage {
   html: string;
-  /** `name/view` of each slot whose fragment was missing. */
+  /** `name/view` (or `name/page/<sub-page>`) of each slot whose fragment was missing. */
   missing: string[];
   /** True when the page was rendered under a signed preview (must not be shared-cached). */
   preview: boolean;
@@ -43,12 +43,12 @@ export async function fillSlots(request: Request, env: Env, html: string): Promi
   const found = new Map<string, string>();
   const missing: string[] = [];
   await Promise.all(
-    slots.map(async ({ name, view }) => {
-      const key = fragmentKey(manifest, name, view);
+    slots.map(async ({ name, view, subPath }) => {
+      const key = fragmentKey(manifest, name, view, subPath);
       const fragment = key ? await readFragment(env, key) : null;
       if (fragment) found.set(`${name}/${view}`, fragment);
       else {
-        missing.push(`${name}/${view}`);
+        missing.push(`${name}/${view}${subPath && `/${subPath}`}`);
         console.error(
           JSON.stringify({
             event: 'fragment-missing',
@@ -56,6 +56,7 @@ export async function fillSlots(request: Request, env: Env, html: string): Promi
             version: manifest.remotes[name]?.version ?? null,
             content: manifest.content.version,
             view,
+            ...(subPath ? { subPath } : {}),
             path: new URL(request.url).pathname,
           }),
         );

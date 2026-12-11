@@ -85,7 +85,8 @@
   .bf-remote-host {
     display: block;
   }
-  .bf-remote-host[data-state='mounting'] {
+  /* Hidden until mounted, unless it already shows the server's markup: that stays up until the swap. */
+  .bf-remote-host[data-state='mounting']:not([data-view]) {
     position: absolute;
     inset: 0;
     visibility: hidden;
@@ -93,6 +94,51 @@
 
   .bf-remote-notice {
     @apply mb-4 inline-flex items-center gap-2 rounded-pill bg-surface-sunken px-4 py-1.5 text-sm text-ink-muted ring-1 ring-border;
+  }
+
+  /* A remote-rendered slot that waits for its view. Before the shell starts, that is any slot the Worker left
+     empty (the shell adds a label to every slot, so `:empty` only holds until then); after it, the shell marks
+     the slot. The skeleton is a heading block over a content block, drawn after 150ms so quick loads don't flash. */
+  html[data-js]:not([data-shell-error]) .bf-slot[data-view]:empty::before,
+  .bf-slot[data-placeholder]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    background-repeat: no-repeat;
+    background-image:
+      linear-gradient(var(--bf-border), var(--bf-border)), linear-gradient(var(--bf-border), var(--bf-border)),
+      linear-gradient(var(--bf-border), var(--bf-border)), linear-gradient(var(--bf-border), var(--bf-border));
+    background-size:
+      8rem 0.875rem,
+      min(16rem, 70%) 2rem,
+      min(34rem, 95%) 1.25rem,
+      100% calc(100% - 10rem);
+    background-position:
+      0 0,
+      0 2rem,
+      0 5.25rem,
+      0 10rem;
+    opacity: 0.5;
+    animation: bf-skeleton-in 150ms step-end;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-js]:not([data-shell-error]) .bf-slot[data-view]:empty::before,
+    .bf-slot[data-placeholder]::before {
+      animation:
+        bf-skeleton-in 150ms step-end,
+        bf-skeleton-pulse 1.2s ease-in-out 150ms infinite alternate;
+    }
+  }
+  /* The fragment is in place but its stylesheet isn't yet. (A remote mounting without one is already hidden.) */
+  .bf-slot[data-placeholder] > .bf-remote-host[data-view] {
+    display: none;
+  }
+
+  /* Fills the height the slot reserves, so the page doesn't move and the space isn't an unexplained gap. */
+  .bf-slot-error {
+    min-height: inherit;
+    @apply rounded-lg bg-surface-sunken p-8 text-center text-ink ring-1 ring-border;
   }
 
   /* Architecture view */
@@ -172,6 +218,25 @@
   100% {
     transform: translate(calc(-50% + 2rem), calc(-50% + 1rem)) scale(0.9);
   }
+}
+
+@keyframes bf-skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes bf-skeleton-pulse {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 0.25;
+  }
+}
+
+/* Its content is in the page from the start; only the defined dialog can open and close it. */
+bf-dialog:not(:defined) {
+  display: none;
 }
 
 /* Reserve the theme toggle's rendered box (w-16 h-9) until ui.js defines it, so the header

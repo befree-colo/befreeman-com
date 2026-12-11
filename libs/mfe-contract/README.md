@@ -40,6 +40,25 @@ Always wrap your mount in `defineRemote`. It guarantees that:
 - the host element is emptied on unmount, and when mount throws;
 - `unmount` is idempotent.
 
+## Server-rendered views
+
+A remote also publishes `ssr/render.mjs`, whose default export is a `RenderEntry` (`src/render.ts`). The release tool uses it to store an HTML fragment for each view:
+
+- `summary`: the home page section. It must be complete without JavaScript, so its policy is always `never`.
+- `page`: the remote's own route.
+
+### Sub-pages
+
+A remote with pages below its route lists them with the optional `subPaths`:
+
+```ts
+subPaths: (content) => content.achievements.map((a) => a.id),
+```
+
+- Each one is rendered as a `page` view with `route.subPath` set, and stored at `fragments/<remote>/<version>/<content>/page/<subPath>.html`. The remote's own page stays at `page.html`.
+- A sub-path is a single segment in the content id format (lowercase letters, digits and single hyphens). Anything else fails the release.
+- A pre-rendered page declares which one it shows in its `bf-slots` meta: `achievements:page/<id>`.
+
 ## Event bus
 
 ```ts

@@ -1,3 +1,29 @@
 /* Compiled to a string and adopted into this remote's shadow root. */
 @import '@befreeman/design-system/tailwind.css';
 @source './app';
+
+/*
+ * Server-rendered cards and chips arrive before ui.js defines bf-card and bf-chip. Until then, give them the
+ * box of the defined element, so the content is readable and nothing moves when they upgrade. These rules sit
+ * outside the layers so they win over the `block` the list gives its cards.
+ */
+bf-card:not(:defined) {
+  /* pb-10 = the card's p-6 plus its footer row's pt-4, which stays even with an empty footer slot. */
+  @apply block rounded-lg bg-surface-raised p-6 pb-10 text-ink-muted shadow-md;
+}
+/* Flex only to push a footer to the bottom edge: the card's body is a block, where its margins collapse. */
+bf-card:not(:defined):has(> [slot='footer']) {
+  @apply flex flex-col pb-6;
+}
+bf-card[variant='glow']:not(:defined) {
+  @apply shadow-glow;
+}
+bf-card:not(:defined) > [slot='heading'] {
+  @apply mb-2 block font-display text-xl font-bold text-ink;
+}
+bf-card:not(:defined) > [slot='footer'] {
+  @apply mt-auto pt-4;
+}
+bf-chip:not(:defined) {
+  @apply inline-flex items-center gap-1.5 rounded-pill bg-surface-sunken px-3 py-1 text-sm font-medium text-ink ring-1 ring-border;
+}

@@ -33,10 +33,28 @@ export interface RenderEntry<TContent = unknown> {
   styles: string[];
   /** Inner HTML of the view; the release tool wraps it with `fragmentEnvelope`. */
   render(view: ViewName, input: RenderInput<TContent>): string | Promise<string>;
+  /**
+   * Sub-pages under the remote's route that exist for `content`, e.g. achievement ids. Each gets its own
+   * `page` fragment, rendered with `route.subPath` set. Omit it when the remote has a single page.
+   */
+  subPaths?(content: TContent): string[];
+}
+
+/** The route a view is rendered for: `/` for a summary, else the remote's page or one of its sub-pages. */
+export function viewRoute(page: string, view: ViewName, subPath = ''): RemoteRoute {
+  const path = view === 'summary' ? '/' : subPath ? `${page}/${subPath}` : page;
+  return { path, subPath, query: new URLSearchParams() };
+}
+
+const SUB_PATH = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** A sub-path that can name a fragment: one segment in the content id format, so it can't alter a storage key. */
+export function isSubPath(value: string): boolean {
+  return SUB_PATH.test(value);
 }
 
 /** Remotes whose pre-rendered markup comes from the remote (until every remote is). */
-export const REMOTE_RENDERED: readonly string[] = ['patents', 'timeline', 'skills'];
+export const REMOTE_RENDERED: readonly string[] = ['patents', 'timeline', 'skills', 'achievements'];
 
 export function isRemoteRendered(name: string): boolean {
   return REMOTE_RENDERED.includes(name);
@@ -51,23 +69,25 @@ export function isJsPolicy(value: string | null | undefined): value is JsPolicy 
 }
 
 /** Storage key of a fragment, independent of any manifest. */
-export function fragmentKeyFor(name: string, version: string, contentVersion: string, view: ViewName): string {
-  return `fragments/${name}/${version}/${contentVersion}/${view}.html`;
+export function fragmentKeyFor(name: string, version: string, contentVersion: string, view: ViewName, subPath = ''): string {
+  if (subPath && (view !== 'page' || !isSubPath(subPath))) throw new Error(`"${subPath}" is not a valid sub-page of a ${view} view`);
+  return `fragments/${name}/${version}/${contentVersion}/${view}${subPath && `/${subPath}`}.html`;
 }
 
 /**
  * Storage key of `name`'s `view` fragment under `manifest` (live or preview-applied),
- * or null when the manifest does not reference that remote. Keys come from the
- * manifest, so a page can never pair a fragment with other versions than its manifest.
+ * or null when the manifest does not reference that remote or the sub-path can't
+ * name a sub-page. Keys come from the manifest, so a page can never pair a fragment with other versions than its manifest.
  */
-export function fragmentKey(manifest: DeploymentManifest, name: string, view: ViewName): string | null {
+export function fragmentKey(manifest: DeploymentManifest, name: string, view: ViewName, subPath = ''): string | null {
   const remote = manifest.remotes[name];
-  return remote ? fragmentKeyFor(name, remote.version, manifest.content.version, view) : null;
+  if (!remote || (subPath && !isSubPath(subPath))) return null;
+  return fragmentKeyFor(name, remote.version, manifest.content.version, view, subPath);
 }
 
 /** Same-origin URL the shell fetches a fragment from on in-app navigation. */
-export function fragmentUrl(manifest: DeploymentManifest, name: string, view: ViewName): string | null {
-  const key = fragmentKey(manifest, name, view);
+export function fragmentUrl(manifest: DeploymentManifest, name: string, view: ViewName, subPath = ''): string | null {
+  const key = fragmentKey(manifest, name, view, subPath);
   return key ? `/${key}` : null;
 }
 
@@ -105,11 +125,15 @@ export function fragmentEnvelope(p: FragmentParts): string {
   );
 }
 
-/** A remote-rendered slot a page declares, e.g. `patents:summary`. */
+/** A remote-rendered slot a page declares, e.g. `patents:summary` or `achievements:page/<id>`. */
 export interface DeclaredSlot {
   name: string;
   view: ViewName;
+  /** The sub-page the slot shows; empty for the remote's own page and for summaries. */
+  subPath: string;
 }
+
+const DECLARED_SLOT = /^([a-z][a-z0-9-]*):(summary|page)(?:\/(.+))?$/;
 
 /** `<meta name="bf-slots" content="patents:summary,…">`: the remote-rendered slots on a pre-rendered page. */
 const SLOTS_META = /<meta name="bf-slots" content="([^"]*)"/;
@@ -118,11 +142,11 @@ const STYLESHEET = /<link rel="stylesheet" href="([^"]+)">/g;
 export function parseSlotsMeta(html: string): DeclaredSlot[] {
   const value = SLOTS_META.exec(html)?.[1];
   if (!value) return [];
-  return value
-    .split(',')
-    .map((s) => s.trim().split(':'))
-    .filter((p): p is [string, ViewName] => p.length === 2 && /^[a-z][a-z0-9-]*$/.test(p[0] ?? '') && isViewName(p[1]))
-    .map(([name, view]) => ({ name, view }));
+  return value.split(',').flatMap((s) => {
+    const [, name, view, subPath = ''] = DECLARED_SLOT.exec(s.trim()) ?? [];
+    if (!name || !isViewName(view) || (subPath && (view !== 'page' || !isSubPath(subPath)))) return [];
+    return [{ name, view, subPath }];
+  });
 }
 
 /** `<link rel="preload" as="style">` tags for every stylesheet the fragments link, deduplicated. */

@@ -1,5 +1,4 @@
 import { HOME_REMOTES } from '@befreeman/page-templates';
-import { isRemoteRendered } from '@befreeman/mfe-contract/render';
 import { expect, test, waitForShell } from './fixtures';
 
 interface Manifest {
@@ -28,12 +27,11 @@ test.describe('architecture view', () => {
     for (const name of HOME_REMOTES) {
       const r = manifest.remotes[name]!;
       const slot = page.locator(`[data-slot="${name}"]`);
-      // The timeline, skills and patents previews are remote-rendered with no JavaScript: static, not mounted.
-      const isStatic = isRemoteRendered(name);
-      await expect(slot).toHaveAttribute('data-remote-state', isStatic ? 'static' : 'mounted');
+      // Every section is the summary its remote published, shown without the remote's JavaScript.
+      await expect(slot).toHaveAttribute('data-remote-state', 'summary');
       const label = slot.locator(':scope > .bf-arch-label');
       await expect(label).toBeVisible();
-      await expect(label).toHaveText(`${name} · ${r.framework} · ${r.version}${isStatic ? ' · static' : ''}`);
+      await expect(label).toHaveText(`${name} · ${r.framework} · ${r.version} · summary`);
       expect(await slot.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('dashed');
     }
     await expect(page.locator('[data-arch-shell]')).toHaveText(`shell · host · ${manifest.shell?.version ?? 'dev'}`);
@@ -58,18 +56,26 @@ test.describe('architecture view', () => {
 
   test('labels a remote that failed to load as unavailable with the attempted version', async ({ page, request }) => {
     const manifest = (await (await request.get('/mfe-manifest.json')).json()) as Manifest;
-    // Achievements is the home page's one client-mounted remote; the previews load no JavaScript.
-    await page.route('**/remotes/achievements/**', (route) => route.abort());
-    await page.goto('/');
+    // The home page's summaries load no remote JavaScript, so a remote can only fail on its own page.
+    await page.route('**/remotes/achievements/**/*.js', (route) => route.abort());
+    await page.goto('/achievements');
     await waitForShell(page);
     await page.getByRole('button', { name: 'Architecture view' }).click();
-    await scrollThroughSlots(page);
     const slot = page.locator('[data-slot="achievements"]');
     await expect(slot).toHaveAttribute('data-remote-state', 'failed');
     await expect(slot.locator(':scope > .bf-arch-label')).toHaveText(`achievements · unavailable · tried ${manifest.remotes['achievements']!.version}`);
-    // the others are unaffected
-    await expect(page.locator('[data-slot="timeline"]')).toHaveAttribute('data-remote-state', 'static');
-    await expect(page.locator('[data-slot="skills"] > .bf-arch-label')).toHaveText(/^skills · react · .+ · static$/);
+    // The list the server rendered stays on the page.
+    await expect(slot.locator('[data-testid="achievement-list"] > li').first()).toBeVisible();
+  });
+
+  test('labels a summary that could not be loaded as unavailable', async ({ page }) => {
+    await page.route('**/fragments/timeline/**', (route) => route.abort());
+    await page.goto('/patents');
+    await waitForShell(page);
+    await page.getByRole('button', { name: 'Architecture view' }).click();
+    await page.getByRole('navigation', { name: 'Primary' }).locator('a[href="/"]').first().click();
+    await expect(page.locator('[data-slot="timeline"] > .bf-arch-label')).toHaveText(/^timeline · unavailable · tried /);
+    await expect(page.locator('[data-slot="skills"] > .bf-arch-label')).toHaveText(/^skills · react · .+ · summary$/);
   });
 
   test('labels follow client-side navigation', async ({ page }) => {

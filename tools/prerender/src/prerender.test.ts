@@ -20,22 +20,35 @@ beforeAll(async () => {
 const head = (html: string) => html.slice(html.indexOf('<head>'), html.indexOf('</head>'));
 
 describe('renderPage', () => {
-  it('home contains the profile and achievement titles without JavaScript', () => {
-    // The timeline, skills and patents previews are filled by the Worker from each remote's fragment.
+  it('home contains the profile without JavaScript', () => {
+    // The four summaries are filled by the Worker from each remote's fragment.
     const { html } = renderPage(template, '/', b, SITE);
     expect(html).toContain(esc(b.profile.name));
     expect(html).toContain(esc(b.profile.headline));
-    for (const a of b.achievements.filter((x) => x.featured)) expect(html).toContain(esc(a.title));
     expect(html).toContain('data-route-path="/"');
     expect(html).not.toContain('<!--bf:');
   });
 
-  it('each achievement page contains its title, summary, and impact', () => {
+  it('each achievement page declares its own fragment and carries no shell copy of the achievement', () => {
     for (const a of b.achievements) {
-      const { html } = renderPage(template, `/achievements/${a.id}`, b, SITE);
-      expect(html).toContain(esc(a.title));
-      expect(html).toContain(esc(a.summary));
-      for (const i of a.impact) expect(html).toContain(esc(i));
+      const { html, meta } = renderPage(template, `/achievements/${a.id}`, b, SITE);
+      expect(head(html)).toContain(`<meta name="bf-slots" content="achievements:page/${a.id}">`);
+      const body = html.slice(html.indexOf('<body'));
+      expect(body).toContain('data-slot="achievements" data-view="page"></div>');
+      expect(body).not.toContain(esc(a.title));
+      expect(meta.title).toBe(`${a.title} · ${b.profile.name}`);
+      expect(meta.description).toBe(a.summary);
+    }
+  });
+
+  it('the contact dialog has the profile links, and no page has the email token', () => {
+    // The token comes from the build environment, so tests set one of their own.
+    const withEmail = { ...b, profile: { ...b.profile, contactToken: 'obfuscated-token' } };
+    for (const p of prerenderPaths(b.achievements.map((a) => a.id))) {
+      const { html } = renderPage(template, p, withEmail, SITE);
+      const dialog = html.slice(html.indexOf('<bf-dialog'), html.indexOf('</bf-dialog>'));
+      for (const l of b.profile.links) expect(dialog).toContain(`href="${esc(l.url)}"`);
+      expect(html).not.toContain('obfuscated-token');
     }
   });
 
@@ -55,15 +68,17 @@ describe('renderPage', () => {
 
   it('declares each page\'s remote-rendered slots; pages without one declare none', () => {
     const slots = (path: string) => head(renderPage(template, path, b, SITE).html);
-    expect(slots('/')).toContain('<meta name="bf-slots" content="timeline:summary,skills:summary,patents:summary">');
+    expect(slots('/')).toContain('<meta name="bf-slots" content="achievements:summary,timeline:summary,skills:summary,patents:summary">');
     expect(slots('/timeline')).toContain('<meta name="bf-slots" content="timeline:page">');
     expect(slots('/skills')).toContain('<meta name="bf-slots" content="skills:page">');
-    expect(renderPage(template, '/achievements', b, SITE).html).not.toContain('bf-slots');
+    expect(slots('/achievements')).toContain('<meta name="bf-slots" content="achievements:page">');
+    expect(renderPage(template, '/404', b, SITE).html).not.toContain('bf-slots');
   });
 
   it.each([
     ['/timeline', 'timeline', 'Career timeline'],
     ['/skills', 'skills', 'Skills'],
+    ['/achievements', 'achievements', 'Achievements'],
   ])('%s carries an empty page slot and keeps its metadata', (path, name, title) => {
     const { html, meta } = renderPage(template, path, b, SITE);
     expect(html.slice(html.indexOf('<body'))).toContain(`data-slot="${name}" data-view="page"></div>`);
@@ -73,14 +88,9 @@ describe('renderPage', () => {
     expect(meta.imagePath).toBe(`/og${path}.png`);
   });
 
-  it('the patents achievement links to the patents page', () => {
-    const { html } = renderPage(template, '/achievements/data-protection-patents', b, SITE);
-    expect(html).toContain('<a href="/patents">all of my issued patents</a>');
-  });
-
   it('reserves slot space to keep layout shift low', () => {
     const { html } = renderPage(template, '/', b, SITE);
-    expect(html.match(/class="bf-slot relative min-h-\[\d+rem\]"/g)).toHaveLength(4);
+    expect(html.match(/class="bf-slot relative [^"]*min-h-\[\d+rem\][^"]*"/g)).toHaveLength(4);
   });
 
   it('never contains the raw contact email', () => {

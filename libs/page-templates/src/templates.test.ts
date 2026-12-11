@@ -4,8 +4,8 @@ import type { CareerContentBundle } from '@befreeman/content';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { esc, formatDate, formatYearMonth, html, raw } from './html';
 import { matchRoute, normalizePath, prerenderPaths, remoteRenderedSlots } from './routes';
-import { CARD_CHIP_LIMIT, achievementsList, routeView } from './views';
-import { pageTitle } from './chrome';
+import { routeView } from './views';
+import { pageTitle, sectionTitle } from './chrome';
 
 let bundle: CareerContentBundle;
 beforeAll(async () => {
@@ -46,11 +46,15 @@ describe('routes', () => {
   });
 
   it('lists the remote-rendered slots of a route', () => {
-    expect(remoteRenderedSlots(matchRoute('/'))).toEqual(['timeline:summary', 'skills:summary', 'patents:summary']);
+    expect(remoteRenderedSlots(matchRoute('/'))).toEqual(['achievements:summary', 'timeline:summary', 'skills:summary', 'patents:summary']);
     expect(remoteRenderedSlots(matchRoute('/patents'))).toEqual(['patents:page']);
     expect(remoteRenderedSlots(matchRoute('/timeline'))).toEqual(['timeline:page']);
     expect(remoteRenderedSlots(matchRoute('/skills'))).toEqual(['skills:page']);
-    expect(remoteRenderedSlots(matchRoute('/achievements'))).toEqual([]);
+    expect(remoteRenderedSlots(matchRoute('/achievements'))).toEqual(['achievements:page']);
+    expect(remoteRenderedSlots(matchRoute('/achievements/cloud-move'))).toEqual(['achievements:page/cloud-move']);
+    // An id that can't name a fragment is never declared as one.
+    expect(remoteRenderedSlots(matchRoute('/achievements/Not_An_Id'))).toEqual(['achievements:page']);
+    expect(remoteRenderedSlots(matchRoute('/nope'))).toEqual([]);
   });
 
   it('normalizes paths and lists pre-render paths', () => {
@@ -79,11 +83,10 @@ describe('html helpers', () => {
 });
 
 describe('views', () => {
-  it('home contains hero and featured achievements, with remote-rendered summary slots for timeline, skills and patents', () => {
+  it('home contains the hero and an empty summary slot per remote', () => {
     const out = routeView(matchRoute('/'), bundle).__html;
     expect(out).toContain(esc(bundle.profile.name));
     expect(out).toContain(esc(bundle.profile.headline));
-    for (const a of bundle.achievements.filter((x) => x.featured)) expect(out).toContain(`/achievements/${a.id}`);
     expect(out.match(/data-slot="[a-z]+"/g)).toEqual([
       'data-slot="achievements"',
       'data-slot="timeline"',
@@ -91,59 +94,42 @@ describe('views', () => {
       'data-slot="patents"',
     ]);
     // Each preview is an empty summary slot inside its own section, with no shell heading or copy.
-    for (const name of ['timeline', 'skills', 'patents']) {
-      expect(out).toContain(`<section id="${name}" class="py-10"><div class="bf-slot relative min-h-[18rem]" data-slot="${name}" data-view="summary"></div></section>`);
+    for (const name of ['achievements', 'timeline', 'skills', 'patents']) {
+      expect(out).toMatch(new RegExp(`<section id="${name}" class="py-10"><div class="bf-slot relative [^"]*min-h-[^"]+" data-slot="${name}" data-view="summary"></div></section>`));
       expect(out).not.toContain(`${name}-heading`);
     }
+    for (const a of bundle.achievements) expect(out).not.toContain(esc(a.title));
+    expect(out).not.toContain('See all achievements');
     for (const r of bundle.roles) for (const x of r.responsibilities) expect(out).not.toContain(esc(x));
     for (const c of bundle.skillCategories) expect(out).not.toContain(esc(c.name));
     for (const p of bundle.patents) expect(out).not.toContain(esc(p.title));
   });
 
-  it('achievement cards show at most CARD_CHIP_LIMIT technologies, then "+N more"', () => {
-    const chips = (out: string, id: string) => {
-      const card = out.slice(out.indexOf(`href="/achievements/${id}"`));
-      const list = card.slice(card.indexOf('aria-label="Technologies"'), card.indexOf('</ul>'));
-      return [...list.matchAll(/<li[^>]*>([^<]*)<\/li>/g)].map((m) => m[1]!);
-    };
-    const many = bundle.achievements.find((a) => a.skills.length > CARD_CHIP_LIMIT + 1)!;
-    // At most one over the limit shows them all. Prefer the exact edge case; the content may not have one.
-    const few =
-      bundle.achievements.find((a) => a.skills.length === CARD_CHIP_LIMIT + 1) ??
-      bundle.achievements.find((a) => a.skills.length <= CARD_CHIP_LIMIT)!;
-    const out = achievementsList(bundle).__html;
-    const name = (id: string) => esc(bundle.skills.find((s) => s.id === id)!.name);
-    expect(chips(out, many.id)).toEqual([
-      ...many.skills.slice(0, CARD_CHIP_LIMIT).map(name),
-      `+${many.skills.length - CARD_CHIP_LIMIT} more`,
-    ]);
-    expect(chips(out, few.id)).toEqual(few.skills.map(name));
-  });
-
-  it('achievement detail shows title, summary, impact, metrics, and the case study', () => {
+  it('an achievement page is an empty page slot for that achievement: the shell renders none of it', () => {
     const a = bundle.achievements.find((x) => x.caseStudy && x.metrics?.length)!;
-    const out = routeView(matchRoute(`/achievements/${a.id}`), bundle).__html;
-    expect(out).toContain(esc(a.title));
-    expect(out).toContain(esc(a.summary));
-    for (const i of a.impact) expect(out).toContain(esc(i));
-    for (const m of a.metrics!) expect(out).toContain(esc(m.value));
-    expect(out).toContain('id="case-study"');
-    expect(out).toContain(`href="/timeline#${a.role}"`);
-  });
-
-  it('unknown achievement id renders an in-slot not-found message', () => {
-    expect(routeView(matchRoute('/achievements/ghost'), bundle).__html).toContain('Achievement not found');
+    const route = matchRoute(`/achievements/${a.id}`);
+    expect(routeView(route, null).__html).toBe(
+      '<div class="py-16"><div class="bf-slot relative min-h-[28rem]" data-slot="achievements" data-view="page"></div></div>',
+    );
+    expect(pageTitle(route, bundle)).toBe(`${a.title} · ${bundle.profile.name}`);
+    expect(pageTitle(matchRoute('/achievements/ghost'), bundle)).toBe(`Achievement not found · ${bundle.profile.name}`);
   });
 
   it.each([
     ['patents', '/patents', 'min-h-[40rem]', 'Patents'],
     ['timeline', '/timeline', 'min-h-[32rem]', 'Career timeline'],
     ['skills', '/skills', 'min-h-[30rem]', 'Skills'],
+    ['achievements', '/achievements', 'min-h-[28rem]', 'Achievements'],
   ])('%s page is an empty remote-rendered slot: the shell renders no section markup', (name, path, height, title) => {
-    const out = routeView(matchRoute(path), bundle).__html;
+    const out = routeView(matchRoute(path), null).__html;
     expect(out.match(/data-slot="[a-z]+"/g)).toEqual([`data-slot="${name}"`]);
     expect(out).toBe(`<div class="py-16"><div class="bf-slot relative ${height}" data-slot="${name}" data-view="page"></div></div>`);
     expect(pageTitle(matchRoute(path), bundle)).toBe(`${title} · ${bundle.profile.name}`);
+    expect(sectionTitle(name as 'skills', 'X')).toBe(`${title} · X`);
+  });
+
+  it('the home page cannot be rendered without the profile', () => {
+    expect(() => routeView(matchRoute('/'), null)).toThrow(/needs the profile/);
   });
 
   it('not-found page links home', () => {

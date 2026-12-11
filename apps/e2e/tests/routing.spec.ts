@@ -17,13 +17,16 @@ const events = (page: import('@playwright/test').Page) =>
   page.evaluate(() => (window as unknown as { __events: { name: string; payload: unknown }[] }).__events);
 
 test.describe('shell routing', () => {
-  test('deep link to an achievement hands the sub-path to the achievements remote', async ({ page, consoleErrors }) => {
+  test('deep link to an achievement hands the sub-path to the achievements remote', async ({ page, request, consoleErrors }) => {
+    // The page arrives with the remote's own render of this achievement, not the list.
+    const html = await (await request.get(`/achievements/${achievement.id}`)).text();
+    expect(html).toContain(`data-entity-id="${achievement.id}"`);
+    expect(html).not.toContain('data-testid="achievement-list"');
     await page.addInitScript(recordBus);
     await page.goto(`/achievements/${achievement.id}`);
     await waitForShell(page);
-    // The shell rendered the matching static detail (hidden once the live remote takes over).
-    await expect(page.locator('[data-slot="achievements"] [data-prerendered] h1')).toHaveText(achievement.title);
     await expect(page.locator('[data-slot="achievements"]')).toHaveAttribute('data-remote-state', 'mounted');
+    await expect(page.locator('[data-slot="achievements"] h1')).toHaveText(achievement.title);
     await expect(page.locator('[data-slot]')).toHaveCount(1);
     expect(await events(page)).toContainEqual({
       name: 'route:changed',

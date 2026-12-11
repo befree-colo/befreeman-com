@@ -1,9 +1,9 @@
 import type { CareerContentBundle } from '@befreeman/content';
-import { esc, footer, matchRoute, remoteRenderedSlots, routeView } from '@befreeman/page-templates';
+import { contactLinks, esc, footer, matchRoute, remoteRenderedSlots, routeView } from '@befreeman/page-templates';
 import { jsonLdScript, pageMeta, personJsonLd, renderHead } from './meta';
 import type { PageMeta } from './meta';
 
-const MARKERS = ['<!--bf:head-->', '<!--bf:main-->', '<!--bf:footer-->', '<!--bf:brand-->'] as const;
+const MARKERS = ['<!--bf:head-->', '<!--bf:main-->', '<!--bf:footer-->', '<!--bf:brand-->', '<!--bf:contact-links-->'] as const;
 
 export function assertTemplate(template: string): void {
   const missing = MARKERS.filter((m) => !template.includes(m));
@@ -42,6 +42,7 @@ export function renderPage(template: string, path: string, b: CareerContentBundl
     .replace('<!--bf:brand-->befreeman.com', esc(b.profile.name))
     .replace('<!--bf:brand-->', '')
     .replace('<!--bf:footer-->', footer(b).__html)
+    .replace('<!--bf:contact-links-->', contactLinks(b).__html)
     .replace('<!--bf:main-->', routeView(route, b).__html);
   // The shell keeps pre-rendered markup when data-route-path matches the URL.
   html = html.replace('<main id="main"', `<main id="main" data-route-path="${esc(route.path)}"`);
