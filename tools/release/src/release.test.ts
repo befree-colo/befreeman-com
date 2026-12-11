@@ -12,10 +12,14 @@ import type { Stores } from './stores';
 let stores: Stores;
 let tmp: string;
 
+/** A minimal server-render entry: every remote must publish one. */
+const RENDER_MJS = `export default { views: { page: { js: 'visible' } }, styles: [], render: (view) => view };`;
+
 async function fakeBuild(entry: 'remoteEntry.js' | 'ui.js', extra: Record<string, string> = {}): Promise<string> {
   const dir = await mkdtemp(join(tmp, 'build-'));
   await writeFile(join(dir, entry), `/* ${entry} */`);
-  for (const [path, body] of Object.entries({ 'assets/chunk.js': 'export {}', ...extra })) {
+  const ssr = entry === 'remoteEntry.js' ? { 'ssr/render.mjs': RENDER_MJS } : {};
+  for (const [path, body] of Object.entries({ 'assets/chunk.js': 'export {}', ...ssr, ...extra })) {
     await mkdir(join(dir, path, '..'), { recursive: true });
     await writeFile(join(dir, path), body);
   }
@@ -50,8 +54,8 @@ async function bootstrap() {
 describe('publish', () => {
   it('uploads every file under the immutable versioned prefix with content types', async () => {
     const res = await publish(stores, 'timeline', '1.2.0-abc', await fakeBuild('remoteEntry.js', { 'assets/app.css': 'a{}' }));
-    expect(res.files).toBe(3);
-    for (const key of ['remoteEntry.js', 'assets/chunk.js', 'assets/app.css', '.published']) {
+    expect(res.files).toBe(4);
+    for (const key of ['remoteEntry.js', 'assets/chunk.js', 'ssr/render.mjs', 'assets/app.css', '.published']) {
       expect(await stores.artifacts.exists(`remotes/timeline/1.2.0-abc/${key}`), key).toBe(true);
     }
   });

@@ -1,16 +1,14 @@
 import type { CareerContentBundle } from '@befreeman/content';
-import { html, raw } from './html';
+import { html } from './html';
 import type { SafeHtml } from './html';
-import { isRemoteRendered } from '@befreeman/mfe-contract/render';
 import type { ViewName } from '@befreeman/mfe-contract/render';
 import type { RemoteName, RouteMatch } from './routes';
 
 /*
  * Static, crawlable markup shared by the pre-renderer and the shell's client-side
- * navigation. Each remote section is a "slot": its static fallback lives in
- * [data-prerendered] and stays visible if the interactive remote fails.
- * A remote-rendered remote's slot is empty, marked with the view it shows: the
- * Worker (or, on in-app navigation, the shell) fills it with the remote's fragment.
+ * navigation. Each remote section is a "slot": an empty element marked with the
+ * remote and the view it shows. The Worker (or, on in-app navigation, the shell)
+ * fills it with the remote's fragment; the shell never puts section markup in it.
  */
 
 const SLOT_MIN_HEIGHT: Record<RemoteName, string> = {
@@ -31,18 +29,9 @@ const SUMMARY_MIN_HEIGHT: Record<RemoteName, string> = {
   patents: 'min-h-[47rem] sm:min-h-[40rem] md:min-h-[25rem]',
 };
 
-function slot(name: RemoteName, inner: SafeHtml, labelledBy?: string, view: ViewName = 'page'): SafeHtml {
-  if (isRemoteRendered(name)) {
-    const height = view === 'summary' ? SUMMARY_MIN_HEIGHT[name] : SLOT_MIN_HEIGHT[name];
-    return html`<div class="bf-slot relative ${height}" data-slot="${name}" data-view="${view}"></div>`;
-  }
-  return html`<div
-    class="bf-slot relative ${SLOT_MIN_HEIGHT[name]}"
-    data-slot="${name}"
-    ${labelledBy ? raw(`aria-labelledby="${labelledBy}"`) : ''}
-  >
-    <div class="bf-prerendered" data-prerendered>${inner}</div>
-  </div>`;
+function slot(name: RemoteName, view: ViewName = 'page'): SafeHtml {
+  const height = view === 'summary' ? SUMMARY_MIN_HEIGHT[name] : SLOT_MIN_HEIGHT[name];
+  return html`<div class="bf-slot relative ${height}" data-slot="${name}" data-view="${view}"></div>`;
 }
 
 /** The content the shell's own markup uses. Sections get theirs from their remote. */
@@ -68,22 +57,22 @@ export function routeView(route: RouteMatch, b: ShellContent | null): SafeHtml {
     case 'home':
       if (!b) throw new Error('the home page hero needs the profile');
       return html`${hero(b)}
-        <section id="achievements" class="py-10">${slot('achievements', html``, undefined, 'summary')}</section>
-        <section id="timeline" class="py-10">${slot('timeline', html``, undefined, 'summary')}</section>
-        <section id="skills" class="py-10">${slot('skills', html``, undefined, 'summary')}</section>
-        <section id="patents" class="py-10">${slot('patents', html``, undefined, 'summary')}</section>`;
+        <section id="achievements" class="py-10">${slot('achievements', 'summary')}</section>
+        <section id="timeline" class="py-10">${slot('timeline', 'summary')}</section>
+        <section id="skills" class="py-10">${slot('skills', 'summary')}</section>
+        <section id="patents" class="py-10">${slot('patents', 'summary')}</section>`;
     case 'achievements':
       // Remote-rendered: the achievements remote supplies the list, and each achievement's own page.
-      return html`<div class="py-16">${slot('achievements', html``)}</div>`;
+      return html`<div class="py-16">${slot('achievements')}</div>`;
     case 'timeline':
       // Remote-rendered: the timeline remote supplies the heading and roles.
-      return html`<div class="py-16">${slot('timeline', html``)}</div>`;
+      return html`<div class="py-16">${slot('timeline')}</div>`;
     case 'skills':
       // Remote-rendered: the skills remote supplies the heading and skills.
-      return html`<div class="py-16">${slot('skills', html``)}</div>`;
+      return html`<div class="py-16">${slot('skills')}</div>`;
     case 'patents':
       // Remote-rendered: the patents remote supplies the heading and list.
-      return html`<div class="py-16">${slot('patents', html``)}</div>`;
+      return html`<div class="py-16">${slot('patents')}</div>`;
     case 'not-found':
       return notFound();
   }

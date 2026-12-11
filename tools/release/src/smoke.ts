@@ -1,17 +1,16 @@
 import { chromium } from '@playwright/test';
 import { signPreview } from '@befreeman/mfe-contract/preview';
 import { REMOTE_REGISTRY, isRegisteredRemote } from '@befreeman/mfe-contract/registry';
-import { isRemoteRendered } from '@befreeman/mfe-contract/render';
 import type { SmokeCheck } from './release';
 
 /**
  * Pre-promotion smoke check against a deployed site (staging or `wrangler dev`):
  * load each affected remote's page with a signed preview override, and require
  * that the override applied, the remote mounted, and nothing logged an error.
- * A remote-rendered remote must also arrive with its page fragment filled in.
+ * Each remote's page must also arrive with its page fragment filled in.
  */
 export function fragmentFailures(name: string, headers: Record<string, string>): string[] {
-  if (!isRemoteRendered(name)) return [];
+  if (!isRegisteredRemote(name)) return [];
   const missing = headers['x-bf-fragment-missing'];
   return missing ? [`${name}: page served without its fragment (${missing})`] : [];
 }
