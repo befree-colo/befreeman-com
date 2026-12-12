@@ -6,7 +6,7 @@ achievements: [ai-simulation-platform, syntrix-auth-and-deployment, tenant-manag
 ---
 ## Problem
 
-AI agents can be confidently wrong. Brands needed to measure an agent's accuracy, tone, and guardrail adherence before
+AI agents can be confidently wrong. Customers needed to measure an agent's accuracy, tone, and guardrail adherence before
 real customers were affected.
 
 ## Approach
@@ -27,5 +27,5 @@ We worked as a small, startup-style team, partnering closely with product leader
 
 - Syntrix reached production in five months.
 - We shipped 10 releases after launch, delivering about 24 field and customer requests.
-- Syntrix grew to about 20 brands worldwide, including paid commercial deals.
+- Syntrix grew to over 20 customers worldwide in less than a year, including paid commercial deals.
 - In a UK gaming brand's pilot, agents trained with Syntrix ramped up 3 weeks faster and NPS rose 24 points.

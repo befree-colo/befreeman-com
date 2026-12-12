@@ -10,6 +10,7 @@ responsibilities:
   - Named inventor on 11 issued U.S. patents in data protection analytics and automation
   - Lead developer for the IDPA primary UI, which won Product of the Year
   - Designed and built a department-wide common UX component library, adopted by at least 3 product teams
+  - Took over ownership of the build system, upgraded it from Hudson to Jenkins, and set up SonarQube in the pipeline
   - Redesigned core APIs to decouple legacy code and built VM restoration in VMware vRealize Automation
   - Architect for PowerProtect Data Manager (PPDM), holding bi-weekly meetings with its teams in Colorado, California, India, and remote
   - Helped rebuild the IDPA event monitoring backend in Java with Akka and RabbitMQ
