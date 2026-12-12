@@ -5,6 +5,7 @@ categories:
     skills:
       - { id: akka, name: Akka, proficiency: 3 }
       - { id: angular, name: Angular, proficiency: 4 }
+      - { id: bash, name: Bash, proficiency: 3 }
       - { id: c, name: C, proficiency: 2 }
       - { id: css, name: CSS/SCSS, proficiency: 5 }
       - { id: html5, name: HTML 5, proficiency: 5 }
@@ -91,6 +92,7 @@ categories:
       - { id: opentelemetry, name: OpenTelemetry, proficiency: 3 }
       - { id: postgresql, name: PostgreSQL, proficiency: 3 }
       - { id: rabbitmq, name: RabbitMQ, proficiency: 3 }
+      - { id: rpm, name: RPM Packaging (RHEL), proficiency: 3 }
       - { id: selenium, name: Selenium, proficiency: 3 }
       - { id: sentry, name: Sentry, proficiency: 4 }
       - { id: sonarqube, name: SonarQube, proficiency: 3 }

@@ -8,6 +8,7 @@ summary: Built telephony APIs, shared administration tooling, and voice applicat
 responsibilities:
   - Enhanced the Device, Media, and Call Control (DMCC) API, a client/server implementation of the ECMA-323 telephony standard, on Application Enablement Services (AES), an external API server for custom third-party integrations
   - Built highly asynchronous services on AES and tracked down throughput bottlenecks
+  - Built and maintained AES's Linux RPM packages for Red Hat Enterprise Linux (RHEL), delivered on ISO images (CD, later DVD) for specific hardware or installed by customers on supported RHEL versions
   - Created a common administration framework used by multiple projects
   - Coauthored Java- and ECMAScript-based VoiceXML code generation software
   - Added TTY/TDD over VoIP support to the Device, Media, and Call Control (DMCC) service using RFC 2833
