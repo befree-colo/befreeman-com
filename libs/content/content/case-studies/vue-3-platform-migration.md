@@ -13,8 +13,8 @@ time.
 
 ## Approach
 
-I was the technical lead driving the migration, and I owned the shell. I worked out what had to change, wrote it up for
-the teams, and staged the shell's upgrade so the teams could upgrade their modules in sync.
+I was the technical lead driving the migration, and I worked on upgrading the shell and internal libraries. I figured
+out what had to change, wrote it up for the teams, and staged the shell's upgrade so the teams could upgrade their modules in sync.
 
 - **A sandbox for the upgraded shell.** We stood up a sandbox environment running the upgraded shell. As each team
   upgraded its module, we added it back into the sandbox app, so modules could be proven on the new shell before
