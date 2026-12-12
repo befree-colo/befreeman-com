@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Content sections are remotes
-Every page section that presents career content SHALL be implemented by a remote that owns its route prefix and is released independently. The shell SHALL own only the site chrome (header, navigation, footer, contact path, theme, and the home page hero introduction), routing, the not-found page, the architecture view, the loading and error states of remote slots, and the choice and order of remote slots on each route. The shell SHALL NOT render any markup inside a remote's slot other than those loading and error states.
+Every page section that presents career content SHALL be a remote that owns its route prefix and is released independently. The shell SHALL own only the site chrome (header, navigation, footer, contact path, theme, home page hero), routing, the not-found page, the architecture view, the loading and error states of remote slots, and which slots each route shows, in what order. Inside a remote's slot, the shell SHALL render only those loading and error states.
 
 #### Scenario: A new content page is added
 - **WHEN** a page presenting career content, such as patents, is added to the site
