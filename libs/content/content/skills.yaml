@@ -61,6 +61,7 @@ categories:
     name: Tools & Platforms
     skills:
       - { id: adobe-target, name: "Adobe Test&Target", proficiency: 2 }
+      - { id: artifactory, name: Artifactory, proficiency: 3 }
       - { id: atlassian, name: Atlassian Suite, proficiency: 4 }
       - { id: auth0, name: Auth0, proficiency: 4 }
       - { id: claude-code, name: Claude Code, proficiency: 4 }

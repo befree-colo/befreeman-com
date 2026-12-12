@@ -7,6 +7,7 @@ impact:
   - Adopted by at least 3 product teams
   - Met the company's UX standards
   - Consistent look and feel across multiple products
+  - Kept the library moving forward while staying backwards compatible, so consuming teams didn't break
 featured: true
 ---
-I was the lead developer and architect, with contributing developers from multiple teams.
+I was the technical owner, lead developer and architect, with contributing developers from multiple teams.
