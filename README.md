@@ -1,5 +1,7 @@
 # befreeman.com
 
+[![CI/CD](https://github.com/befree-colo/befreeman-com/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/befree-colo/befreeman-com/actions/workflows/ci.yml)
+
 Brian Freeman's professional site, built to *be* the portfolio: four micro frontends in **Angular**, **React**, **Vue**, and **Svelte**, composed at runtime into one site by a framework-neutral shell and served from the Cloudflare edge.
 
 - **Runtime composition**: the shell reads `/mfe-manifest.json` and loads each remote with Module Federation 2.0. Every remote is built, versioned, released, and rolled back on its own.
@@ -9,6 +11,17 @@ Brian Freeman's professional site, built to *be* the portfolio: four micro front
 - **Agent-ready**: the content package already exports a citeable corpus, and the event bus already supports navigation and focus requests, for the upcoming career agent.
 
 Press the `</>` button in the site header to outline each remote with its framework and deployed version.
+
+## CI/CD
+
+Every change runs through GitHub Actions ([ci.yml](.github/workflows/ci.yml)):
+
+1. **Pull requests:** lint, typecheck, unit tests and build for only the projects the change touches (`nx affected`).
+2. **Main:** every check, plus the Playwright end-to-end suite with axe accessibility scans and Lighthouse CI.
+3. **Staging:** the deploy plans the release from the projects changed since the last deployed commit, publishes each part to an immutable versioned path, smoke-checks all candidates together, and promotes them in one atomic manifest update. If any candidate fails, nothing goes live. The e2e suite then runs against staging and marks the commit verified.
+4. **Production:** deploys the same commit only after staging has verified it and a reviewer approves the `production` environment, then pushes an audit tag.
+
+Rollback is a single manifest write. See [Releasing](#releasing) and [docs/operations.md](docs/operations.md).
 
 ## Workspace layout
 
