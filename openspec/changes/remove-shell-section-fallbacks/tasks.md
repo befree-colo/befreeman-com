@@ -32,12 +32,17 @@
 
 ## 7. Staging verification
 
-- [ ] 7.1 After merge and the staging deploy, confirm on staging:
+- [x] 7.1 After merge and the staging deploy, confirm on staging:
   - the CI e2e run against staging passed;
   - no-JS `/`, `/achievements`, `/achievements/<id>`, `/timeline`, `/skills` and `/patents` still show their remotes' fragments, with no `x-bf-fragment-missing`;
   - the staging deploy finished without a `render-failed` error. Remotes may be re-released, because they depend on `libs/mfe-contract`.
 
   Record the results in this file before approving production
+
+  Done 2026-12-12 on `https://staging.befreeman.com` at `5d47f6a` (CI/CD run 48898920748):
+  - E2e: pass. The run's "All checks, e2e (axe), Lighthouse CI" job passed. `remote-rendering.spec.ts` and `architecture.spec.ts` against staging: 32 passed, 5 local-only skipped.
+  - No-JS pages: pass. `/` fills all four slots, and `/achievements`, `/timeline`, `/skills` and `/patents` each fill their slot. All 19 linked `/achievements/<id>` pages return 200 with the remote's fragment. No response carries `x-bf-fragment-missing`.
+  - Deploy: pass. "Deploy staging" finished successfully, so no remote version was refused with `render-failed`.
 
 ## Workflow follow-up
 
