@@ -1,7 +1,7 @@
 # CI/CD for befreeman.com on GitHub Actions.
 #   pull requests -> affected lint/typecheck/test/build
 #   main          -> all checks, Playwright (with axe), Lighthouse CI
-#                 -> deploy staging (tools/deploy/deploy.sh: release, e2e against staging, mark-verified)
+#                 -> deploy staging (tools/deploy/deploy.sh: release, e2e and, when affected, the agent's red-team suite against staging, mark-verified)
 #                 -> deploy production, the same commit, after approval on the `production` environment
 # Cloudflare credentials and preview secrets are environment secrets, available only to the deploy
 # jobs on main; pull-request and check jobs can't read them. See docs/operations.md -> Deploying.
@@ -89,6 +89,8 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       PREVIEW_SECRET: ${{ secrets.PREVIEW_SECRET }}
+      # Lets the agent's red-team suite start sessions on staging without Turnstile (the Worker secret of the same name).
+      AGENT_EVAL_SECRET: ${{ secrets.AGENT_EVAL_SECRET }}
     steps:
       - uses: actions/checkout@v5
         with:

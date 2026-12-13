@@ -34,7 +34,8 @@ apps/
   remote-patents/        Svelte 5 remote: issued patents
   remote-agent/          React 19 remote: the career agent's panel (every page) and /ask
   edge/                  Cloudflare Worker: manifest, versioned artifacts, security headers, agent API
-  e2e/                   Playwright suite + local compose server
+  e2e/                   Playwright suite + local compose server (with a stand-in agent API)
+  agent-eval/            the career agent's red-team suite, run against staging on deploy
 libs/
   content/               career content (Markdown/YAML), schemas, validation, bundle, agent corpus
   agent-core/            the agent's prompt, citation parser, model providers, pricing and redaction

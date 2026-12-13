@@ -7,9 +7,10 @@
  *   release init --ui <v> --content <v> [--remote <name>@<v> ...]
  *   release status
  *   release preview-link <name> <version>   (prints a signed preview query string; needs PREVIEW_SECRET)
- *   release deploy --env <staging|production> --base-url <url> [--all]
+ *   release deploy --env <staging|production> --base-url <url> [--all] [--affected-out <file>]
  *       plan (affected since the env's deploy:commit) → build → publish → promote → wrangler deploy → record commit.
- *       Production refuses a commit that staging has not verified.
+ *       Production refuses a commit that staging has not verified. --affected-out writes the affected Nx projects
+ *       as JSON (null: everything), for the checks that run after the deploy.
  *   release mark-verified --env staging   (records that HEAD passed e2e on staging)
  *   release agent-config --remote --env <staging|production> [--enabled true|false] [--daily-budget <usd>]
  *       shows, or changes, the career agent's switch and daily spending ceiling (KV agent:config).
@@ -19,7 +20,7 @@
  * only for rollback drills and prints a warning.
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -53,6 +54,7 @@ const { values, positionals } = parseArgs({
     all: { type: 'boolean', default: false },
     enabled: { type: 'string' },
     'daily-budget': { type: 'string' },
+    'affected-out': { type: 'string' },
   },
 });
 
@@ -221,6 +223,7 @@ async function main() {
         },
         log: (m) => console.log(`[deploy] ${m}`),
       });
+      if (values['affected-out']) writeFileSync(values['affected-out'], JSON.stringify(result.affected));
       console.log(`✔ deployed ${result.plan.length ? result.plan.join(', ') : 'Worker only'} to ${values.env}${result.promoted.length ? ` (promoted ${result.promoted.join(', ')})` : ''}`);
       return;
     }

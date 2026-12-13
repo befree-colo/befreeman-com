@@ -1,0 +1,10 @@
+{
+  "name": "@befreeman/agent-eval",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@befreeman/agent-core": "workspace:*",
+    "@befreeman/content": "workspace:*"
+  }
+}

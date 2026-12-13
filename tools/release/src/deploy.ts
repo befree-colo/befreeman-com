@@ -83,6 +83,8 @@ export interface DeployDeps {
 export interface DeployResult {
   plan: DeployPart[];
   base: string | null;
+  /** The Nx projects affected since `base`, or null when everything was released (no base). */
+  affected: string[] | null;
   promoted: string[];
   initialized: boolean;
 }
@@ -274,7 +276,7 @@ export async function deploy(d: DeployDeps): Promise<DeployResult> {
 
   await d.stores.manifests.put(DEPLOY_COMMIT, d.head);
   d.log(`recorded ${DEPLOY_COMMIT} = ${d.head.slice(0, 7)}`);
-  return { plan, base, promoted, initialized };
+  return { plan, base, affected, promoted, initialized };
 }
 
 /** The version of `part` in `manifest`, or undefined when absent. */

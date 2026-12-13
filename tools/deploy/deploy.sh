@@ -8,7 +8,8 @@
 # --all releases every part: use it for the first deploy to an environment and after a rollback.
 # Needs: a clean tree whose HEAD is on origin/main, Cloudflare access (CLOUDFLARE_API_TOKEN and
 # CLOUDFLARE_ACCOUNT_ID in CI, or `wrangler login` on a workstation), and that environment's
-# PREVIEW_SECRET. See docs/operations.md.
+# PREVIEW_SECRET. Staging also needs AGENT_EVAL_SECRET when the career agent's red-team suite runs.
+# See docs/operations.md.
 set -euo pipefail
 
 # Not secrets. Replace the subdomain once the Cloudflare account exists (dashboard → Workers & Pages).
@@ -77,11 +78,30 @@ esac
 # --- Deploy. ---
 
 echo "deploy: ${env_name} ← ${head_sha:0:7} (${base_url})"
-pnpm release deploy "${release_args[@]}"
+affected_file="$(mktemp)"
+trap 'rm -f "$affected_file"' EXIT
+pnpm release deploy "${release_args[@]}" --affected-out "$affected_file"
+
+# The career agent's red-team suite asks the live model ~45 questions, so it runs only when what it tests changed:
+# the agent's core, the Worker that serves its API, or the suite itself (or everything, on a full release).
+agent_eval_needed() {
+  node -e '
+    const affected = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    const watched = ["agent-core", "edge", "agent-eval"];
+    process.exit(affected === null || affected.some((p) => watched.includes(p)) ? 0 : 1);
+  ' "$affected_file"
+}
 
 if [ "$env_name" = "staging" ]; then
   echo "deploy: running the Playwright suite against ${base_url}"
   (cd apps/e2e && E2E_BASE_URL="$base_url" pnpm exec playwright test)
+  if agent_eval_needed; then
+    [ -n "${AGENT_EVAL_SECRET:-}" ] || die "AGENT_EVAL_SECRET is not set; the agent's red-team suite needs it to run against staging"
+    echo "deploy: running the agent's red-team suite against ${base_url}"
+    (cd apps/agent-eval && pnpm exec tsx src/cli.ts --base-url "$base_url")
+  else
+    echo "deploy: the agent's red-team suite is not affected; skipping it"
+  fi
   pnpm release mark-verified --remote --env staging
 fi
 

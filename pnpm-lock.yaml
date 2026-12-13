@@ -117,6 +117,15 @@ importers:
         specifier: 10.4.2
         version: 10.4.2(eslint@9.39.5(jiti@2.7.0))
 
+  apps/agent-eval:
+    dependencies:
+      '@befreeman/agent-core':
+        specifier: workspace:*
+        version: link:../../libs/agent-core
+      '@befreeman/content':
+        specifier: workspace:*
+        version: link:../../libs/content
+
   apps/e2e:
     dependencies:
       '@befreeman/agent-core':

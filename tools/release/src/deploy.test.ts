@@ -138,6 +138,7 @@ describe('deploy', () => {
     const res = await deploy(h.deps);
     expect(res.initialized).toBe(true);
     expect(res.plan).toEqual([...ALL_PARTS]);
+    expect(res.affected).toBeNull();
     expect(h.built).toEqual([[...ALL_PARTS]]);
     expect(h.workerDeploys).toBe(1);
     const live = await readLive(staging);
@@ -152,6 +153,7 @@ describe('deploy', () => {
     const h = await harness({ stores: staging, head: SHA_B, affected: ['remote-timeline'], smoke });
     const res = await deploy(h.deps);
     expect(res.base).toBe(SHA_A);
+    expect(res.affected).toEqual(['remote-timeline']);
     expect(res.plan).toEqual(['timeline']);
     expect(h.built).toEqual([['timeline']]);
     expect(smoke).toHaveBeenCalledWith([{ name: 'timeline', version: '1.0.0-bbbbbbb' }], ['timeline']);
