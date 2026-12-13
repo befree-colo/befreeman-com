@@ -65,6 +65,10 @@ interface Active {
   /** True when `host` is a remote-rendered fragment whose shadow root holds server markup. */
   ssr: boolean;
   instance: RemoteInstance | null;
+  /** A site-wide slot, outside the route root: navigation never unmounts it. */
+  siteWide?: boolean;
+  /** Mounted because the visitor activated the slot (the `interaction` policy). */
+  activated?: boolean;
 }
 
 async function defaultFetchFragment(url: string): Promise<string | null> {
@@ -110,9 +114,13 @@ export function insertFragment(slot: HTMLElement, html: string): void {
  *
  * Without its fragment, a `page` slot mounts the remote anyway. A `summary` slot
  * never does: it shows an error the visitor can retry.
+ *
+ * Site-wide slots (the agent's `panel`) sit outside the route root and mount once, through `mountSiteWide`.
+ * Their `interaction` policy loads the remote on the visitor's first activation of the slot.
  */
 export class MountManager {
   private active: Active[] = [];
+  private readonly siteWide: Active[] = [];
   private observer: IntersectionObserver | null = null;
   private generation = 0;
   private readonly placeholders = new Placeholders(document);
@@ -132,6 +140,26 @@ export class MountManager {
       const entry: Active = { name, slot, view, host: null, ssr: false, instance: null };
       this.active.push(entry);
       return this.prepare(entry, route, gen);
+    });
+  }
+
+  /**
+   * Fill and mount the site-wide slots under `root` once. They sit outside the route root, so `unmountAll` never
+   * touches them. A remote the manifest doesn't list leaves its slot empty, with no notice.
+   */
+  mountSiteWide(route: RouteMatch, root: ParentNode = document): Promise<void>[] {
+    const slots = [...root.querySelectorAll<HTMLElement>('[data-slot][data-view="panel"]')];
+    return slots.flatMap((slot) => {
+      if (this.siteWide.some((e) => e.slot === slot)) return [];
+      const name = slot.dataset['slot'] as RemoteName;
+      if (!this.manifestEntry(name)) {
+        slot.replaceChildren();
+        return [];
+      }
+      this.markSlot(slot, name, 'pending');
+      const entry: Active = { name, slot, view: 'panel', host: null, ssr: false, instance: null, siteWide: true };
+      this.siteWide.push(entry);
+      return [this.prepare(entry, route, this.generation)];
     });
   }
 
@@ -159,7 +187,7 @@ export class MountManager {
   /** Resolve the slot's fragment and JavaScript policy, then mount now, when visible, or not at all. */
   private async prepare(entry: Active, route: RouteMatch, gen: number): Promise<void> {
     const { name, slot, view } = entry;
-    const stale = () => gen !== this.generation || !slot.isConnected;
+    const stale = () => this.isStale(entry, gen);
     let js: JsPolicy;
     const subPath = view === 'page' && route.owner === name ? route.subPath : '';
     const failure = ssrHost(slot) ? null : await this.fill(slot, name, view, subPath);
@@ -181,6 +209,7 @@ export class MountManager {
       this.markSlot(slot, name, 'summary');
       return;
     }
+    if (js === 'interaction') return this.awaitInteraction(entry, route, gen);
     if (js === 'visible' && typeof IntersectionObserver !== 'undefined') {
       return new Promise<void>((resolve) => {
         this.observer ??= new IntersectionObserver(
@@ -201,11 +230,44 @@ export class MountManager {
   }
 
   /**
+   * Until the visitor's first click, or Enter or Space, inside the slot, it is the server's HTML (for the panel, a
+   * link to `/ask`). That activation is taken from the link: the slot shows it is busy, and the remote loads and
+   * mounts with `activated`, so it opens at once. A modified click still opens the link, in a new tab or window.
+   */
+  private awaitInteraction(entry: Active, route: RouteMatch, gen: number): Promise<void> {
+    const { name, slot } = entry;
+    this.markSlot(slot, name, 'summary');
+    return new Promise<void>((resolve) => {
+      const activate = (event: Event) => {
+        if (event instanceof KeyboardEvent && event.key !== 'Enter' && event.key !== ' ') return;
+        if (event instanceof MouseEvent && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
+        event.preventDefault();
+        slot.removeEventListener('click', activate);
+        slot.removeEventListener('keydown', activate);
+        slot.setAttribute('aria-busy', 'true');
+        if (entry.host) entry.host.dataset['state'] = 'loading';
+        entry.activated = true;
+        void this.mountOne(entry, route, gen).finally(() => {
+          slot.removeAttribute('aria-busy');
+          resolve();
+        });
+      };
+      slot.addEventListener('click', activate);
+      slot.addEventListener('keydown', activate);
+    });
+  }
+
+  private isStale(entry: Active, gen: number): boolean {
+    return !entry.slot.isConnected || (!entry.siteWide && gen !== this.generation);
+  }
+
+  /**
    * Fetch a slot's fragment and insert it behind the placeholder, revealing it once it is styled. Resolves to
    * null, or to why there is nothing to show; the placeholder then stays for the caller to resolve.
    */
   private async fill(slot: HTMLElement, name: string, view: ViewName, subPath: string): Promise<FragmentFailure | null> {
-    this.placeholders.show(slot);
+    // The panel is a launcher in a corner: a skeleton would only draw a box where nothing goes.
+    if (view !== 'panel') this.placeholders.show(slot);
     const version = this.manifestEntry(name)?.version ?? 'n/a';
     const none = new Error(`no ${view} fragment for ${name}@${version}${subPath && ` (${subPath})`}`);
     if (subPath && !isSubPath(subPath)) return { missing: true, error: none };
@@ -281,9 +343,10 @@ export class MountManager {
     });
   }
 
-  private context(name: string, route: RouteMatch, view: ViewName, content: CareerContentBundle): RemoteContext<CareerContentBundle> {
+  private context(name: string, route: RouteMatch, view: ViewName, content: CareerContentBundle, activated = false): RemoteContext<CareerContentBundle> {
     const entry = this.manifestEntry(name);
     return {
+      ...(activated ? { activated: true } : {}),
       route: { path: route.path, subPath: route.owner === name ? route.subPath : '', query: new URLSearchParams(location.search) },
       view,
       content,
@@ -301,7 +364,7 @@ export class MountManager {
 
   private async mountOne(entry: Active, route: RouteMatch, gen: number): Promise<void> {
     const { name, slot } = entry;
-    const stale = () => gen !== this.generation || !slot.isConnected;
+    const stale = () => this.isStale(entry, gen);
     let phase: 'load' | 'mount' = 'load';
     let el: HTMLElement | null = null;
     this.markSlot(slot, name, 'mounting');
@@ -336,7 +399,7 @@ export class MountManager {
       if (entry.ssr) el.hidden = true;
       shadow.append(el);
 
-      const instance = await withTimeout(mod.mount(el, this.context(name, route, entry.view, content)), this.deps.timeoutMs, `mounting ${name}`);
+      const instance = await withTimeout(mod.mount(el, this.context(name, route, entry.view, content, entry.activated)), this.deps.timeoutMs, `mounting ${name}`);
       if (stale()) {
         await instance.unmount().catch(() => undefined);
         if (entry.ssr) el.remove();
@@ -370,8 +433,9 @@ export class MountManager {
         notice.className = 'bf-remote-notice';
         notice.setAttribute('role', 'status');
         const label = LABELS[name] ?? name;
+        // The panel's server markup is a link to `/ask`, which still works: no "static version" to speak of.
         notice.textContent =
-          entry.ssr
+          entry.ssr && entry.view !== 'panel'
             ? `The interactive ${label} is unavailable right now, so you’re seeing a static version.`
             : `The ${label} is unavailable right now.`;
         slot.prepend(notice);

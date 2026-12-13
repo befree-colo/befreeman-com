@@ -38,11 +38,11 @@
 
 ## 5. Shell and composition
 
-- [ ] 5.1 Teach the shell's mount code the `interaction` policy: on the first click or Enter/Space in the slot, prevent the link, show the busy state, load the remote, and mount with `activated: true`. Verify: `mounts.test.ts` checks that no remote script loads before interaction, and that one activation mounts once and opens the panel.
-- [ ] 5.2 Mount the site-wide slot outside the route root, so navigation never unmounts it. If `agent` is missing from the manifest, leave the slot empty with no notice. Verify: `mounts.test.ts` navigates `/` → `/timeline` and asserts no `unmount`, and a manifest without `agent` leaves the slot empty.
-- [ ] 5.3 Label the panel in the architecture view with name, framework, version and "panel". Verify: an architecture view unit test.
-- [ ] 5.4 Update the prerender step for `/ask` and the panel slot. Verify: the prerender snapshot shows one panel slot per page and the `/ask` page, and `tools/prerender` tests pass.
-- [ ] 5.5 Update `CLAUDE.md` (the shell owns the placement of the site-wide slot, nothing inside it) and `README.md` (the agent, and the fifth remote). Verify: both read correctly against the specs in this change.
+- [x] 5.1 Teach the shell's mount code the `interaction` policy: on the first click or Enter/Space in the slot, prevent the link, show the busy state, load the remote, and mount with `activated: true`. Verify: `mounts.test.ts` checks that no remote script loads before interaction, and that one activation mounts once and opens the panel.
+- [x] 5.2 Mount the site-wide slot outside the route root, so navigation never unmounts it. If `agent` is missing from the manifest, leave the slot empty with no notice. Verify: `mounts.test.ts` navigates `/` → `/timeline` and asserts no `unmount`, and a manifest without `agent` leaves the slot empty.
+- [x] 5.3 Label the panel in the architecture view with name, framework, version and "panel". Verify: an architecture view unit test.
+- [x] 5.4 Update the prerender step for `/ask` and the panel slot. Verify: the prerender snapshot shows one panel slot per page and the `/ask` page, and `tools/prerender` tests pass.
+- [x] 5.5 Update `CLAUDE.md` (the shell owns the placement of the site-wide slot, nothing inside it) and `README.md` (the agent, and the fifth remote). Verify: both read correctly against the specs in this change.
 
 ## 6. Local stand-in and browser tests
 

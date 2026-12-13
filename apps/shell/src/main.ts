@@ -1,6 +1,6 @@
 import './styles.css';
 import { configureBus, getBus } from '@befreeman/mfe-contract';
-import { contactLinks, footer, matchRoute } from '@befreeman/page-templates';
+import { contactLinks, footer, matchRoute, panelSlot } from '@befreeman/page-templates';
 import type { RouteMatch } from '@befreeman/page-templates';
 import { ArchitectureView } from './app/arch-view';
 import { initContact } from './app/contact';
@@ -25,6 +25,12 @@ async function renderChrome(doc: Document, content: ContentLoader) {
   foot.innerHTML = footer(bundle).__html;
   const links = doc.querySelector('[data-contact-links]');
   if (links) links.innerHTML = contactLinks(bundle).__html;
+}
+
+/** The site-wide slots follow the footer. A pre-rendered page has them; the dev server's template doesn't. */
+function ensureSiteWideSlots(doc: Document) {
+  if (doc.querySelector('[data-slot][data-view="panel"]')) return;
+  doc.getElementById('contact')?.insertAdjacentHTML('afterend', panelSlot().__html);
 }
 
 async function bootstrap(doc: Document = document): Promise<void> {
@@ -81,7 +87,11 @@ async function bootstrap(doc: Document = document): Promise<void> {
   };
 
   const router = createRouter(bus, (route, prev) => show(route, prev));
-  await show(router.current ?? matchRoute(location.pathname), null);
+  const first = router.current ?? matchRoute(location.pathname);
+  await show(first, null);
+  // Once, outside the route root: navigation never unmounts the panel, so its conversation stays open.
+  ensureSiteWideSlots(doc);
+  remotes.mountSiteWide(first, doc);
   doc.documentElement.dataset['shellReady'] = 'true';
 }
 

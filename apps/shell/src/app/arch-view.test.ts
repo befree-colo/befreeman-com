@@ -41,4 +41,25 @@ describe('ArchitectureView labels', () => {
     const pending = view([]);
     expect(pending('skills').textContent).toBe('skills · react · 3.0.0-s · loading');
   });
+
+  it('labels the site-wide agent slot as a panel, and leaves it unlabeled without its remote', () => {
+    const withAgent: DeploymentManifest = {
+      ...manifest,
+      remotes: { ...manifest.remotes, agent: { version: '5.0.0-g', entry: '/remotes/agent/g/remoteEntry.js', type: 'script', scope: 'bf_agent', framework: 'react' } },
+    };
+    const panel = (m: DeploymentManifest, statuses: RemoteStatus[]) => {
+      document.body.innerHTML = '<div data-slot="agent" data-view="panel"></div>';
+      const map = new Map(statuses.map((s) => [s.name, s]));
+      new ArchitectureView(document, null, m, () => map).refresh();
+      return document.querySelector<HTMLElement>('[data-slot="agent"] > .bf-arch-label');
+    };
+    expect(panel(withAgent, [{ name: 'agent', version: '5.0.0-g', framework: 'react', state: 'mounted' }])?.textContent).toBe('agent · react · 5.0.0-g · panel');
+    expect(panel(withAgent, [{ name: 'agent', version: '5.0.0-g', framework: 'react', state: 'summary' }])?.textContent).toBe(
+      'agent · react · 5.0.0-g · panel · loads when used',
+    );
+    expect(panel(withAgent, [{ name: 'agent', version: '5.0.0-g', framework: 'react', state: 'failed' }])?.textContent).toBe(
+      'agent · panel · unavailable · tried 5.0.0-g',
+    );
+    expect(panel(manifest, [])).toBeNull();
+  });
 });

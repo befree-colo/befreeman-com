@@ -505,3 +505,140 @@ describe('MountManager: placeholders and failed summaries', () => {
     expect(m.statuses.get('patents')?.state).toBe('pending');
   });
 });
+
+describe('MountManager: the site-wide panel', () => {
+  const agent = { version: '5.0.0-g', entry: '/remotes/agent/g/remoteEntry.js', type: 'script' as const, scope: 'bf_agent', framework: 'react' };
+  const withAgent: DeploymentManifest = { ...manifest, remotes: { ...manifest.remotes, agent } };
+
+  /** The agent's panel fragment as the Worker serves it: a link to `/ask`. */
+  const launcher =
+    `<div class="bf-remote-host" data-remote="agent" data-version="5.0.0-g" data-view="panel" data-js="interaction">` +
+    `<template shadowrootmode="open"><div class="bf-remote-root" data-ssr><a href="/ask" data-agent-launcher>Ask about my career</a></div></template></div>`;
+
+  /** A page with a timeline slot in `<main>`, and the panel slot after it, both filled by the Worker. */
+  function pageWithPanel() {
+    document.body.innerHTML =
+      '<main><div class="bf-slot" data-slot="timeline" data-view="page"></div></main>' + '<div class="bf-slot" data-slot="agent" data-view="panel"></div>';
+    insertFragment(document.querySelector<HTMLElement>('[data-slot="timeline"]')!, serverFragment('timeline', 'page', 'load'));
+    const panel = document.querySelector<HTMLElement>('[data-slot="agent"]')!;
+    insertFragment(panel, launcher);
+    return { main: document.querySelector('main')!, panel, link: panel.querySelector('.bf-remote-host')!.shadowRoot!.querySelector('a')! };
+  }
+
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it('loads no remote script until the visitor uses the launcher', async () => {
+    const { panel } = pageWithPanel();
+    const load = vi.fn(async () => ({ mount: okMount('G') }));
+    const loadContent = vi.fn(async () => content);
+    const m = manager({ load }, { manifest: withAgent, content: loadContent });
+    m.mountSiteWide(matchRoute('/'));
+    await tick();
+    expect(load).not.toHaveBeenCalled();
+    expect(loadContent).not.toHaveBeenCalled();
+    expect(panel.dataset['remoteState']).toBe('summary');
+    expect(panel.hasAttribute('data-placeholder')).toBe(false);
+  });
+
+  it('one activation prevents the link, shows the busy state, and mounts once with the panel open', async () => {
+    const { panel, link } = pageWithPanel();
+    const contexts: RemoteContext[] = [];
+    let finish: () => void = () => undefined;
+    const mount: Mount = async (el, ctx) => {
+      contexts.push(ctx);
+      await new Promise<void>((r) => (finish = r));
+      el.innerHTML = '<p data-live>panel</p>';
+      return { unmount: async () => undefined };
+    };
+    const load = vi.fn(async () => ({ mount }));
+    const m = manager({ load }, { manifest: withAgent });
+    const [done] = m.mountSiteWide(matchRoute('/timeline'));
+    const click = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, button: 0 });
+    link.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(panel.getAttribute('aria-busy')).toBe('true');
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
+    await vi.waitFor(() => expect(contexts).toHaveLength(1));
+    finish();
+    await done;
+    expect(load).toHaveBeenCalledOnce();
+    expect(contexts[0]).toMatchObject({ view: 'panel', activated: true });
+    expect(panel.hasAttribute('aria-busy')).toBe(false);
+    expect(panel.querySelector('.bf-remote-host')!.shadowRoot!.querySelector('[data-live]')).not.toBeNull();
+    expect(m.statuses.get('agent')?.state).toBe('mounted');
+  });
+
+  it.each([
+    ['Enter', true],
+    [' ', true],
+    ['Tab', false],
+  ])('the %s key activates it: %s', async (key, activates) => {
+    const { link } = pageWithPanel();
+    const load = vi.fn(async () => ({ mount: okMount('G') }));
+    const m = manager({ load }, { manifest: withAgent });
+    m.mountSiteWide(matchRoute('/'));
+    const press = new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true });
+    link.dispatchEvent(press);
+    await tick();
+    expect(press.defaultPrevented).toBe(activates);
+    expect(load).toHaveBeenCalledTimes(activates ? 1 : 0);
+  });
+
+  it('a modified click opens the link as usual', async () => {
+    const { link } = pageWithPanel();
+    const load = vi.fn(async () => ({ mount: okMount('G') }));
+    const m = manager({ load }, { manifest: withAgent });
+    m.mountSiteWide(matchRoute('/'));
+    const click = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, ctrlKey: true });
+    link.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(false);
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('navigating from / to /timeline never unmounts the panel', async () => {
+    const { main, link } = pageWithPanel();
+    const panelUnmount = vi.fn(async () => undefined);
+    const m = manager(
+      loaderOf({ agent: async () => ({ mount: okMount('G', panelUnmount) }), timeline: async () => ({ mount: okMount('T') }) }),
+      { manifest: withAgent },
+    );
+    await Promise.all(m.mountRoute(matchRoute('/'), main));
+    const [done] = m.mountSiteWide(matchRoute('/'));
+    link.click();
+    await done;
+    await m.unmountAll();
+    main.innerHTML = '<div class="bf-slot" data-slot="timeline" data-view="page"></div>';
+    insertFragment(main.querySelector<HTMLElement>('[data-slot]')!, serverFragment('timeline', 'page', 'load'));
+    await Promise.all(m.mountRoute(matchRoute('/timeline'), main));
+    expect(m.mountSiteWide(matchRoute('/timeline'))).toEqual([]);
+    expect(panelUnmount).not.toHaveBeenCalled();
+    expect(m.statuses.get('agent')?.state).toBe('mounted');
+    expect(document.querySelector('[data-slot="agent"] .bf-remote-host')!.shadowRoot!.querySelector('[data-live]')).not.toBeNull();
+  });
+
+  it('a manifest without the agent leaves the slot empty, with no notice', async () => {
+    const { panel } = pageWithPanel();
+    const load = vi.fn();
+    const m = manager({ load });
+    expect(m.mountSiteWide(matchRoute('/'))).toEqual([]);
+    expect(panel.childNodes).toHaveLength(0);
+    expect(m.statuses.has('agent')).toBe(false);
+    expect(load).not.toHaveBeenCalled();
+    expect(errors).toEqual([]);
+  });
+
+  it('when the remote fails, keeps the link and says the agent is unavailable', async () => {
+    const { panel, link } = pageWithPanel();
+    const m = manager(loaderOf({}), { manifest: withAgent });
+    const [done] = m.mountSiteWide(matchRoute('/'));
+    link.click();
+    await done;
+    expect(panel.querySelector('.bf-remote-notice')?.textContent).toBe('The career agent is unavailable right now.');
+    expect(panel.querySelector('.bf-remote-host')!.shadowRoot!.querySelector('a[href="/ask"]')).not.toBeNull();
+    expect(m.statuses.get('agent')?.state).toBe('failed');
+    // The listeners are gone: the next click follows the link.
+    const again = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });
+    link.dispatchEvent(again);
+    expect(again.defaultPrevented).toBe(false);
+  });
+});

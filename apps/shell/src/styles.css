@@ -96,10 +96,16 @@
     @apply mb-4 inline-flex items-center gap-2 rounded-pill bg-surface-sunken px-4 py-1.5 text-sm text-ink-muted ring-1 ring-border;
   }
 
+  /* The site-wide agent slot: its launcher and panel are fixed to the viewport, so the slot takes no space. A
+     failure notice sits just above the launcher. */
+  .bf-slot[data-view='panel'] > .bf-remote-notice {
+    @apply fixed right-4 bottom-20 z-30 mb-0 shadow-md;
+  }
+
   /* A remote-rendered slot that waits for its view. Before the shell starts, that is any slot the Worker left
      empty (the shell adds a label to every slot, so `:empty` only holds until then); after it, the shell marks
      the slot. The skeleton is a heading block over a content block, drawn after 150ms so quick loads don't flash. */
-  html[data-js]:not([data-shell-error]) .bf-slot[data-view]:empty::before,
+  html[data-js]:not([data-shell-error]) .bf-slot[data-view]:not([data-view='panel']):empty::before,
   .bf-slot[data-placeholder]::before {
     content: '';
     position: absolute;
@@ -123,7 +129,7 @@
     animation: bf-skeleton-in 150ms step-end;
   }
   @media (prefers-reduced-motion: no-preference) {
-    html[data-js]:not([data-shell-error]) .bf-slot[data-view]:empty::before,
+    html[data-js]:not([data-shell-error]) .bf-slot[data-view]:not([data-view='panel']):empty::before,
     .bf-slot[data-placeholder]::before {
       animation:
         bf-skeleton-in 150ms step-end,
@@ -184,6 +190,12 @@
   }
   html[data-arch] .bf-slot[data-remote-state='failed'] .bf-arch-label {
     color: var(--bf-danger);
+  }
+  html[data-arch] .bf-slot[data-view='panel'] {
+    outline: none;
+  }
+  html[data-arch] .bf-slot[data-view='panel'] > .bf-arch-label {
+    @apply fixed top-auto right-4 bottom-32 left-auto;
   }
   html[data-arch] [data-region='shell'] {
     @apply relative outline-2 -outline-offset-4 outline-dashed outline-accent;
