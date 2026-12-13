@@ -6,12 +6,18 @@ import type { RemoteRoute } from './route';
  * the release tool stores the result as a fragment and the Worker streams it into
  * the matching slot. See openspec `remote-rendering`.
  */
-export const VIEW_NAMES = ['summary', 'page'] as const;
-/** `summary`: the remote's preview on the home page. `page`: its own route. */
+export const VIEW_NAMES = ['summary', 'page', 'panel'] as const;
+/**
+ * `summary`: the remote's preview on the home page. `page`: its own route.
+ * `panel`: a site-wide view in a slot on every page, outside `<main>` (the agent's launcher).
+ */
 export type ViewName = (typeof VIEW_NAMES)[number];
 
-/** When a view loads its remote's JavaScript. */
-export const JS_POLICIES = ['never', 'visible', 'load'] as const;
+/**
+ * When a view loads its remote's JavaScript. `interaction`: only after the visitor
+ * activates the view (click, Enter or Space inside its slot); allowed only on `panel`.
+ */
+export const JS_POLICIES = ['never', 'visible', 'load', 'interaction'] as const;
 export type JsPolicy = (typeof JS_POLICIES)[number];
 
 export interface ViewSpec {
@@ -118,7 +124,7 @@ export function fragmentEnvelope(p: FragmentParts): string {
   );
 }
 
-/** A remote slot a page declares, e.g. `patents:summary` or `achievements:page/<id>`. */
+/** A remote slot a page declares, e.g. `patents:summary`, `achievements:page/<id>` or `agent:panel`. */
 export interface DeclaredSlot {
   name: string;
   view: ViewName;
@@ -126,7 +132,7 @@ export interface DeclaredSlot {
   subPath: string;
 }
 
-const DECLARED_SLOT = /^([a-z][a-z0-9-]*):(summary|page)(?:\/(.+))?$/;
+const DECLARED_SLOT = /^([a-z][a-z0-9-]*):(summary|page|panel)(?:\/(.+))?$/;
 
 /** `<meta name="bf-slots" content="patents:summary,…">`: the remote slots on a pre-rendered page. */
 const SLOTS_META = /<meta name="bf-slots" content="([^"]*)"/;
@@ -157,7 +163,7 @@ export function stylesheetPreloads(fragments: Iterable<string>): string {
 export function fillSlotsText(html: string, fragments: Map<string, string>): string {
   const preloads = stylesheetPreloads(fragments.values());
   let out = preloads ? html.replace('</head>', `${preloads}</head>`) : html;
-  out = out.replace(/(<(\w+)\b[^>]*\bdata-slot="([a-z][a-z0-9-]*)"[^>]*\bdata-view="(summary|page)"[^>]*>)(<\/\2>)/g, (whole, open: string, _tag, name: string, view: string, close: string) => {
+  out = out.replace(/(<(\w+)\b[^>]*\bdata-slot="([a-z][a-z0-9-]*)"[^>]*\bdata-view="(summary|page|panel)"[^>]*>)(<\/\2>)/g, (whole, open: string, _tag, name: string, view: string, close: string) => {
     const fragment = fragments.get(`${name}/${view}`);
     return fragment ? `${open}${fragment}${close}` : whole;
   });

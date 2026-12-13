@@ -84,6 +84,15 @@ export function pageMeta(route: RouteMatch, b: CareerContentBundle, site: string
         image: { eyebrow: p.name, title: 'Patents', subtitle: `${count}, each linked to its public record on Google Patents.` },
       };
     }
+    case 'ask':
+      return {
+        title,
+        description: clip(`Ask an AI agent about the career of ${p.name}. Every answer comes from this site's content and links to its evidence.`),
+        canonical,
+        ogType: 'website',
+        imagePath,
+        image: { eyebrow: p.name, title: 'Ask about my career', subtitle: 'Answers from this site, with links to the evidence.' },
+      };
     case 'not-found':
       return {
         title,

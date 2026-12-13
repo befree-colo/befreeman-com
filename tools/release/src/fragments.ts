@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { DeploymentManifest } from '@befreeman/mfe-contract/manifest';
 import { REMOTE_REGISTRY, isRegisteredRemote } from '@befreeman/mfe-contract/registry';
-import { fragmentEnvelope, fragmentKeyFor, isSubPath, remoteAssetUrl, viewRoute } from '@befreeman/mfe-contract/render';
+import { fragmentEnvelope, fragmentKeyFor, isJsPolicy, isSubPath, isViewName, remoteAssetUrl, viewRoute } from '@befreeman/mfe-contract/render';
 import type { RenderEntry, ViewName } from '@befreeman/mfe-contract/render';
 import { ReleaseError } from './errors';
 import type { ArtifactStore, Stores } from './stores';
@@ -30,8 +30,13 @@ async function loadEntry(stores: Stores, name: string, version: string, dir: str
   if (!mod.default || typeof mod.default.render !== 'function' || !mod.default.views) {
     throw new Error('ssr/render.mjs does not export a RenderEntry as its default export');
   }
-  const { summary } = mod.default.views;
-  if (summary && summary.js !== 'never') throw new Error(`its summary view declares js "${summary.js}", but a summary must be "never"`);
+  for (const [view, spec] of Object.entries(mod.default.views) as [string, { js?: string } | undefined][]) {
+    if (!isViewName(view)) throw new Error(`it declares an unknown view "${view}"`);
+    const js = spec?.js;
+    if (!isJsPolicy(js)) throw new Error(`its ${view} view declares an unknown js policy "${js}"`);
+    if (view === 'summary' && js !== 'never') throw new Error(`its summary view declares js "${js}", but a summary must be "never"`);
+    if (js === 'interaction' && view !== 'panel') throw new Error(`its ${view} view declares js "interaction", which only a panel view may`);
+  }
   return mod.default;
 }
 

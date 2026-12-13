@@ -20,6 +20,7 @@ const HOST = 'befreeman.internal';
 const ROOT = 'bf-achievements-root';
 
 async function renderView(view: ViewName, { content, route }: RenderInput<CareerContentBundle>): Promise<string> {
+  if (view === 'panel') throw new Error('the achievements remote has no panel view');
   // Angular reports a template error and still returns the half-rendered page. Collect errors and fail instead,
   // so a release never stores broken markup.
   const errors: unknown[] = [];

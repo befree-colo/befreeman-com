@@ -13,12 +13,13 @@ import type { Stores } from './stores';
 
 describe('planDeploy', () => {
   it('first deploy / --all / unknown base: everything, in promotion order', () => {
-    expect(planDeploy(null)).toEqual(['ui', 'achievements', 'timeline', 'skills', 'patents', 'content']);
+    expect(planDeploy(null)).toEqual(['ui', 'achievements', 'timeline', 'skills', 'patents', 'agent', 'content']);
   });
 
   it('timeline-only change: only the timeline', () => {
     expect(planDeploy(['remote-timeline'])).toEqual(['timeline']);
     expect(planDeploy(['remote-patents'])).toEqual(['patents']);
+    expect(planDeploy(['remote-agent'])).toEqual(['agent']);
   });
 
   it('shared library change: every dependent part Nx reports, nothing else', () => {
@@ -63,7 +64,7 @@ const MINIMAL_RENDER_MJS = `export default { views: { page: { js: 'visible' } },
 /** Fake build output for `sha`: every part's dist, and a content bundle whose version is `contentVersion`. */
 async function fakeDists(sha: string, contentVersion: string) {
   const root = join(tmp, sha);
-  for (const part of ['ui', 'achievements', 'timeline', 'skills', 'patents']) {
+  for (const part of ['ui', 'achievements', 'timeline', 'skills', 'patents', 'agent']) {
     await mkdir(join(root, part), { recursive: true });
     await writeFile(join(root, part, part === 'ui' ? 'ui.js' : 'remoteEntry.js'), `/* ${part} ${sha} */`);
     if (part !== 'ui') {
@@ -314,7 +315,7 @@ describe('deploy makes one confirmed manifest update', () => {
         { name: 'achievements', version: '1.0.0-bbbbbbb' },
         { name: 'timeline', version: '1.0.0-bbbbbbb' },
       ],
-      ['achievements', 'timeline', 'skills', 'patents'],
+      ['achievements', 'timeline', 'skills', 'patents', 'agent'],
     );
     expect(put.mock.calls.filter(([key]) => key === LIVE)).toHaveLength(1);
     expect((await staging.manifests.list(HISTORY)).length).toBe(historyBefore + 1);

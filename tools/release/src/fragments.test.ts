@@ -293,6 +293,41 @@ describe('a summary that asks for JavaScript', () => {
   });
 });
 
+describe('views and JavaScript policies', () => {
+  it('refuses a summary declared interaction', async () => {
+    await bootstrap();
+    const before = await stores.manifests.get(LIVE);
+    const eager = await build({ 'ssr/render.mjs': RENDER_MJS.replace("js: 'never'", "js: 'interaction'"), 'styles.css': '' });
+    await expect(publish(stores, 'patents', '1.1.0-b', eager)).rejects.toThrow(/patents@1\.1\.0-b .*summary view declares js "interaction"/);
+    expect(await stores.manifests.get(LIVE)).toBe(before);
+  });
+
+  it('refuses interaction on a view other than panel, and unknown views or policies', async () => {
+    await bootstrap();
+    const page = await build({ 'ssr/render.mjs': RENDER_MJS.replace("js: 'visible'", "js: 'interaction'"), 'styles.css': '' });
+    await expect(publish(stores, 'patents', '1.1.0-b', page)).rejects.toThrow(/page view declares js "interaction", which only a panel view may/);
+    const odd = await build({ 'ssr/render.mjs': RENDER_MJS.replace("page: { js: 'visible' }", "sidebar: { js: 'load' }"), 'styles.css': '' });
+    await expect(publish(stores, 'patents', '1.1.0-c', odd)).rejects.toThrow(/unknown view "sidebar"/);
+    const lazy = await build({ 'ssr/render.mjs': RENDER_MJS.replace("js: 'visible'", "js: 'idle'"), 'styles.css': '' });
+    await expect(publish(stores, 'patents', '1.1.0-d', lazy)).rejects.toThrow(/unknown js policy "idle"/);
+  });
+
+  it('accepts an agent build with panel and page fragments', async () => {
+    await bootstrap();
+    const agent = await build({
+      'ssr/render.mjs': RENDER_MJS.replace("summary: { js: 'never' }, page: { js: 'visible' }", "panel: { js: 'interaction' }, page: { js: 'visible' }"),
+      'styles.css': 'p{}',
+    });
+    await publish(stores, 'agent', '1.0.0-a', agent);
+    await promote(stores, 'agent', '1.0.0-a', pass, t(2));
+    const panel = await fragment('fragments/agent/1.0.0-a/c1/panel.html');
+    expect(panel).toContain('data-view="panel" data-js="interaction"');
+    expect(panel).toContain('<p>panel:c1:/ask</p>');
+    expect(await fragment('fragments/agent/1.0.0-a/c1/page.html')).toContain('<p>page:c1:/ask</p>');
+    expect(await stores.artifacts.exists('fragments/agent/1.0.0-a/c1/summary.html')).toBe(false);
+  });
+});
+
 describe('manifest swaps', () => {
   it('a content release re-renders every live remote before the manifest changes', async () => {
     await bootstrap();

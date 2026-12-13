@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DeploymentManifest } from './manifest';
 import { parseManifest } from './manifest';
-import { fillSlotsText, fragmentEnvelope, fragmentKey, fragmentKeyFor, fragmentUrl, isSubPath, parseSlotsMeta, remoteAssetUrl, stylesheetPreloads } from './render';
+import { fillSlotsText, fragmentEnvelope, fragmentKey, fragmentKeyFor, fragmentUrl, isJsPolicy, isSubPath, isViewName, parseSlotsMeta, remoteAssetUrl, stylesheetPreloads } from './render';
 
 const live: DeploymentManifest = parseManifest({
   v: 1,
@@ -98,6 +98,19 @@ describe('page slot helpers', () => {
     const f = '<link rel="stylesheet" href="/a.css"><link rel="stylesheet" href="/b.css">';
     expect(stylesheetPreloads([f, '<link rel="stylesheet" href="/a.css">'])).toBe(
       '<link rel="preload" href="/a.css" as="style"><link rel="preload" href="/b.css" as="style">',
+    );
+  });
+
+  it('know the panel view and the interaction policy', () => {
+    expect(isViewName('panel')).toBe(true);
+    expect(isJsPolicy('interaction')).toBe(true);
+    expect(isJsPolicy('hover')).toBe(false);
+    expect(parseSlotsMeta('<meta name="bf-slots" content="timeline:page,agent:panel,agent:panel/x">')).toEqual([
+      { name: 'timeline', view: 'page', subPath: '' },
+      { name: 'agent', view: 'panel', subPath: '' },
+    ]);
+    expect(fillSlotsText('<head></head><div class="bf-slot" data-slot="agent" data-view="panel"></div>', new Map([['agent/panel', '<a>ask</a>']]))).toBe(
+      '<head></head><div class="bf-slot" data-slot="agent" data-view="panel"><a>ask</a></div>',
     );
   });
 

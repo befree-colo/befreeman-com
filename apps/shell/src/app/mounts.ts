@@ -46,6 +46,7 @@ const LABELS: Record<string, string> = {
   timeline: 'timeline',
   skills: 'skills radar',
   patents: 'patents',
+  agent: 'career agent',
 };
 
 const SECTION_NAMES: Record<RemoteName, string> = {
@@ -53,6 +54,7 @@ const SECTION_NAMES: Record<RemoteName, string> = {
   timeline: 'Timeline',
   skills: 'Skills',
   patents: 'Patents',
+  agent: 'Career agent',
 };
 
 interface Active {

@@ -6,7 +6,7 @@ import { z } from './zod';
  */
 export const CONTRACT_VERSION = 1 as const;
 
-export const entityTypeSchema = z.enum(['profile', 'role', 'achievement', 'caseStudy', 'skill']);
+export const entityTypeSchema = z.enum(['profile', 'role', 'achievement', 'caseStudy', 'skill', 'patent']);
 export type EntityType = z.infer<typeof entityTypeSchema>;
 
 export const themeSchema = z.enum(['light', 'dark']);

@@ -20,7 +20,12 @@
 <ol class="grid gap-6" data-testid="patents">
   {#each patents as p (p.id)}
     {@const role = p.role ? roles.get(p.role) : undefined}
-    <li id={p.id} data-entity-id={p.id} class="rounded-lg bg-surface-raised p-6 shadow-md ring-1 ring-border">
+    <li
+      id={p.id}
+      data-entity-id={p.id}
+      data-focused={view.focused === p.id ? 'true' : undefined}
+      class="scroll-mt-24 rounded-lg bg-surface-raised p-6 shadow-md {view.focused === p.id ? 'bf-focused ring-2 ring-accent' : 'ring-1 ring-border'}"
+    >
       <h2 class="font-display text-xl font-bold">
         <a href={patentUrl(p.number)} target="_blank" rel="noopener noreferrer"
           >{p.title}<span class="sr-only">{' (opens Google Patents in a new tab)'}</span></a

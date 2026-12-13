@@ -32,7 +32,7 @@ describe('renderPage', () => {
   it('each achievement page declares its own fragment and carries no shell copy of the achievement', () => {
     for (const a of b.achievements) {
       const { html, meta } = renderPage(template, `/achievements/${a.id}`, b, SITE);
-      expect(head(html)).toContain(`<meta name="bf-slots" content="achievements:page/${a.id}">`);
+      expect(head(html)).toContain(`<meta name="bf-slots" content="achievements:page/${a.id},agent:panel">`);
       const body = html.slice(html.indexOf('<body'));
       expect(body).toContain('data-slot="achievements" data-view="page"></div>');
       expect(body).not.toContain(esc(a.title));
@@ -58,7 +58,7 @@ describe('renderPage', () => {
     const body = html.slice(html.indexOf('<body'));
     for (const p of b.patents) expect(body).not.toContain(esc(p.title));
     expect(body).toContain('data-slot="patents" data-view="page"></div>');
-    expect(head(html)).toContain('<meta name="bf-slots" content="patents:page">');
+    expect(head(html)).toContain('<meta name="bf-slots" content="patents:page,agent:panel">');
     expect(html).toContain('data-route-path="/patents"');
     expect(html).toContain(`<title>Patents · ${esc(b.profile.name)}</title>`);
     expect(html).toContain('<link rel="canonical" href="https://befreeman.com/patents"');
@@ -66,13 +66,28 @@ describe('renderPage', () => {
     expect(meta.imagePath).toBe('/og/patents.png');
   });
 
-  it('declares each page\'s remote-rendered slots; pages without one declare none', () => {
+  it('declares each page\'s remote-rendered slots, ending with the site-wide agent panel', () => {
     const slots = (path: string) => head(renderPage(template, path, b, SITE).html);
-    expect(slots('/')).toContain('<meta name="bf-slots" content="achievements:summary,timeline:summary,skills:summary,patents:summary">');
-    expect(slots('/timeline')).toContain('<meta name="bf-slots" content="timeline:page">');
-    expect(slots('/skills')).toContain('<meta name="bf-slots" content="skills:page">');
-    expect(slots('/achievements')).toContain('<meta name="bf-slots" content="achievements:page">');
-    expect(renderPage(template, '/404', b, SITE).html).not.toContain('bf-slots');
+    expect(slots('/')).toContain('<meta name="bf-slots" content="achievements:summary,timeline:summary,skills:summary,patents:summary,agent:panel">');
+    expect(slots('/timeline')).toContain('<meta name="bf-slots" content="timeline:page,agent:panel">');
+    expect(slots('/skills')).toContain('<meta name="bf-slots" content="skills:page,agent:panel">');
+    expect(slots('/achievements')).toContain('<meta name="bf-slots" content="achievements:page,agent:panel">');
+    expect(slots('/ask')).toContain('<meta name="bf-slots" content="agent:page,agent:panel">');
+    expect(slots('/404')).toContain('<meta name="bf-slots" content="agent:panel">');
+  });
+
+  it.each(['/', 'an achievement', '/skills', '/ask', '/404'])('%s has exactly one agent panel slot, after <main>', (path) => {
+    const { html } = renderPage(template, path === 'an achievement' ? `/achievements/${b.achievements[0]!.id}` : path, b, SITE);
+    const panel = '<div class="bf-slot" data-slot="agent" data-view="panel"></div>';
+    expect(html.split(panel)).toHaveLength(2);
+    expect(html.indexOf(panel)).toBeGreaterThan(html.indexOf('</main>'));
+  });
+
+  it('the /ask page is an empty agent page slot with its own metadata', () => {
+    const { html, meta } = renderPage(template, '/ask', b, SITE);
+    expect(html.slice(html.indexOf('<main'), html.indexOf('</main>'))).toContain('data-slot="agent" data-view="page"></div>');
+    expect(html).toContain(`<title>Ask about my career · ${esc(b.profile.name)}</title>`);
+    expect(meta.imagePath).toBe('/og/ask.png');
   });
 
   it.each([

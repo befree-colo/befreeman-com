@@ -2,10 +2,10 @@
 
 ## 1. Contract: the `agent` remote, `panel` view, `interaction` policy and `patent` entity
 
-- [ ] 1.1 In `libs/mfe-contract`, add `panel` to `VIEW_NAMES`, `interaction` to `JS_POLICIES`, `patent` to `entityTypeSchema`, an optional `activated` flag to the mount context, and `agent` to `REMOTE_REGISTRY` (`bf_agent`, React, `dist/apps/remote-agent`, page `/ask`). Verify: `pnpm nx test mfe-contract` covers the new values, and `isViewName('panel')` and `isJsPolicy('interaction')` are true.
-- [ ] 1.2 In `libs/page-templates`, give `agent` the `/ask` prefix and add the site-wide `agent:panel` slot to every route's slots, including the not-found page, after `<main>`. Keep `agent` out of `HOME_REMOTES`. Verify: `templates.test.ts` asserts exactly one panel slot on `/`, `/achievements/<id>`, `/skills`, `/ask` and the not-found page.
-- [ ] 1.3 Make the release tool accept `panel` and `interaction`: a `summary` still has to be `never`, and `interaction` is allowed only on `panel`. Add `agent` to `PROJECT_ARTIFACTS`. Verify: new `release.test.ts` cases refuse a `summary` declared `interaction` and accept an agent build with `panel` and `page` fragments.
-- [ ] 1.4 Give the patents remote an `entity:focus` handler that highlights and scrolls to the patent. Verify: a `remote-patents` unit test publishes `entity:focus` for a patent and sees its highlight class and `scrollIntoView` call.
+- [x] 1.1 In `libs/mfe-contract`, add `panel` to `VIEW_NAMES`, `interaction` to `JS_POLICIES`, `patent` to `entityTypeSchema`, an optional `activated` flag to the mount context, and `agent` to `REMOTE_REGISTRY` (`bf_agent`, React, `dist/apps/remote-agent`, page `/ask`). Verify: `pnpm nx test mfe-contract` covers the new values, and `isViewName('panel')` and `isJsPolicy('interaction')` are true.
+- [x] 1.2 In `libs/page-templates`, give `agent` the `/ask` prefix and add the site-wide `agent:panel` slot to every route's slots, including the not-found page, after `<main>`. Keep `agent` out of `HOME_REMOTES`. Verify: `templates.test.ts` asserts exactly one panel slot on `/`, `/achievements/<id>`, `/skills`, `/ask` and the not-found page.
+- [x] 1.3 Make the release tool accept `panel` and `interaction`: a `summary` still has to be `never`, and `interaction` is allowed only on `panel`. Add `agent` to `PROJECT_ARTIFACTS`. Verify: new `release.test.ts` cases refuse a `summary` declared `interaction` and accept an agent build with `panel` and `page` fragments.
+- [x] 1.4 Give the patents remote an `entity:focus` handler that highlights and scrolls to the patent. Verify: a `remote-patents` unit test publishes `entity:focus` for a patent and sees its highlight class and `scrollIntoView` call.
 
 ## 2. Agent core (`libs/agent-core`)
 

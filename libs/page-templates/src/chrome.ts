@@ -51,6 +51,7 @@ const SECTION_TITLES: Record<Exclude<RouteMatch['kind'], 'home'>, string> = {
   timeline: 'Career timeline',
   skills: 'Skills',
   patents: 'Patents',
+  ask: 'Ask about my career',
   'not-found': 'Page not found',
 };
 
