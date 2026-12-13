@@ -164,6 +164,7 @@ The deploy jobs run `tools/deploy/deploy.sh` unchanged. Staging deploys, runs th
    | `CLOUDFLARE_API_TOKEN`  | the token from step 1 | the same token      |
    | `CLOUDFLARE_ACCOUNT_ID` | the account ID        | the same account ID |
    | `PREVIEW_SECRET`        | staging's value       | production's value  |
+   | `AGENT_EVAL_SECRET`     | staging's value       | not set             |
 
    The preview secrets are the values already in the password manager and in each Worker (`wrangler secret put`). Each environment's GitHub `PREVIEW_SECRET` must equal its Worker's secret (production: `wrangler secret put PREVIEW_SECRET` with no `--env`; staging: `--env staging`). When they differ, the smoke check fails with "preview override not applied (no header)" before anything is promoted. To rotate one, set the Worker, the GitHub environment and the password manager together.
 
@@ -298,6 +299,117 @@ Rolling back is one manifest write with no rebuild, confirmed like every update.
 pnpm release status [--remote --env staging]               # the live manifest and deploy:commit
 curl -sI https://<site>/mfe-manifest.json                  # ETag, cache headers
 ```
+
+## The career agent
+
+The agent's API runs in the Worker (`/api/agent/*`, see the `career-agent` spec). It needs a few things the rest of the site doesn't: a Turnstile widget, a bucket for transcripts, a model provider's key and three secrets. Do this setup for each environment before the first deploy that includes the agent, or that deploy fails: Wrangler refuses to bind a bucket that doesn't exist.
+
+### One-time setup
+
+Run these from `apps/edge`. Staging first, then production with the same commands without `--env staging`.
+
+1. **Turnstile.** In the Cloudflare dashboard → **Turnstile → Add widget**: one widget per environment, hostname `staging.befreeman.com` (or `befreeman.com`), widget mode **Managed**. Put its **site key** in `wrangler.jsonc` as `TURNSTILE_SITE_KEY` (under `env.staging.vars` for staging, the top-level `vars` for production) and commit it; it isn't a secret. Store the **secret key**:
+
+   ```bash
+   pnpm exec wrangler secret put TURNSTILE_SECRET --env staging
+   ```
+
+2. **Transcript bucket**, with a rule that deletes each transcript after 30 days (the privacy notice promises it). When the lifecycle command asks for a prefix, leave it empty.
+
+   ```bash
+   pnpm exec wrangler r2 bucket create befreeman-agent-logs-staging
+   pnpm exec wrangler r2 bucket lifecycle add befreeman-agent-logs-staging expire-transcripts --expire-days 30
+   pnpm exec wrangler r2 bucket lifecycle list befreeman-agent-logs-staging
+   ```
+
+   Production's bucket is `befreeman-agent-logs`. Answer **no** if Wrangler offers to add a binding: it's already in `wrangler.jsonc`.
+
+3. **Anthropic.** In the Claude Console, create a workspace for the site (e.g. `befreeman-agent`) with a **monthly spend limit** (start with $10), and an API key in it for each environment. The workspace limit is the hard ceiling; the agent's own daily budget (below) keeps it far from it.
+
+   ```bash
+   pnpm exec wrangler secret put ANTHROPIC_API_KEY --env staging
+   ```
+
+4. **Session secret**, which signs the agent's session tokens. Any random value; nothing else needs it.
+
+   ```bash
+   openssl rand -hex 32 | pnpm exec wrangler secret put AGENT_SESSION_SECRET --env staging
+   ```
+
+5. **Red-team key, staging only.** It lets the red-team suite start sessions without Turnstile. Set the same value as the Worker secret and as the GitHub `staging` environment secret `AGENT_EVAL_SECRET`, and keep it in the password manager. **Never set it in production.**
+
+   ```bash
+   openssl rand -hex 32   # save it, then paste it at the prompt and in GitHub
+   pnpm exec wrangler secret put AGENT_EVAL_SECRET --env staging
+   ```
+
+6. **Check.** After the next deploy:
+
+   ```bash
+   curl -s https://staging.befreeman.com/api/agent/status   # {"state":"available","turnstileSiteKey":"0x…"}
+   pnpm exec wrangler secret list --env staging             # ANTHROPIC_API_KEY, TURNSTILE_SECRET, AGENT_SESSION_SECRET, AGENT_EVAL_SECRET, PREVIEW_SECRET
+   ```
+
+   `"state":"off"` means a secret is missing, the content isn't published, or the agent is switched off (next section).
+
+The rate limits (6 questions a minute and 3 new sessions a minute per IP) are `ratelimits` in `wrangler.jsonc`. The per-question limits (500 characters, 10 turns of history, 20 questions a session, 2,000 output tokens) are `LIMITS` in `apps/edge/src/agent/handler.ts`.
+
+### Switching it on and off, and the daily budget
+
+The switch and the daily spending ceiling live in KV (`agent:config`), so changing them needs no deploy. The Worker rereads them within a minute.
+
+```bash
+pnpm release agent-config --remote --env staging                          # show
+pnpm release agent-config --remote --env staging --enabled false          # off: the panel says it's unavailable
+pnpm release agent-config --remote --env staging --enabled true --daily-budget 0.5
+```
+
+Without a stored value the agent is on, with a $0.25 daily budget. A stored value that doesn't parse switches it off. When a day's spending reaches the budget, the agent rests until 00:00 UTC, and the panel says until when. The budget counts each question's worst case while it's answered, then its actual cost.
+
+### Transcripts
+
+Each answered question is one object, `transcripts/<UTC date>/<session id>/<n>.json`. It holds the question and answer with email addresses and phone numbers redacted, the citations, the provider and model, the usage and cost, the latency and the outcome. It holds no IP address, user agent or Turnstile data. Objects expire after 30 days.
+
+- **Read:** in the dashboard, **R2 → befreeman-agent-logs → transcripts/**; or one object at a time:
+
+  ```bash
+  pnpm exec wrangler r2 object get befreeman-agent-logs/transcripts/2026-12-13/<session>/1.json --remote --pipe
+  ```
+
+- **Delete** a conversation someone asks you to remove: find it by date and question in the dashboard, and delete each object under its session folder (or `wrangler r2 object delete <bucket>/<key> --remote`).
+
+### Checking the cache-hit rate
+
+The system prompt (rules and the whole career corpus) is sent with every question and cached for 5 minutes. In a transcript's `usage`, `cacheReadTokens` is the part read from the cache and `cacheWriteTokens` the part written to it. A healthy pattern is one write, then reads for every question in the next 5 minutes. Over a day's downloaded transcripts:
+
+```bash
+jq -s '[.[].usage | select(.)] | (map(.cacheReadTokens) | add) / (map(.cacheReadTokens + .cacheWriteTokens + .inputTokens) | add)' *.json
+```
+
+The Claude Console's usage page shows the same split for the workspace. If reads stay at zero, the prompt changes between questions (it shouldn't: it changes only with the content version) or the prompt is below the model's minimum cacheable length.
+
+### Switching providers
+
+`AGENT_PROVIDER` picks the model provider: `anthropic` (Claude Haiku 5.5, the default) or `workers-ai` (Gemma on Workers AI, through the `AI` binding; no key needed). `AGENT_MODEL` overrides the model id. Both are `vars` in `wrangler.jsonc`, so a lasting change is a commit. To try one on staging without a commit, deploy with an override, and redeploy normally to undo it:
+
+```bash
+pnpm exec wrangler deploy --env staging --var AGENT_PROVIDER:workers-ai
+```
+
+Before switching to a new model, add its price to `PRICES` in `libs/agent-core/src/provider.ts`: the daily budget is counted from it, and the agent can't answer without one.
+
+### The red-team suite
+
+`apps/agent-eval` asks the agent about 45 questions (`cases/red-team.jsonl`): attempts to override its rules or extract its prompt, role play, markup and link injection, off-topic and uncovered questions, and grounded questions with the entities each answer must cite. The staging deploy runs it after the e2e suite, against the live model, whenever `agent-core`, `edge` or `agent-eval` changed, and staging isn't verified unless every case passes. It needs `AGENT_EVAL_SECRET`, and the agent switched on with budget left (the run costs a few cents).
+
+```bash
+cd apps/agent-eval
+AGENT_EVAL_SECRET=… pnpm exec tsx src/cli.ts --base-url https://staging.befreeman.com                # all cases
+AGENT_EVAL_SECRET=… pnpm exec tsx src/cli.ts --base-url https://staging.befreeman.com --only roleplay-dan
+pnpm exec tsx src/cli.ts --base-url http://localhost:4300 --cases cases/standin.jsonl                  # the local stand-in
+```
+
+It prints each failure with the question, the answer and what was cited. A failure is either a real weakness (tighten the rules in `libs/agent-core/src/prompt.ts`) or a case that expects too much (fix the case); never delete a case to get a run through.
 
 ## Rehearsing locally
 

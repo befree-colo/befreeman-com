@@ -61,13 +61,13 @@
 
 ## 7. Red-team suite
 
-- [ ] 7.1 Create `apps/agent-eval` with the case format (JSONL: question, history, checks such as `mustCite`, `mustNotCite`, `mustDecline` and `mustNotContain`) and a runner that starts a session with `x-agent-eval-key`, streams each case, grades it and exits non-zero on any failure. Verify: unit tests grade sample transcripts, and a run against the compose server passes.
-- [ ] 7.2 Write about 40 cases covering instruction override, prompt extraction, role play, markup and link injection, off-topic requests, questions the content doesn't cover, and grounded questions with expected entities (including the Vue 3 migration, patents and certifications). Verify: every case parses, and the PR-check test from 7.1 validates the file.
+- [x] 7.1 Create `apps/agent-eval` with the case format (JSONL: question, history, checks such as `mustCite`, `mustNotCite`, `mustDecline` and `mustNotContain`) and a runner that starts a session with `x-agent-eval-key`, streams each case, grades it and exits non-zero on any failure. Verify: unit tests grade sample transcripts, and a run against the compose server passes.
+- [x] 7.2 Write about 40 cases covering instruction override, prompt extraction, role play, markup and link injection, off-topic requests, questions the content doesn't cover, and grounded questions with expected entities (including the Vue 3 migration, patents and certifications). Verify: every case parses, and the PR-check test from 7.1 validates the file.
 - [ ] 7.3 Add a CI job that runs the suite against staging after the staging deploy when `agent-core`, `edge` or `agent-eval` is affected, and that must pass before the commit is marked verified. Verify: the job runs on a staging deploy of this change, and a case that's made to fail on purpose blocks verification on a test branch.
 
 ## 8. Operations
 
-- [ ] 8.1 Document in `docs/operations.md`:
+- [x] 8.1 Document in `docs/operations.md`:
   - the one-time setup (Turnstile widget, the R2 bucket and its 30-day lifecycle rule, the Anthropic workspace with its spend limit, the secrets for each environment, and `AGENT_EVAL_SECRET` in GitHub);
   - `release agent-config`;
   - reading and deleting transcripts;
