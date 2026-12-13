@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, loadBundle, test, waitForShell } from './fixtures';
+import { SECTION_SLOTS, expect, loadBundle, test, waitForShell } from './fixtures';
 
 const bundle = loadBundle();
 const PAGES = ['/', '/achievements', `/achievements/${bundle.achievements[0]!.id}`, '/timeline', '/skills', '/patents', '/not-a-page'];
@@ -7,7 +7,7 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 async function settle(page: import('@playwright/test').Page) {
   await waitForShell(page);
-  for (const slot of await page.locator('[data-slot]').all()) {
+  for (const slot of await page.locator(SECTION_SLOTS).all()) {
     await slot.scrollIntoViewIfNeeded();
     await expect(slot).toHaveAttribute('data-remote-state', /mounted|summary|failed/, { timeout: 15_000 });
   }

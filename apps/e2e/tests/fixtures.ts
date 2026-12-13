@@ -57,12 +57,15 @@ export async function trackLayoutShift(page: import('@playwright/test').Page): P
 }
 export const layoutShift = (page: import('@playwright/test').Page) => page.evaluate(() => (window as unknown as { __cls: number }).__cls);
 
+/** Every section slot: the site-wide agent panel takes no space, and loads only when used. */
+export const SECTION_SLOTS = '[data-slot]:not([data-view="panel"])';
+
 /**
- * Scroll every remote slot into view (they mount lazily) and wait until each is mounted,
+ * Scroll every section slot into view (they mount lazily) and wait until each is mounted,
  * or showing its summary (a remote-rendered view that loads no JavaScript).
  */
 export async function waitForRemotes(page: import('@playwright/test').Page): Promise<void> {
-  const slots = await page.locator('[data-slot]').all();
+  const slots = await page.locator(SECTION_SLOTS).all();
   for (const slot of slots) {
     await slot.scrollIntoViewIfNeeded();
     await expect(slot).toHaveAttribute('data-remote-state', /^(mounted|summary)$/, { timeout: 15_000 });

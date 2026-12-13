@@ -119,6 +119,9 @@ importers:
 
   apps/e2e:
     dependencies:
+      '@befreeman/agent-core':
+        specifier: workspace:*
+        version: link:../../libs/agent-core
       '@befreeman/content':
         specifier: workspace:*
         version: link:../../libs/content

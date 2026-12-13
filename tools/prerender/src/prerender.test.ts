@@ -78,7 +78,8 @@ describe('renderPage', () => {
 
   it.each(['/', 'an achievement', '/skills', '/ask', '/404'])('%s has exactly one agent panel slot, after <main>', (path) => {
     const { html } = renderPage(template, path === 'an achievement' ? `/achievements/${b.achievements[0]!.id}` : path, b, SITE);
-    const panel = '<div class="bf-slot" data-slot="agent" data-view="panel"></div>';
+    // Hidden on /ask, the agent's own page.
+    const panel = `<div class="bf-slot" data-slot="agent" data-view="panel"${path === '/ask' ? ' hidden' : ''}></div>`;
     expect(html.split(panel)).toHaveLength(2);
     expect(html.indexOf(panel)).toBeGreaterThan(html.indexOf('</main>'));
   });

@@ -9,7 +9,10 @@
  * `ssr/render.mjs` (version `local` only) and filled into pre-rendered pages the way
  * the Worker does, using the shared `fillSlotsText`.
  *
+ * The agent API (`/api/agent/*`) is a stand-in with a fake model: see `agent-standin.ts`.
+ *
  * Env:
+ *   BF_AGENT_STATE       the agent's simulated state (available, off, resting, rate-limited, error)
  *   BF_REMOTE_OVERRIDES  JSON object merged into manifest.remotes (e.g. point a remote at a missing entry,
  *                        or at a version other than `local`, which has no fragments)
  */
@@ -20,16 +23,20 @@ import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { REMOTE_REGISTRY } from '@befreeman/mfe-contract/registry';
-import { fillSlotsText, fragmentEnvelope, isViewName, parseSlotsMeta, remoteAssetUrl, viewRoute } from '@befreeman/mfe-contract/render';
+import { fillSlotsText, fragmentEnvelope, isViewName, parseSlotsMeta, remoteAssetUrl, viewRoute, viewStyles } from '@befreeman/mfe-contract/render';
 import type { RenderEntry, ViewName } from '@befreeman/mfe-contract/render';
+import type { CareerContentBundle } from '@befreeman/content';
+import { handleAgent } from './agent-standin';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const DIST = join(ROOT, 'dist');
 const PORT = Number(process.env['PORT'] ?? 4300);
 
+/** The Worker's policy: same-origin, except Turnstile, the agent's human check. */
 export const CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' https://challenges.cloudflare.com",
+  'frame-src https://challenges.cloudflare.com',
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
@@ -79,6 +86,12 @@ function localManifest() {
   };
 }
 
+/** The live content bundle, as the agent's corpus is built from it. */
+async function liveContent(): Promise<CareerContentBundle> {
+  const manifest = localManifest();
+  return JSON.parse(await readFile(join(DIST, 'libs/content', manifest.content.url.replace(/^\/content\//, '')), 'utf8')) as CareerContentBundle;
+}
+
 const entries = new Map<string, Promise<RenderEntry | null>>();
 const fragments = new Map<string, Promise<string | null>>();
 
@@ -112,7 +125,7 @@ function renderFragment(name: string, version: string, contentVersion: string, v
       if (subPath && !entry.subPaths?.(content).includes(subPath)) return null;
       const page = name in REMOTES ? REMOTES[name as keyof typeof REMOTES].page : '/';
       const html = await entry.render(view, { content, route: viewRoute(page, view, subPath) });
-      return fragmentEnvelope({ name, version, view, js: spec.js, styles: entry.styles.map((s) => remoteAssetUrl(name, version, s)), html });
+      return fragmentEnvelope({ name, version, view, js: spec.js, styles: viewStyles(entry, view).map((s) => remoteAssetUrl(name, version, s)), html });
     })();
     fragments.set(key, out);
   }
@@ -191,6 +204,7 @@ export async function handle(req: IncomingMessage, res: ServerResponse): Promise
       res.writeHead(200, { 'content-type': TYPES['.json'] ?? 'application/json', 'cache-control': 'no-cache', 'content-security-policy': CSP });
       return void res.end(JSON.stringify(localManifest()));
     }
+    if (await handleAgent(req, res, path, liveContent)) return;
     let m = /^\/remotes\/([a-z-]+)\/([^/]+)\/(.+)$/.exec(path);
     if (m) {
       const r = REMOTES[m[1] as keyof typeof REMOTES];
@@ -206,7 +220,7 @@ export async function handle(req: IncomingMessage, res: ServerResponse): Promise
       res.writeHead(404).end('ui asset not found');
       return;
     }
-    m = /^\/fragments\/([a-z][a-z0-9-]*)\/([^/]+)\/([^/]+)\/(summary|page)(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?\.html$/.exec(path);
+    m = /^\/fragments\/([a-z][a-z0-9-]*)\/([^/]+)\/([^/]+)\/(summary|page|panel)(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?\.html$/.exec(path);
     if (m) {
       const view = m[4];
       const html = isViewName(view) ? await renderFragment(m[1] ?? '', m[2] ?? '', m[3] ?? '', view, m[5]) : null;

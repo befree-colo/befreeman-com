@@ -12,10 +12,23 @@ export const LAUNCHER_LABEL = 'Ask about my career';
 const LAUNCHER_CLASS =
   'fixed bottom-4 right-4 z-30 inline-flex items-center gap-2 rounded-pill bg-accent px-5 py-3 font-display font-semibold text-accent-ink no-underline shadow-lg';
 
+/**
+ * The server-rendered launcher's whole stylesheet. The `panel` fragment is on every page, so it carries these few
+ * rules inline instead of linking this remote's stylesheet; once mounted, the remote adopts its own CSS. The values
+ * match `LAUNCHER_CLASS`, from the design system's variables the page defines.
+ */
+export const LAUNCHER_CSS =
+  '.bf-launcher{position:fixed;right:1rem;bottom:1rem;z-index:30;display:inline-flex;align-items:center;gap:.5rem;' +
+  'padding:.75rem 1.25rem;border-radius:var(--radius-pill,999px);background:var(--bf-accent);color:var(--bf-accent-ink);' +
+  'font-family:var(--font-display,inherit);font-weight:600;line-height:1.5;text-decoration:none;' +
+  'box-shadow:0 10px 15px -3px rgb(0 0 0/.1),0 4px 6px -4px rgb(0 0 0/.1)}' +
+  '.bf-launcher:focus-visible{outline:2px solid var(--bf-focus,currentColor);outline-offset:2px}' +
+  ":host([data-state='loading']) .bf-launcher{cursor:progress;opacity:.8}";
+
 /** The launcher as plain HTML: the `panel` view's server render, a link to `/ask` until the remote takes over. */
 export function LauncherLink() {
   return (
-    <a className={LAUNCHER_CLASS} href={ASK_PATH} data-agent-launcher>
+    <a className="bf-launcher" href={ASK_PATH} data-agent-launcher>
       <span aria-hidden="true">✦</span> {LAUNCHER_LABEL}
     </a>
   );

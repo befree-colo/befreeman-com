@@ -44,8 +44,9 @@ export function renderPage(template: string, path: string, b: CareerContentBundl
     .replace('<!--bf:footer-->', footer(b).__html)
     .replace('<!--bf:contact-links-->', contactLinks(b).__html)
     .replace('<!--bf:main-->', routeView(route, b).__html)
-    // The site-wide agent slot, after <main> on every page; the shell keeps it mounted across navigation.
-    .replace('<!--bf:panel-->', panelSlot().__html);
+    // The site-wide agent slot, after <main> on every page; the shell keeps it mounted across navigation. On the
+    // agent's own page it is hidden.
+    .replace('<!--bf:panel-->', panelSlot({ hidden: route.owner === 'agent' }).__html);
   // The shell keeps pre-rendered markup when data-route-path matches the URL.
   html = html.replace('<main id="main"', `<main id="main" data-route-path="${esc(route.path)}"`);
   return { html, meta };

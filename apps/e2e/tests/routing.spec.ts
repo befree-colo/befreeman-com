@@ -27,7 +27,7 @@ test.describe('shell routing', () => {
     await waitForShell(page);
     await expect(page.locator('[data-slot="achievements"]')).toHaveAttribute('data-remote-state', 'mounted');
     await expect(page.locator('[data-slot="achievements"] h1')).toHaveText(achievement.title);
-    await expect(page.locator('[data-slot]')).toHaveCount(1);
+    await expect(page.locator('main [data-slot]')).toHaveCount(1);
     expect(await events(page)).toContainEqual({
       name: 'route:changed',
       payload: { path: `/achievements/${achievement.id}`, subPath: achievement.id, owner: 'achievements' },
@@ -47,7 +47,7 @@ test.describe('shell routing', () => {
     const slot = page.locator('[data-slot="patents"]');
     await expect(slot).toHaveAttribute('data-remote-state', 'mounted');
     await expect(slot).toHaveAttribute('data-remote-framework', 'svelte');
-    await expect(page.locator('[data-slot]')).toHaveCount(1);
+    await expect(page.locator('main [data-slot]')).toHaveCount(1);
     // The live list (inside the remote's shadow root) shows every patent.
     await expect(slot.locator('[data-testid="patents"] > li')).toHaveCount(bundle.patents.length);
     expect(await page.evaluate(() => performance.getEntriesByType('navigation').length)).toBe(before); // no reload
@@ -59,7 +59,7 @@ test.describe('shell routing', () => {
     await page.goto('/skills');
     await waitForShell(page);
     const nav = page.getByRole('navigation', { name: 'Primary' });
-    const hosts = () => page.locator('.bf-remote-host');
+    const hosts = () => page.locator('main .bf-remote-host');
     await expect(page.locator('[data-slot="skills"]')).toHaveAttribute('data-remote-state', 'mounted');
 
     await nav.getByRole('link', { name: 'Patents' }).click();
@@ -90,7 +90,7 @@ test.describe('shell routing', () => {
         await page.evaluate(() => ({
           defined: !!customElements.get('bf-button'),
           // The server root ([data-ssr]) arrives with the page; a client root appears only once the remote mounts.
-          hosts: [...document.querySelectorAll('.bf-remote-host')].filter((h) => h.shadowRoot?.querySelector('.bf-remote-root:not([data-ssr])')).length,
+          hosts: [...document.querySelectorAll('main .bf-remote-host')].filter((h) => h.shadowRoot?.querySelector('.bf-remote-root:not([data-ssr])')).length,
         })),
       );
       if (samples.at(-1)!.hosts > 0) break;
@@ -116,7 +116,7 @@ test.describe('shell routing', () => {
     await waitForShell(page);
     await expect(page.locator('[data-slot="patents"]')).toHaveAttribute('data-remote-state', 'mounted');
     await page.waitForTimeout(500); // let any superseded navigation finish what it would do
-    await expect(page.locator('.bf-remote-host')).toHaveCount(1);
+    await expect(page.locator('main .bf-remote-host')).toHaveCount(1);
     expect(consoleErrors).toEqual([]);
   });
 

@@ -22,6 +22,11 @@ export type JsPolicy = (typeof JS_POLICIES)[number];
 
 export interface ViewSpec {
   js: JsPolicy;
+  /**
+   * Stylesheets this view links in place of the entry's `styles`; `[]` links none. For a view whose server markup
+   * needs far less than the remote (the agent's launcher, on every page), so pages don't pay for the rest.
+   */
+  styles?: string[];
 }
 
 export interface RenderInput<TContent = unknown> {
@@ -44,6 +49,11 @@ export interface RenderEntry<TContent = unknown> {
    * `page` fragment, rendered with `route.subPath` set. Omit it when the remote has a single page.
    */
   subPaths?(content: TContent): string[];
+}
+
+/** The stylesheets a view's fragment links, relative to the remote's versioned root. */
+export function viewStyles(entry: Pick<RenderEntry, 'views' | 'styles'>, view: ViewName): string[] {
+  return entry.views[view]?.styles ?? entry.styles;
 }
 
 /** The route a view is rendered for: `/` for a summary, else the remote's page or one of its sub-pages. */

@@ -38,9 +38,12 @@ function slot(name: RemoteName, view: ViewName = 'page'): SafeHtml {
 /**
  * The site-wide agent slot, the same on every page and placed after `<main>`. It holds no space: its fragment is a
  * fixed-position launcher. The shell keeps it outside the route root, so navigation never empties it.
+ * `hidden` on the agent's own page, `/ask`, where the page is the conversation and a launcher would link to itself.
  */
-export function panelSlot(): SafeHtml {
-  return html`<div class="bf-slot" data-slot="agent" data-view="panel"></div>`;
+export function panelSlot({ hidden = false }: { hidden?: boolean } = {}): SafeHtml {
+  return hidden
+    ? html`<div class="bf-slot" data-slot="agent" data-view="panel" hidden></div>`
+    : html`<div class="bf-slot" data-slot="agent" data-view="panel"></div>`;
 }
 
 /** The content the shell's own markup uses. Sections get theirs from their remote. */

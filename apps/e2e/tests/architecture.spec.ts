@@ -1,5 +1,5 @@
 import { HOME_REMOTES } from '@befreeman/page-templates';
-import { expect, test, waitForShell } from './fixtures';
+import { SECTION_SLOTS, expect, test, waitForShell } from './fixtures';
 
 interface Manifest {
   shell?: { version: string };
@@ -7,7 +7,7 @@ interface Manifest {
 }
 
 async function scrollThroughSlots(page: import('@playwright/test').Page) {
-  for (const slot of await page.locator('[data-slot]').all()) await slot.scrollIntoViewIfNeeded();
+  for (const slot of await page.locator(SECTION_SLOTS).all()) await slot.scrollIntoViewIfNeeded();
 }
 
 test.describe('architecture view', () => {

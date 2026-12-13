@@ -183,8 +183,20 @@ export function Conversation({ store, bus, autoFocus = false, inputRef }: Conver
   const ids = { field: useId(), count: useId(), notice: useId() };
   const reduced = prefersReducedMotion();
 
+  // On the first activation the shell keeps the remote hidden until it swaps out the server's launcher, and a
+  // hidden field can't take focus: focus it again once it is laid out.
   useEffect(() => {
-    if (autoFocus) field.current?.focus();
+    const el = field.current;
+    if (!autoFocus || !el) return;
+    el.focus();
+    if ((el.getRootNode() as Document | ShadowRoot).activeElement === el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (!el.getClientRects().length) return;
+      observer.disconnect();
+      el.focus();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [autoFocus, field]);
 
   // Announce each answer once, when it is complete (the streaming text itself is not live).

@@ -19,6 +19,7 @@
             "remote-timeline",
             "remote-skills",
             "remote-patents",
+            "remote-agent",
             "ui-components"
           ],
           "target": "build"
@@ -44,6 +45,7 @@
             "remote-timeline",
             "remote-skills",
             "remote-patents",
+            "remote-agent",
             "ui-components"
           ],
           "target": "build"
@@ -68,6 +70,7 @@
             "remote-timeline",
             "remote-skills",
             "remote-patents",
+            "remote-agent",
             "ui-components"
           ],
           "target": "build"

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { DeploymentManifest } from '@befreeman/mfe-contract/manifest';
 import { REMOTE_REGISTRY, isRegisteredRemote } from '@befreeman/mfe-contract/registry';
-import { fragmentEnvelope, fragmentKeyFor, isJsPolicy, isSubPath, isViewName, remoteAssetUrl, viewRoute } from '@befreeman/mfe-contract/render';
+import { fragmentEnvelope, fragmentKeyFor, isJsPolicy, isSubPath, isViewName, remoteAssetUrl, viewRoute, viewStyles } from '@befreeman/mfe-contract/render';
 import type { RenderEntry, ViewName } from '@befreeman/mfe-contract/render';
 import { ReleaseError } from './errors';
 import type { ArtifactStore, Stores } from './stores';
@@ -30,12 +30,16 @@ async function loadEntry(stores: Stores, name: string, version: string, dir: str
   if (!mod.default || typeof mod.default.render !== 'function' || !mod.default.views) {
     throw new Error('ssr/render.mjs does not export a RenderEntry as its default export');
   }
-  for (const [view, spec] of Object.entries(mod.default.views) as [string, { js?: string } | undefined][]) {
+  for (const [view, spec] of Object.entries(mod.default.views) as [string, { js?: string; styles?: unknown } | undefined][]) {
     if (!isViewName(view)) throw new Error(`it declares an unknown view "${view}"`);
     const js = spec?.js;
     if (!isJsPolicy(js)) throw new Error(`its ${view} view declares an unknown js policy "${js}"`);
     if (view === 'summary' && js !== 'never') throw new Error(`its summary view declares js "${js}", but a summary must be "never"`);
     if (js === 'interaction' && view !== 'panel') throw new Error(`its ${view} view declares js "interaction", which only a panel view may`);
+    const styles = spec?.styles;
+    if (styles !== undefined && !(Array.isArray(styles) && styles.every((s) => typeof s === 'string'))) {
+      throw new Error(`its ${view} view declares styles that are not a list of stylesheet paths`);
+    }
   }
   return mod.default;
 }
@@ -144,7 +148,7 @@ export async function ensureFragments(stores: Stores, manifest: DeploymentManife
         content ??= await readContent(stores, manifest);
         const page = isRegisteredRemote(name) ? REMOTE_REGISTRY[name].page : '/';
         const html = await entry.render(view, { content, route: viewRoute(page, view, subPath) });
-        const styles = entry.styles.map((s) => remoteAssetUrl(name, version, s));
+        const styles = viewStyles(entry, view).map((s) => remoteAssetUrl(name, version, s));
         writes.push({ job, body: encoder.encode(fragmentEnvelope({ name, version, view, js: entry.views[view]?.js ?? 'load', styles, html })) });
       } catch (error) {
         throw new ReleaseError(`could not render ${describeView(job)} of ${where(name, version)}: ${message(error)}`, 'render-failed');

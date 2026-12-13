@@ -46,8 +46,8 @@
 
 ## 6. Local stand-in and browser tests
 
-- [ ] 6.1 Add `/api/agent/*` to the compose server using `agent-core`'s `fake` provider, with Turnstile test keys and a switch to simulate the off, resting, rate-limited and provider-error states. Verify: `pnpm exec tsx src/compose-server.ts` answers a scripted question with two citations.
-- [ ] 6.2 Write `apps/e2e/tests/agent.spec.ts`:
+- [x] 6.1 Add `/api/agent/*` to the compose server using `agent-core`'s `fake` provider, with Turnstile test keys and a switch to simulate the off, resting, rate-limited and provider-error states. Verify: `pnpm exec tsx src/compose-server.ts` answers a scripted question with two citations.
+- [x] 6.2 Write `apps/e2e/tests/agent.spec.ts`:
   - no agent or Turnstile request until the launcher is used;
   - opening the panel on `/timeline`;
   - a cited answer, and its citation navigating to the achievement with focus while the panel stays open;

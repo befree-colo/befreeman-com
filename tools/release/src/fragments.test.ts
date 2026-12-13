@@ -310,12 +310,14 @@ describe('views and JavaScript policies', () => {
     await expect(publish(stores, 'patents', '1.1.0-c', odd)).rejects.toThrow(/unknown view "sidebar"/);
     const lazy = await build({ 'ssr/render.mjs': RENDER_MJS.replace("js: 'visible'", "js: 'idle'"), 'styles.css': '' });
     await expect(publish(stores, 'patents', '1.1.0-d', lazy)).rejects.toThrow(/unknown js policy "idle"/);
+    const styled = await build({ 'ssr/render.mjs': RENDER_MJS.replace("js: 'visible'", "js: 'visible', styles: 'styles.css'"), 'styles.css': '' });
+    await expect(publish(stores, 'patents', '1.1.0-e', styled)).rejects.toThrow(/page view declares styles that are not a list/);
   });
 
   it('accepts an agent build with panel and page fragments', async () => {
     await bootstrap();
     const agent = await build({
-      'ssr/render.mjs': RENDER_MJS.replace("summary: { js: 'never' }, page: { js: 'visible' }", "panel: { js: 'interaction' }, page: { js: 'visible' }"),
+      'ssr/render.mjs': RENDER_MJS.replace("summary: { js: 'never' }, page: { js: 'visible' }", "panel: { js: 'interaction', styles: [] }, page: { js: 'visible' }"),
       'styles.css': 'p{}',
     });
     await publish(stores, 'agent', '1.0.0-a', agent);
@@ -323,7 +325,11 @@ describe('views and JavaScript policies', () => {
     const panel = await fragment('fragments/agent/1.0.0-a/c1/panel.html');
     expect(panel).toContain('data-view="panel" data-js="interaction"');
     expect(panel).toContain('<p>panel:c1:/ask</p>');
-    expect(await fragment('fragments/agent/1.0.0-a/c1/page.html')).toContain('<p>page:c1:/ask</p>');
+    // The panel declares its own (no) stylesheets; the page links the entry's.
+    expect(panel).not.toContain('<link rel="stylesheet"');
+    const page = await fragment('fragments/agent/1.0.0-a/c1/page.html');
+    expect(page).toContain('<p>page:c1:/ask</p>');
+    expect(page).toContain('<link rel="stylesheet" href="/remotes/agent/1.0.0-a/styles.css">');
     expect(await stores.artifacts.exists('fragments/agent/1.0.0-a/c1/summary.html')).toBe(false);
   });
 });

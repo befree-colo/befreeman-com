@@ -33,6 +33,11 @@ function ensureSiteWideSlots(doc: Document) {
   doc.getElementById('contact')?.insertAdjacentHTML('afterend', panelSlot().__html);
 }
 
+/** Site-wide slots step aside on their own remote's page (the agent's panel on `/ask`, which is the conversation). */
+function placeSiteWideSlots(doc: Document, route: RouteMatch) {
+  for (const slot of doc.querySelectorAll<HTMLElement>('[data-slot][data-view="panel"]')) slot.hidden = route.owner === slot.dataset['slot'];
+}
+
 async function bootstrap(doc: Document = document): Promise<void> {
   configureBus({ diagnostics: !PRODUCTION });
   const bus = getBus('shell');
@@ -82,6 +87,7 @@ async function bootstrap(doc: Document = document): Promise<void> {
       window.scrollTo({ top: 0 });
       main.focus({ preventScroll: true });
     }
+    placeSiteWideSlots(doc, route);
     bus.publish('route:changed', { path: route.path, subPath: route.subPath, owner: route.owner });
     remotes.mountRoute(route, main);
   };
@@ -91,6 +97,7 @@ async function bootstrap(doc: Document = document): Promise<void> {
   await show(first, null);
   // Once, outside the route root: navigation never unmounts the panel, so its conversation stays open.
   ensureSiteWideSlots(doc);
+  placeSiteWideSlots(doc, first);
   remotes.mountSiteWide(first, doc);
   doc.documentElement.dataset['shellReady'] = 'true';
 }

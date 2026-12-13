@@ -69,6 +69,7 @@ describe('routes', () => {
     expect(fragmentSlots(route).filter((s) => s === 'agent:panel')).toHaveLength(1);
     expect(routeView(route, bundle).__html).not.toContain('data-view="panel"');
     expect(panelSlot().__html).toBe('<div class="bf-slot" data-slot="agent" data-view="panel"></div>');
+    expect(panelSlot({ hidden: true }).__html).toBe('<div class="bf-slot" data-slot="agent" data-view="panel" hidden></div>');
   });
 
   it('normalizes paths and lists pre-render paths', () => {
