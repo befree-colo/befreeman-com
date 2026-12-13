@@ -135,6 +135,12 @@ importers:
 
   apps/edge:
     dependencies:
+      '@befreeman/agent-core':
+        specifier: workspace:*
+        version: link:../../libs/agent-core
+      '@befreeman/content':
+        specifier: workspace:*
+        version: link:../../libs/content
       '@befreeman/mfe-contract':
         specifier: workspace:*
         version: link:../../libs/mfe-contract
@@ -406,6 +412,9 @@ importers:
 
   tools/release:
     dependencies:
+      '@befreeman/agent-core':
+        specifier: workspace:*
+        version: link:../../libs/agent-core
       '@befreeman/mfe-contract':
         specifier: workspace:*
         version: link:../../libs/mfe-contract

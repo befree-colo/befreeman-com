@@ -11,6 +11,8 @@
  *       plan (affected since the env's deploy:commit) → build → publish → promote → wrangler deploy → record commit.
  *       Production refuses a commit that staging has not verified.
  *   release mark-verified --env staging   (records that HEAD passed e2e on staging)
+ *   release agent-config --remote --env <staging|production> [--enabled true|false] [--daily-budget <usd>]
+ *       shows, or changes, the career agent's switch and daily spending ceiling (KV agent:config).
  *
  * Targets: --local (default; the storage `wrangler dev` serves) or --remote [--env staging|production].
  * Smoke checks need PREVIEW_SECRET (same value as the Worker secret). `--skip-smoke` exists
@@ -29,6 +31,7 @@ import { signPreview } from '@befreeman/mfe-contract/preview';
 import { wranglerStores } from './stores';
 import { DEPLOY_COMMIT, PROJECT_ARTIFACTS, deploy, markVerified } from './deploy';
 import type { DeployPart } from './deploy';
+import { parseAgentConfigFlags, updateAgentConfig } from './agent-config';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const EDGE = join(ROOT, 'apps/edge');
@@ -48,6 +51,8 @@ const { values, positionals } = parseArgs({
     'skip-smoke': { type: 'boolean', default: false },
     dist: { type: 'string' },
     all: { type: 'boolean', default: false },
+    enabled: { type: 'string' },
+    'daily-budget': { type: 'string' },
   },
 });
 
@@ -224,6 +229,13 @@ async function main() {
       const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
       await markVerified(stores, head);
       console.log(`✔ ${head.slice(0, 7)} verified on staging; it may now be deployed to production`);
+      return;
+    }
+    case 'agent-config': {
+      const { before, after } = await updateAgentConfig(stores.manifests, parseAgentConfigFlags(values.enabled, values['daily-budget']));
+      const show = (c: typeof before) => `${c.enabled ? 'on' : 'off'}, $${c.dailyBudgetUsd.toFixed(2)} a day`;
+      const changed = JSON.stringify(before) !== JSON.stringify(after);
+      console.log(changed ? `✔ agent: ${show(before)} → ${show(after)} (live within a minute)` : `agent: ${show(after)}`);
       return;
     }
     case 'status': {
