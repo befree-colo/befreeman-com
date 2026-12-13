@@ -1,0 +1,17 @@
+{
+  "name": "@befreeman/remote-agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@befreeman/mfe-contract": "workspace:*",
+    "@befreeman/content": "workspace:*",
+    "@befreeman/design-system": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0"
+  }
+}
