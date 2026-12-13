@@ -9,12 +9,12 @@
 
 ## 2. Agent core (`libs/agent-core`)
 
-- [ ] 2.1 Create the library with the system prompt builder: the rules, then the corpus chunks in `toCorpus()` order, formatted deterministically. Verify: a test shows that two builds from the same bundle are byte-identical, and that the prompt contains every chunk id.
-- [ ] 2.2 Write the streaming citation parser: it holds back a possible partial `[[cite:…]]`, sends a citation for each id in the corpus, drops unknown ids, counts rejections, and strips markers from the text. Verify: tests cover markers split across deltas, unknown ids, duplicate entities, and text with `[[` that isn't a marker.
-- [ ] 2.3 Define the `AgentProvider` interface, the per-model price table, and the `fake` provider (scripted deltas and usage). Verify: tests compute the cost of a usage record for `claude-haiku-5-5` and for the Gemma 4 model from the table.
-- [ ] 2.4 Write the `anthropic` provider with `@anthropic-ai/sdk`: `claude-haiku-5-5`, effort `low`, `max_tokens` 2000, `cache_control` on the system block, the stream mapped to text and usage, and `refusal` mapped to the standard decline. Verify: tests with a stubbed SDK client check the request shape and the refusal mapping.
-- [ ] 2.5 Write the `workers-ai` provider for `@cf/google/gemma-4-26b-a4b-it` with the same prompt. Verify: tests with a stubbed `AI` binding check the request and the stream mapping.
-- [ ] 2.6 Write the redaction of email addresses and phone numbers for transcripts. Verify: tests replace `jane@example.com`, `+1 303 555 0100` and `(303) 555-0100`, and leave version numbers and years untouched.
+- [x] 2.1 Create the library with the system prompt builder: the rules, then the corpus chunks in `toCorpus()` order, formatted deterministically. Verify: a test shows that two builds from the same bundle are byte-identical, and that the prompt contains every chunk id.
+- [x] 2.2 Write the streaming citation parser: it holds back a possible partial `[[cite:…]]`, sends a citation for each id in the corpus, drops unknown ids, counts rejections, and strips markers from the text. Verify: tests cover markers split across deltas, unknown ids, duplicate entities, and text with `[[` that isn't a marker.
+- [x] 2.3 Define the `AgentProvider` interface, the per-model price table, and the `fake` provider (scripted deltas and usage). Verify: tests compute the cost of a usage record for `claude-haiku-5-5` and for the Gemma 4 model from the table.
+- [x] 2.4 Write the `anthropic` provider with `@anthropic-ai/sdk`: `claude-haiku-5-5`, effort `low`, `max_tokens` 2000, `cache_control` on the system block, the stream mapped to text and usage, and `refusal` mapped to the standard decline. Verify: tests with a stubbed SDK client check the request shape and the refusal mapping.
+- [x] 2.5 Write the `workers-ai` provider for `@cf/google/gemma-4-26b-a4b-it` with the same prompt. Verify: tests with a stubbed `AI` binding check the request and the stream mapping.
+- [x] 2.6 Write the redaction of email addresses and phone numbers for transcripts. Verify: tests replace `jane@example.com`, `+1 303 555 0100` and `(303) 555-0100`, and leave version numbers and years untouched.
 
 ## 3. Agent API on the Worker
 
