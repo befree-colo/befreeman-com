@@ -69,6 +69,16 @@ interface Active {
   siteWide?: boolean;
   /** Mounted because the visitor activated the slot (the `interaction` policy). */
   activated?: boolean;
+  /** A site-wide slot's route, read when it mounts: the visitor may have navigated since the page loaded. */
+  route?: () => RouteMatch;
+}
+
+/**
+ * The key of a slot's status. The agent has a page slot (`/ask`) and the site-wide panel, which can be in different
+ * states at once, so the panel's status has a key of its own.
+ */
+export function statusKey(name: string, view?: string): string {
+  return view === 'panel' ? `${name}:panel` : name;
 }
 
 async function defaultFetchFragment(url: string): Promise<string | null> {
@@ -147,7 +157,8 @@ export class MountManager {
    * Fill and mount the site-wide slots under `root` once. They sit outside the route root, so `unmountAll` never
    * touches them. A remote the manifest doesn't list leaves its slot empty, with no notice.
    */
-  mountSiteWide(route: RouteMatch, root: ParentNode = document): Promise<void>[] {
+  mountSiteWide(route: RouteMatch | (() => RouteMatch), root: ParentNode = document): Promise<void>[] {
+    const current = typeof route === 'function' ? route : () => route;
     const slots = [...root.querySelectorAll<HTMLElement>('[data-slot][data-view="panel"]')];
     return slots.flatMap((slot) => {
       if (this.siteWide.some((e) => e.slot === slot)) return [];
@@ -157,9 +168,9 @@ export class MountManager {
         return [];
       }
       this.markSlot(slot, name, 'pending');
-      const entry: Active = { name, slot, view: 'panel', host: null, ssr: false, instance: null, siteWide: true };
+      const entry: Active = { name, slot, view: 'panel', host: null, ssr: false, instance: null, siteWide: true, route: current };
       this.siteWide.push(entry);
-      return [this.prepare(entry, route, this.generation)];
+      return [this.prepare(entry, current(), this.generation)];
     });
   }
 
@@ -200,6 +211,14 @@ export class MountManager {
     } else {
       const error = failure?.error ?? new Error('the fragment has no markup');
       if (view === 'summary') return this.failSummary(entry, route, gen, error);
+      // Without its launcher the panel has nothing to activate, and loading the agent on every page instead would
+      // defeat its policy: leave the corner empty.
+      if (view === 'panel') {
+        slot.replaceChildren();
+        this.markSlot(slot, name, 'failed', error.message);
+        this.report(name, 'fragment', error);
+        return;
+      }
       // No fragment: the remote renders this page itself. A sub-page storage has never heard of isn't a
       // failure (the remote says so on the page); anything else is.
       if (!(failure?.missing && subPath)) this.report(name, 'fragment', error);
@@ -325,8 +344,8 @@ export class MountManager {
     return this.deps.manifest.remotes[name];
   }
 
-  private setStatus(status: RemoteStatus) {
-    this.statuses.set(status.name, status);
+  private setStatus(status: RemoteStatus, view?: string) {
+    this.statuses.set(statusKey(status.name, view), status);
     this.deps.onStatus?.(status);
   }
 
@@ -340,7 +359,7 @@ export class MountManager {
       framework: entry?.framework ?? 'unknown',
       state,
       ...(error ? { error } : {}),
-    });
+    }, slot.dataset['view']);
   }
 
   private context(name: string, route: RouteMatch, view: ViewName, content: CareerContentBundle, activated = false): RemoteContext<CareerContentBundle> {
@@ -362,8 +381,9 @@ export class MountManager {
     this.deps.bus.publish('remote:error', { name, version: this.manifestEntry(name)?.version ?? 'n/a', phase, message });
   }
 
-  private async mountOne(entry: Active, route: RouteMatch, gen: number): Promise<void> {
+  private async mountOne(entry: Active, mountedAt: RouteMatch, gen: number): Promise<void> {
     const { name, slot } = entry;
+    const route = entry.route?.() ?? mountedAt;
     const stale = () => this.isStale(entry, gen);
     let phase: 'load' | 'mount' = 'load';
     let el: HTMLElement | null = null;
@@ -418,6 +438,7 @@ export class MountManager {
       host.dataset['state'] = 'mounted';
       slot.querySelector(':scope > .bf-remote-notice')?.remove();
       this.markSlot(slot, name, 'mounted');
+      this.deps.bus.publish('remote:mounted', { name, version: this.manifestEntry(name)?.version ?? 'n/a', view: entry.view });
     } catch (error) {
       if (entry.ssr) {
         // Keep the server markup: it is the static version.

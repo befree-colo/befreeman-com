@@ -80,7 +80,8 @@ The provider and model come from the Worker's variables (`AGENT_PROVIDER`, `AGEN
   - On staging only, an `x-agent-eval-key` header that matches `AGENT_EVAL_SECRET` replaces the Turnstile token, for the red-team run (decision 9). Production has no `AGENT_EVAL_SECRET`, so the header is ignored there.
 - **`POST /api/agent/chat`:** `{ token, messages }` → a `text/event-stream` of `delta`, `citation`, `done` and `error` events.
   - `messages` is the conversation so far, held by the remote in `sessionStorage`. That's why a conversation survives navigation and is lost when the tab closes.
-  - The server keeps only the last 10 turns, and rejects any message longer than 500 characters and any role other than `user` or `assistant`.
+  - The remote sends only the last 10 turns, with earlier answers cut to 4,000 characters, and drops the oldest turns until the body fits under 32 KB.
+  - The server reads at most 32 KB of body, keeps only the last 10 turns, and rejects a new question longer than 500 characters and any role other than `user` or `assistant`. Kept earlier messages past their limit (500 characters for questions, 4,000 for answers) are cut, not refused, so a long conversation never locks itself out.
 
 Both `POST` routes reject requests whose `Origin` isn't the site's own, or whose body isn't JSON. Every other path keeps the `GET`/`HEAD`-only rule.
 
@@ -172,6 +173,8 @@ The same harness, pointed at staging with `AGENT_PROVIDER=workers-ai`, is how th
 ### 10. The entity type list gains `patent`
 
 `entityTypeSchema` in `libs/mfe-contract` adds `patent`, so a cited patent can be focused. Adding a value is backwards-compatible: a remote that doesn't display patents ignores it, as the spec already requires. So `CONTRACT_VERSION` stays at 1. The patents remote gains an `entity:focus` handler, as the achievements, timeline and skills remotes already have.
+
+The catalog also gains `remote:mounted` (`{ name, version, view }`), published by the shell once a remote mounts. A cited entity on another page is focused when that page's remote reports it has mounted, not after a fixed delay, so a slow connection doesn't lose the highlight. Adding an event is backwards-compatible too.
 
 ## Risks / Trade-offs
 

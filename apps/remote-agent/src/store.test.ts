@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentError, chat } from './api';
-import { ConversationStore, MAX_QUESTION } from './store';
+import { ANSWER_CHARS, ConversationStore, HISTORY_BYTES, HISTORY_TURNS, MAX_QUESTION, messagesFor } from './store';
+import type { Turn } from './store';
 import { fakeApi, sseBody } from '../test/harness';
 import type { FakeApi } from '../test/harness';
 
@@ -160,5 +161,52 @@ describe('conversation store', () => {
     expect(new ConversationStore().getSnapshot().turns).toEqual([]);
     await store.ask('Again', human);
     expect(api.sessions).toBe(2);
+  });
+
+  it('a reset during the human check forgets that question, and can still cancel the next one', async () => {
+    const pending = () => {
+      let pass: (token: string) => void = () => undefined;
+      const check = () => new Promise<string>((r) => (pass = r));
+      return { check, pass: (t: string) => pass(t) };
+    };
+    const store = new ConversationStore();
+    const first = pending();
+    const asked = store.ask('First?', first.check);
+    store.reset();
+    const second = pending();
+    const askedAgain = store.ask('Second?', second.check);
+    first.pass('t1');
+    await asked;
+    store.reset();
+    second.pass('t2');
+    await askedAgain;
+    expect(api.sessions).toBe(0);
+    expect(store.getSnapshot()).toMatchObject({ turns: [], busy: false, error: null });
+  });
+});
+
+describe('the history sent with a question', () => {
+  let id = 0;
+  const turn = (role: Turn['role'], text: string): Turn => ({ id: id++, role, text, citations: [], done: true });
+  const conversation = (n: number, answer = 'An answer.') => Array.from({ length: n }, (_, i) => [turn('user', `Question ${i}?`), turn('assistant', answer)]).flat();
+
+  it(`keeps the last ${HISTORY_TURNS} turns, the new question included`, () => {
+    const messages = messagesFor(conversation(30), 'Last?');
+    expect(messages).toHaveLength(HISTORY_TURNS * 2 - 1);
+    expect(messages[0]).toEqual({ role: 'user', content: 'Question 21?' });
+    expect(messages.at(-1)).toEqual({ role: 'user', content: 'Last?' });
+  });
+
+  it(`cuts an earlier answer to ${ANSWER_CHARS} characters`, () => {
+    const [, answer] = messagesFor(conversation(1, 'x'.repeat(ANSWER_CHARS + 500)), 'Next?');
+    expect(answer?.content).toHaveLength(ANSWER_CHARS);
+  });
+
+  it('drops the oldest turns until the history fits the body limit', () => {
+    const messages = messagesFor(conversation(12, '答'.repeat(ANSWER_CHARS)), 'Next?');
+    expect(new TextEncoder().encode(JSON.stringify(messages)).byteLength).toBeLessThanOrEqual(HISTORY_BYTES);
+    expect(messages[0]?.role).toBe('user');
+    expect(messages.at(-1)).toEqual({ role: 'user', content: 'Next?' });
+    expect(messages.length).toBeGreaterThan(1);
   });
 });

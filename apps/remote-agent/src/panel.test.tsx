@@ -219,13 +219,16 @@ describe('citations', () => {
     await act(async () => link.dispatchEvent(click));
     expect(click.defaultPrevented).toBe(true);
     expect(seen).toEqual([['nav', { path: '/achievements/vue-3-migration' }]]);
-    // The shell navigates and announces the route; the focus follows once the page's remote is there.
-    await act(async () => void getBus('shell').publish('route:changed', { path: '/achievements/vue-3-migration', subPath: 'vue-3-migration', owner: 'achievements' }));
-    await act(async () => vi.advanceTimersByTimeAsync(1000));
-    expect(seen.slice(1)).toEqual([
-      ['focus', { type: 'achievement', id: 'vue-3-migration' }],
-      ['focus', { type: 'achievement', id: 'vue-3-migration' }],
-    ]);
+    // The shell navigates and announces the route; the focus follows once the page's remote is there, however slow.
+    const shell = getBus('shell');
+    await act(async () => void shell.publish('remote:mounted', { name: 'timeline', version: '2', view: 'page' }));
+    await act(async () => void shell.publish('route:changed', { path: '/achievements/vue-3-migration', subPath: 'vue-3-migration', owner: 'achievements' }));
+    await act(async () => void shell.publish('remote:mounted', { name: 'agent', version: '5', view: 'panel' }));
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(seen).toHaveLength(1);
+    await act(async () => void shell.publish('remote:mounted', { name: 'achievements', version: '1', view: 'page' }));
+    await act(async () => void shell.publish('remote:mounted', { name: 'achievements', version: '1', view: 'page' }));
+    expect(seen.slice(1)).toEqual([['focus', { type: 'achievement', id: 'vue-3-migration' }]]);
     expect(panel(m)).not.toBeNull();
     offNav();
     offFocus();

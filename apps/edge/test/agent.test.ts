@@ -171,6 +171,10 @@ describe('status and config', () => {
     expect(await (await ask(await token())).json()).toEqual({ error: 'off' });
   });
 
+  it('is off without the session object, as chat would be', async () => {
+    expect(await (await call('/api/agent/status', {}, testEnv({ AGENT_SESSION: undefined }))).json()).toMatchObject({ state: 'off' });
+  });
+
   it('is resting until the next UTC midnight when the day can not afford another question', async () => {
     await env.MANIFESTS.put(AGENT_CONFIG_KEY, JSON.stringify({ enabled: true, dailyBudgetUsd: 0 }));
     expect(await (await call('/api/agent/status')).json()).toMatchObject({ state: 'resting', until: nextUtcMidnight() });
@@ -288,6 +292,41 @@ describe('chat limits: refused before any provider call', () => {
     expect(checked.ok && checked.messages.at(-1)!.content).toBe('last');
     expect(checkMessages([{ role: 'system', content: 'x' }])).toEqual({ ok: false, code: 'invalid-request' });
     expect(checkMessages([{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a' }])).toEqual({ ok: false, code: 'invalid-request' });
+  });
+
+  it('cuts a long earlier answer instead of refusing, and ignores what it drops', () => {
+    const old = Array.from({ length: 40 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: 'x'.repeat(i % 2 ? 9000 : 900) }));
+    const checked = checkMessages([...old, { role: 'user', content: 'Next?' }]);
+    expect(checked.ok).toBe(true);
+    if (!checked.ok) return;
+    expect(checked.messages.filter((m) => m.role === 'assistant').every((m) => m.content.length === 4000)).toBe(true);
+    expect(checked.messages.filter((m) => m.role === 'user').slice(0, -1).every((m) => m.content.length === 500)).toBe(true);
+  });
+
+  it('a question refused while resting does not count toward the session', async () => {
+    const t = await token();
+    await env.MANIFESTS.put(AGENT_CONFIG_KEY, JSON.stringify({ enabled: true, dailyBudgetUsd: 0 }));
+    for (let i = 0; i < 25; i++) expect(await (await ask(t, `Q${i}`)).json()).toMatchObject({ error: 'resting' });
+    await env.MANIFESTS.delete(AGENT_CONFIG_KEY);
+    resetAgentConfigCache();
+    const res = await ask(t, 'Now?');
+    expect(res.headers.get('content-type')).toMatch(/text\/event-stream/);
+    await res.text();
+    expect(calls).toBe(1);
+  });
+
+  it('refuses a body over 32 KB by its bytes, and by its declared length before reading it', async () => {
+    const t = await token();
+    const wide = { token: t, messages: [{ role: 'user', content: '答'.repeat(11_000) }] };
+    expect(JSON.stringify(wide).length).toBeLessThan(32 * 1024);
+    expect(await (await post('/api/agent/chat', wide)).json()).toEqual({ error: 'invalid-request' });
+    const declared = await call('/api/agent/chat', {
+      method: 'POST',
+      body: JSON.stringify({ token: t, messages: [{ role: 'user', content: 'Hi' }] }),
+      headers: { origin: ORIGIN, 'content-type': 'application/json', 'content-length': String(64 * 1024) },
+    });
+    expect(await declared.json()).toEqual({ error: 'invalid-request' });
+    expect(calls).toBe(0);
   });
 });
 

@@ -98,7 +98,7 @@ async function bootstrap(doc: Document = document): Promise<void> {
   // Once, outside the route root: navigation never unmounts the panel, so its conversation stays open.
   ensureSiteWideSlots(doc);
   placeSiteWideSlots(doc, first);
-  remotes.mountSiteWide(first, doc);
+  remotes.mountSiteWide(() => router.current, doc);
   doc.documentElement.dataset['shellReady'] = 'true';
 }
 

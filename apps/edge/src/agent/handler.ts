@@ -152,7 +152,8 @@ function floorMicroUsd(env: Env, corpus: PreparedCorpus): number {
 type State = { state: 'available' } | { state: 'resting'; until: string } | { state: 'off' };
 
 async function agentState(env: Env, config: AgentConfig): Promise<State> {
-  if (!config.enabled || !env.AGENT_BUDGET || !env.AGENT_SESSION_SECRET) return { state: 'off' };
+  // The same bindings `chat` needs, so the status never offers a question that would be answered `off`.
+  if (!config.enabled || !env.AGENT_BUDGET || !env.AGENT_SESSION || !env.AGENT_SESSION_SECRET) return { state: 'off' };
   const corpus = await liveCorpus(env);
   if (!corpus) return { state: 'off' };
   const spent = (await budgetFor(env)?.spent()) ?? 0;
@@ -168,9 +169,36 @@ async function status(env: Env): Promise<Response> {
   return json(200, { ...state, turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null });
 }
 
+/** The body as text, or null past `max` bytes: refused by its declared length, or as soon as reading passes it. */
+async function readBody(request: Request, max: number): Promise<string | null> {
+  const declared = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > max) return null;
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
-  const text = await request.text();
-  if (text.length > LIMITS.bodyBytes) return null;
+  const text = await readBody(request, LIMITS.bodyBytes);
+  if (text === null) return null;
   try {
     const value: unknown = JSON.parse(text);
     return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
@@ -198,7 +226,11 @@ async function session(request: Request, env: Env): Promise<Response> {
   return json(200, { token, expiresAt: new Date(exp * 1000).toISOString() });
 }
 
-/** Validate the history the browser sent, and keep the last `LIMITS.turns` turns ending with the new question. */
+/**
+ * Validate the history the browser sent, and keep the last `LIMITS.turns` turns ending with the new question.
+ * Lengths are checked only on what is kept, so a long conversation never locks itself out: the new question must
+ * fit `questionChars`, and a kept earlier message is cut to its limit (an answer can run past `answerChars`).
+ */
 export function checkMessages(value: unknown): { ok: true; messages: AgentMessage[] } | { ok: false; code: 'invalid-request' | 'too-long' } {
   if (!Array.isArray(value) || value.length === 0 || value.length > 100) return { ok: false, code: 'invalid-request' };
   const messages: AgentMessage[] = [];
@@ -208,13 +240,15 @@ export function checkMessages(value: unknown): { ok: true; messages: AgentMessag
     if ((role !== 'user' && role !== 'assistant') || typeof content !== 'string') return { ok: false, code: 'invalid-request' };
     const text = content.trim();
     if (!text) return { ok: false, code: 'invalid-request' };
-    if (text.length > (role === 'user' ? LIMITS.questionChars : LIMITS.answerChars)) return { ok: false, code: 'too-long' };
     messages.push({ role, content: text });
   }
-  if (messages.at(-1)?.role !== 'user') return { ok: false, code: 'invalid-request' };
+  const question = messages.at(-1);
+  if (question?.role !== 'user') return { ok: false, code: 'invalid-request' };
+  if (question.content.length > LIMITS.questionChars) return { ok: false, code: 'too-long' };
   const kept = messages.slice(-(LIMITS.turns * 2 - 1));
   while (kept[0]?.role === 'assistant') kept.shift();
-  return { ok: true, messages: kept };
+  const limit = (role: AgentMessage['role']) => (role === 'user' ? LIMITS.questionChars : LIMITS.answerChars);
+  return { ok: true, messages: kept.map((m) => (m.content.length > limit(m.role) ? { ...m, content: m.content.slice(0, limit(m.role)) } : m)) };
 }
 
 const sse = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -252,9 +286,6 @@ async function chat(request: Request, env: Env, waitUntil: (p: Promise<unknown>)
   if (env.AGENT_CHAT_LIMIT && !(await env.AGENT_CHAT_LIMIT.limit({ key: clientIp(request) })).success) {
     return agentError('rate-limited', { retryAfter: 60 }, { 'retry-after': '60' });
   }
-  const taken = await env.AGENT_SESSION.get(env.AGENT_SESSION.idFromName(sid)).take(LIMITS.questionsPerSession);
-  if (!taken.ok) return agentError('conversation-full', { max: LIMITS.questionsPerSession });
-
   const corpus = await liveCorpus(env);
   if (!corpus) return agentError('unavailable');
   let provider: AgentProvider;
@@ -271,6 +302,12 @@ async function chat(request: Request, env: Env, waitUntil: (p: Promise<unknown>)
   const reservation = await budget.reserve(worstCaseMicroUsd(provider.model, inputTokens, LIMITS.maxTokens), Math.floor(config.dailyBudgetUsd * 1e6));
   if (!reservation.ok || !reservation.id) return agentError('resting', { until: nextUtcMidnight(now) });
   const reservationId = reservation.id;
+  // Counted only now, so a question refused as resting or unavailable doesn't use up the conversation.
+  const taken = await env.AGENT_SESSION.get(env.AGENT_SESSION.idFromName(sid)).take(LIMITS.questionsPerSession);
+  if (!taken.ok) {
+    await budget.settle(reservationId, 0);
+    return agentError('conversation-full', { max: LIMITS.questionsPerSession });
+  }
 
   const question = checked.messages.at(-1)?.content ?? '';
   const encoder = new TextEncoder();

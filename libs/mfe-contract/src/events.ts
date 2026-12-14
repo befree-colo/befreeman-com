@@ -32,6 +32,15 @@ export const eventCatalog = {
   }),
   /** Published by the shell when the light/dark mode changes. */
   'theme:changed': z.object({ theme: themeSchema }),
+  /**
+   * Published by the shell once a remote has mounted in a slot. Lets a participant act on a remote that wasn't
+   * there yet, such as focusing an entity on the page a citation navigated to.
+   */
+  'remote:mounted': z.object({
+    name: z.string(),
+    version: z.string(),
+    view: z.string(),
+  }),
   /** Published by the shell when a remote fails to load, mount, or unmount. */
   'remote:error': z.object({
     name: z.string(),

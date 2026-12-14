@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DeploymentManifest } from '@befreeman/mfe-contract';
 import { ArchitectureView } from './arch-view';
+import { statusKey } from './mounts';
 import type { RemoteStatus } from './mounts';
 
 const manifest: DeploymentManifest = {
@@ -49,7 +50,7 @@ describe('ArchitectureView labels', () => {
     };
     const panel = (m: DeploymentManifest, statuses: RemoteStatus[]) => {
       document.body.innerHTML = '<div data-slot="agent" data-view="panel"></div>';
-      const map = new Map(statuses.map((s) => [s.name, s]));
+      const map = new Map(statuses.map((s) => [statusKey(s.name, 'panel'), s]));
       new ArchitectureView(document, null, m, () => map).refresh();
       return document.querySelector<HTMLElement>('[data-slot="agent"] > .bf-arch-label');
     };
@@ -61,5 +62,17 @@ describe('ArchitectureView labels', () => {
       'agent · panel · unavailable · tried 5.0.0-g',
     );
     expect(panel(manifest, [])).toBeNull();
+  });
+
+  it("labels the agent's page slot and its panel from their own statuses", () => {
+    document.body.innerHTML = '<main><div data-slot="agent" data-view="page"></div></main><div data-slot="agent" data-view="panel"></div>';
+    const map = new Map<string, RemoteStatus>([
+      ['agent', { name: 'agent', version: '5.0.0-g', framework: 'react', state: 'mounted' }],
+      ['agent:panel', { name: 'agent', version: '5.0.0-g', framework: 'react', state: 'summary' }],
+    ]);
+    new ArchitectureView(document, null, manifest, () => map).refresh();
+    const label = (view: string) => document.querySelector(`[data-view="${view}"] > .bf-arch-label`)?.textContent;
+    expect(label('page')).toBe('agent · react · 5.0.0-g');
+    expect(label('panel')).toBe('agent · react · 5.0.0-g · panel · loads when used');
   });
 });

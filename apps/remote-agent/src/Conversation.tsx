@@ -33,8 +33,8 @@ export function ContactPath({ lead = 'You can also reach me directly' }: { lead?
 }
 
 /**
- * Follow a citation inside the site: ask the shell to navigate, then focus the entity once the page has its
- * remote. A remote mounts a little after the route changes, so the focus is sent again shortly after.
+ * Follow a citation inside the site: ask the shell to navigate, then focus the entity once the new page's remote
+ * has mounted (`remote:mounted`), however long its loading takes. Gives up after 10 seconds.
  */
 export function followCitation(bus: EventBus, c: Citation, win: Window = window): void {
   const target = new URL(c.url, win.location.href);
@@ -44,13 +44,20 @@ export function followCitation(bus: EventBus, c: Citation, win: Window = window)
     focus();
     return;
   }
-  const off = bus.subscribe('route:changed', ({ path }) => {
-    if (path !== target.pathname) return;
-    off();
-    win.setTimeout(focus, 0);
-    win.setTimeout(focus, 800);
+  let arrived = false;
+  const offMounted = bus.subscribe('remote:mounted', ({ view }) => {
+    if (!arrived || view !== 'page') return;
+    stop();
+    focus();
   });
-  win.setTimeout(off, 10_000);
+  const offRoute = bus.subscribe('route:changed', ({ path }) => {
+    if (path === target.pathname) arrived = true;
+  });
+  const stop = () => {
+    offMounted();
+    offRoute();
+  };
+  win.setTimeout(stop, 10_000);
   bus.publish('nav:request', { path: c.url });
 }
 

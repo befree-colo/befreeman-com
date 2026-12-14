@@ -565,7 +565,7 @@ describe('MountManager: the site-wide panel', () => {
     expect(contexts[0]).toMatchObject({ view: 'panel', activated: true });
     expect(panel.hasAttribute('aria-busy')).toBe(false);
     expect(panel.querySelector('.bf-remote-host')!.shadowRoot!.querySelector('[data-live]')).not.toBeNull();
-    expect(m.statuses.get('agent')?.state).toBe('mounted');
+    expect(m.statuses.get('agent:panel')?.state).toBe('mounted');
   });
 
   it.each([
@@ -612,7 +612,7 @@ describe('MountManager: the site-wide panel', () => {
     await Promise.all(m.mountRoute(matchRoute('/timeline'), main));
     expect(m.mountSiteWide(matchRoute('/timeline'))).toEqual([]);
     expect(panelUnmount).not.toHaveBeenCalled();
-    expect(m.statuses.get('agent')?.state).toBe('mounted');
+    expect(m.statuses.get('agent:panel')?.state).toBe('mounted');
     expect(document.querySelector('[data-slot="agent"] .bf-remote-host')!.shadowRoot!.querySelector('[data-live]')).not.toBeNull();
   });
 
@@ -622,7 +622,7 @@ describe('MountManager: the site-wide panel', () => {
     const m = manager({ load });
     expect(m.mountSiteWide(matchRoute('/'))).toEqual([]);
     expect(panel.childNodes).toHaveLength(0);
-    expect(m.statuses.has('agent')).toBe(false);
+    expect(m.statuses.has('agent:panel')).toBe(false);
     expect(load).not.toHaveBeenCalled();
     expect(errors).toEqual([]);
   });
@@ -635,10 +635,50 @@ describe('MountManager: the site-wide panel', () => {
     await done;
     expect(panel.querySelector('.bf-remote-notice')?.textContent).toBe('The career agent is unavailable right now.');
     expect(panel.querySelector('.bf-remote-host')!.shadowRoot!.querySelector('a[href="/ask"]')).not.toBeNull();
-    expect(m.statuses.get('agent')?.state).toBe('failed');
+    expect(m.statuses.get('agent:panel')?.state).toBe('failed');
     // The listeners are gone: the next click follows the link.
     const again = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });
     link.dispatchEvent(again);
     expect(again.defaultPrevented).toBe(false);
+  });
+
+  it('mounts with the route the visitor is on when they activate it, not the one they landed on', async () => {
+    const { link } = pageWithPanel();
+    const contexts: RemoteContext[] = [];
+    const mount: Mount = async (el, ctx) => {
+      contexts.push(ctx);
+      return okMount('G')(el, ctx);
+    };
+    const m = manager({ load: async () => ({ mount }) }, { manifest: withAgent });
+    let route = matchRoute('/ask');
+    const [done] = m.mountSiteWide(() => route);
+    route = matchRoute('/');
+    link.click();
+    await done;
+    expect(contexts[0]?.route.path).toBe('/');
+  });
+
+  it('without its fragment, leaves the corner empty and never loads the agent', async () => {
+    document.body.innerHTML = '<div class="bf-slot" data-slot="agent" data-view="panel"></div>';
+    const panel = document.querySelector<HTMLElement>('[data-slot="agent"]')!;
+    const load = vi.fn(async () => ({ mount: okMount('G') }));
+    const m = manager({ load }, { manifest: withAgent, fetchFragment: async () => null });
+    await Promise.all(m.mountSiteWide(matchRoute('/')));
+    expect(load).not.toHaveBeenCalled();
+    expect(panel.childNodes).toHaveLength(0);
+    expect(m.statuses.get('agent:panel')?.state).toBe('failed');
+    expect(errors).toHaveLength(1);
+  });
+
+  it('announces each mount with remote:mounted', async () => {
+    const { link } = pageWithPanel();
+    const seen: unknown[] = [];
+    const off = getBus().subscribe('remote:mounted', (p) => seen.push(p));
+    const m = manager({ load: async () => ({ mount: okMount('G') }) }, { manifest: withAgent });
+    const [done] = m.mountSiteWide(matchRoute('/'));
+    link.click();
+    await done;
+    off();
+    expect(seen).toEqual([{ name: 'agent', version: '5.0.0-g', view: 'panel' }]);
   });
 });

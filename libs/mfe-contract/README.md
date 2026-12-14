@@ -84,6 +84,7 @@ Payloads are validated against the catalog when published. Invalid events are **
 | `route:changed` | `{ path, subPath, owner }` | **shell only** | remotes syncing their sub-route |
 | `entity:focus` | `{ type: 'profile'\|'role'\|'achievement'\|'caseStudy'\|'skill', id }` | anyone (later the agent) | every remote showing that entity highlights it and scrolls it into view; others ignore it |
 | `theme:changed` | `{ theme: 'light'\|'dark' }` | **shell only** | remotes with JS-drawn visuals (CSS follows automatically) |
+| `remote:mounted` | `{ name, version, view }` | **shell only** | acting on a remote once it is there, e.g. the agent focusing a cited entity after navigating |
 | `remote:error` | `{ name, version, phase: 'load'\|'mount'\|'unmount'\|'runtime', message }` | **shell only** | diagnostics and the architecture view |
 
 ## Versioning rules

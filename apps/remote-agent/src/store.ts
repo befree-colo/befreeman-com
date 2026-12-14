@@ -5,6 +5,36 @@ import type { AgentStatus, ChatMessage, Citation } from './api';
 export const MAX_QUESTION = 500;
 const STORAGE_KEY = 'bf-agent';
 
+// What the Worker accepts: keep these in step with `LIMITS` in apps/edge/src/agent/handler.ts.
+/** Turns (a question and its answer) of history the Worker keeps. */
+export const HISTORY_TURNS = 10;
+/** The longest earlier answer the Worker keeps whole. */
+export const ANSWER_CHARS = 4000;
+/** The messages' size limit: the Worker's 32 KB body limit, less room for the token and the JSON around them. */
+export const HISTORY_BYTES = 30 * 1024;
+
+/**
+ * The messages to send for `question`: at most the last `HISTORY_TURNS` turns, earlier answers cut to
+ * `ANSWER_CHARS`, and the oldest turns dropped until they fit `HISTORY_BYTES`. However long the conversation, its
+ * next question is never refused for the history it carries.
+ */
+export function messagesFor(turns: readonly Turn[], question: string): ChatMessage[] {
+  const history: ChatMessage[] = turns
+    .filter((t) => t.done && t.text)
+    .map((t) => ({ role: t.role, content: t.role === 'assistant' ? t.text.slice(0, ANSWER_CHARS) : t.text }));
+  const messages = [...history.slice(-(HISTORY_TURNS * 2 - 2)), { role: 'user' as const, content: question }];
+  const size = () => new TextEncoder().encode(JSON.stringify(messages)).byteLength;
+  const dropLeadingAnswers = () => {
+    while (messages[0]?.role === 'assistant') messages.shift();
+  };
+  dropLeadingAnswers();
+  while (messages.length > 1 && size() > HISTORY_BYTES) {
+    messages.shift();
+    dropLeadingAnswers();
+  }
+  return messages;
+}
+
 export interface Turn {
   id: number;
   role: 'user' | 'assistant';
@@ -123,7 +153,7 @@ export class ConversationStore {
     this.store?.removeItem(STORAGE_KEY);
   }
 
-  private async session(humanCheck: HumanCheck, fresh: boolean): Promise<string> {
+  private async session(humanCheck: HumanCheck, fresh: boolean, signal: AbortSignal): Promise<string> {
     if (!fresh && this.token && this.expiresAt - Date.now() > 60_000) return this.token;
     let check: string;
     try {
@@ -131,7 +161,10 @@ export class ConversationStore {
     } catch {
       throw new AgentError('human-check-failed');
     }
+    // A reset while the check ran forgot this conversation: its session must not outlive it.
+    signal.throwIfAborted();
     const s = await createSession(check);
+    signal.throwIfAborted();
     this.token = s.token;
     this.expiresAt = s.expiresAt;
     this.save();
@@ -146,13 +179,13 @@ export class ConversationStore {
       this.set({ error: new AgentError('too-long'), failedQuestion: null });
       return;
     }
-    const history: ChatMessage[] = this.snapshot.turns.filter((t) => t.done && t.text).map((t) => ({ role: t.role, content: t.text }));
+    const messages = messagesFor(this.snapshot.turns, text);
     const userTurn: Turn = { id: this.nextId++, role: 'user', text, citations: [], done: true };
     const answer: Turn = { id: this.nextId++, role: 'assistant', text: '', citations: [], done: false };
     this.set({ turns: [...this.snapshot.turns, userTurn], busy: true, error: null, failedQuestion: null });
-    const messages = [...history, { role: 'user' as const, content: text }];
-    this.abort = new AbortController();
-    const signal = this.abort.signal;
+    const controller = new AbortController();
+    this.abort = controller;
+    const signal = controller.signal;
 
     const update = (patch: Partial<Turn>) => {
       Object.assign(answer, patch);
@@ -165,7 +198,7 @@ export class ConversationStore {
     try {
       let result;
       for (let attempt = 0; ; attempt++) {
-        const token = await this.session(humanCheck, attempt > 0);
+        const token = await this.session(humanCheck, attempt > 0, signal);
         try {
           result = await chat(
             token,
@@ -199,7 +232,8 @@ export class ConversationStore {
       });
       if (failure.code === 'off' || failure.code === 'resting') void this.refreshStatus();
     } finally {
-      this.abort = null;
+      // A newer question may have started since a reset: its controller isn't this one's to clear.
+      if (this.abort === controller) this.abort = null;
     }
   }
 }

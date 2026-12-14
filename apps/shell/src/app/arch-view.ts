@@ -1,4 +1,5 @@
 import type { DeploymentManifest } from '@befreeman/mfe-contract';
+import { statusKey } from './mounts';
 import type { RemoteStatus } from './mounts';
 
 /**
@@ -40,9 +41,9 @@ export class ArchitectureView {
     if (shellLabel) shellLabel.textContent = `shell · host · ${this.manifest?.shell?.version ?? 'dev'}`;
     for (const slot of this.doc.querySelectorAll<HTMLElement>('[data-slot]')) {
       const name = slot.dataset['slot'] ?? '?';
-      const status = this.statuses().get(name);
-      const entry = this.manifest?.remotes[name];
       const panel = slot.dataset['view'] === 'panel';
+      const status = this.statuses().get(statusKey(name, slot.dataset['view']));
+      const entry = this.manifest?.remotes[name];
       if (panel && !entry && !status) {
         slot.querySelector(':scope > .bf-arch-label')?.remove();
         continue;
