@@ -44,7 +44,10 @@ function rules(name: string): string {
  * bundle, so the same content version always gives the same bytes, which prompt caching needs. Nothing that
  * changes per request (a date, a session id) may go in it.
  */
-export function buildSystemPrompt(bundle: CareerContentBundle, chunks: CorpusChunk[] = toCorpus(bundle)): string {
+export function buildSystemPrompt(
+  bundle: CareerContentBundle,
+  chunks: CorpusChunk[] = toCorpus(bundle),
+): string {
   return `${rules(bundle.profile.name)}\n\n<content>\n${chunks.map(formatChunk).join('\n')}\n</content>`;
 }
 

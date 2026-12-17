@@ -1,7 +1,12 @@
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference -- consumers load generated ambient typings this way
 /// <reference path="../../../types/dom.d.ts" />
 import { CUSTOM_ELEMENTS_SCHEMA, Component, ElementRef, viewChild } from '@angular/core';
-import type { ChipPickerChangeDetail, ChipPickerOption, ChipToggleDetail, ThemeChangeDetail } from '../../../src/types';
+import type {
+  ChipPickerChangeDetail,
+  ChipPickerOption,
+  ChipToggleDetail,
+  ThemeChangeDetail,
+} from '../../../src/types';
 
 /**
  * Angular uses CUSTOM_ELEMENTS_SCHEMA for bf-* tags; the generated DOM typings make

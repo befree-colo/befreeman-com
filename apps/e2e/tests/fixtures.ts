@@ -16,7 +16,9 @@ export function loadBundle(): CareerContentBundle {
  * The achievements filter's short list: used technologies by achievement count (descending), ties in skills
  * list order, the first 8. Each chip's accessible name is `<name>, <count> achievements` (`achievement` for one).
  */
-export function topTechs(bundle: CareerContentBundle): { id: string; name: string; count: number; label: string }[] {
+export function topTechs(
+  bundle: CareerContentBundle,
+): { id: string; name: string; count: number; label: string }[] {
   const count = (id: string) => bundle.achievements.filter((a) => a.skills.includes(id)).length;
   return bundle.skills
     .map((s) => ({ id: s.id, name: s.name, count: count(s.id) }))
@@ -49,13 +51,17 @@ export async function trackLayoutShift(page: import('@playwright/test').Page): P
   await page.addInitScript(() => {
     (window as unknown as { __cls: number }).__cls = 0;
     new PerformanceObserver((list) => {
-      for (const e of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) {
+      for (const e of list.getEntries() as (PerformanceEntry & {
+        value: number;
+        hadRecentInput: boolean;
+      })[]) {
         if (!e.hadRecentInput) (window as unknown as { __cls: number }).__cls += e.value;
       }
     }).observe({ type: 'layout-shift', buffered: true });
   });
 }
-export const layoutShift = (page: import('@playwright/test').Page) => page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+export const layoutShift = (page: import('@playwright/test').Page) =>
+  page.evaluate(() => (window as unknown as { __cls: number }).__cls);
 
 /** Every section slot: the site-wide agent panel takes no space, and loads only when used. */
 export const SECTION_SLOTS = '[data-slot]:not([data-view="panel"])';

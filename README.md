@@ -2,7 +2,7 @@
 
 [![CI/CD](https://github.com/befree-colo/befreeman-com/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/befree-colo/befreeman-com/actions/workflows/ci.yml)
 
-Brian Freeman's professional site, built to *be* the portfolio: five micro frontends in **Angular**, **React**, **Vue**, and **Svelte**, composed at runtime into one site by a framework-neutral shell and served from the Cloudflare edge.
+Brian Freeman's professional site, built to _be_ the portfolio: five micro frontends in **Angular**, **React**, **Vue**, and **Svelte**, composed at runtime into one site by a framework-neutral shell and served from the Cloudflare edge.
 
 - **Runtime composition**: the shell reads `/mfe-manifest.json` and loads each remote with Module Federation 2.0. Every remote is built, versioned, released, and rolled back on its own.
 - **Framework-agnostic contract**: each remote exposes one `mount(el, ctx)` function and renders in its own shadow root. Remotes coordinate only through a typed event bus.
@@ -50,6 +50,7 @@ openspec/                specs and change proposals (spec-driven development)
 ```
 
 Nx tags and lint rules keep the boundaries:
+
 - apps and tools may depend only on libraries;
 - remotes never import each other;
 - remotes import `ui-components` types only, never the runtime.

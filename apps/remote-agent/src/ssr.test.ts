@@ -16,8 +16,12 @@ describe('built server-render entry (dist/apps/remote-agent/ssr/render.mjs)', ()
   });
 
   it('renders the panel view: the launcher, a plain link to /ask, with its few rules inline', async () => {
-    const html = await (await builtEntry()).render('panel', { content: await content(), route: route('/ask') });
-    expect(html).toMatch(/^<style>\.bf-launcher\{[^<]*<\/style><a class="bf-launcher" href="\/ask" data-agent-launcher[^>]*>.*Ask about my career<\/a>$/);
+    const html = await (
+      await builtEntry()
+    ).render('panel', { content: await content(), route: route('/ask') });
+    expect(html).toMatch(
+      /^<style>\.bf-launcher\{[^<]*<\/style><a class="bf-launcher" href="\/ask" data-agent-launcher[^>]*>.*Ask about my career<\/a>$/,
+    );
     expect(html).not.toMatch(/<script|<button|<form|<link/);
     expect(html.length).toBeLessThan(1200);
   });
@@ -34,6 +38,8 @@ describe('built server-render entry (dist/apps/remote-agent/ssr/render.mjs)', ()
   });
 
   it('has no summary view', async () => {
-    await expect(async () => (await builtEntry()).render('summary', { content: await content(), route: route('/') })).rejects.toThrow(/no summary view/);
+    await expect(async () =>
+      (await builtEntry()).render('summary', { content: await content(), route: route('/') }),
+    ).rejects.toThrow(/no summary view/);
   });
 });

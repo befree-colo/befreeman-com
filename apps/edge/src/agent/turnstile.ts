@@ -1,7 +1,11 @@
 export const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
 /** Check a Turnstile token with Siteverify. Any failure, including the call itself, means "not verified". */
-export async function verifyTurnstile(token: unknown, secret: string | undefined, remoteip: string | null): Promise<boolean> {
+export async function verifyTurnstile(
+  token: unknown,
+  secret: string | undefined,
+  remoteip: string | null,
+): Promise<boolean> {
   if (typeof token !== 'string' || !token || token.length > 2048 || !secret) return false;
   const body = new FormData();
   body.append('secret', secret);

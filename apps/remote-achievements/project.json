@@ -3,10 +3,7 @@
   "name": "remote-achievements",
   "projectType": "application",
   "sourceRoot": "apps/remote-achievements/src",
-  "tags": [
-    "type:remote",
-    "framework:angular"
-  ],
+  "tags": ["type:remote", "framework:angular"],
   "targets": {
     "build": {
       "command": "rspack build -c rspack.config.mjs && rspack build -c rspack.ssr.config.mjs",
@@ -16,23 +13,15 @@
           "NODE_ENV": "production"
         }
       },
-      "inputs": [
-        "production",
-        "^production"
-      ],
-      "outputs": [
-        "{workspaceRoot}/dist/apps/remote-achievements"
-      ]
+      "inputs": ["production", "^production"],
+      "outputs": ["{workspaceRoot}/dist/apps/remote-achievements"]
     },
     "test": {
       "command": "vitest run",
       "options": {
         "cwd": "{projectRoot}"
       },
-      "dependsOn": [
-        "^build",
-        "build"
-      ]
+      "dependsOn": ["^build", "build"]
     }
   }
 }

@@ -6,7 +6,14 @@ import { BfChipPicker } from './components/chip-picker';
 import { BfDialog } from './components/dialog';
 import { BfThemeToggle } from './components/theme-toggle';
 
-export const TAGS = ['bf-button', 'bf-card', 'bf-chip', 'bf-chip-picker', 'bf-dialog', 'bf-theme-toggle'] as const;
+export const TAGS = [
+  'bf-button',
+  'bf-card',
+  'bf-chip',
+  'bf-chip-picker',
+  'bf-dialog',
+  'bf-theme-toggle',
+] as const;
 export type BfTag = (typeof TAGS)[number];
 
 export function registerAll(): void {

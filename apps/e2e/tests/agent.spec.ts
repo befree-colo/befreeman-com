@@ -34,7 +34,9 @@ async function watchAgent(page: Page) {
 
 /** Simulate the agent's state in the stand-in (see `agent-standin.ts`). */
 async function simulate(page: Page, state: 'off' | 'resting' | 'rate-limited' | 'error') {
-  await page.context().addCookies([{ name: 'bf-agent-sim', value: state, url: page.url() === 'about:blank' ? 'http://localhost' : page.url() }]);
+  // One statement per step: Prettier formats a chained call with this argument differently on each run.
+  const url = page.url() === 'about:blank' ? 'http://localhost' : page.url();
+  await page.context().addCookies([{ name: 'bf-agent-sim', value: state, url }]);
 }
 
 /** The answer in the conversation (the live region repeats it, once complete). */
@@ -82,7 +84,10 @@ test.describe('career agent', () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test('opens on /timeline beside the page, with focus in the question field', async ({ page, consoleErrors }) => {
+  test('opens on /timeline beside the page, with focus in the question field', async ({
+    page,
+    consoleErrors,
+  }) => {
     await watchAgent(page);
     await page.goto('/timeline');
     await waitForShell(page);
@@ -94,7 +99,10 @@ test.describe('career agent', () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test('a cited answer; its citation opens the achievement, focused, and the panel stays open', async ({ page, consoleErrors }) => {
+  test('a cited answer; its citation opens the achievement, focused, and the panel stays open', async ({
+    page,
+    consoleErrors,
+  }) => {
     await watchAgent(page);
     await page.goto('/timeline');
     await waitForShell(page);
@@ -141,7 +149,9 @@ test.describe('career agent', () => {
     await watchAgent(page);
     await page.goto('/ask');
     await waitForShell(page);
-    await expect(page.locator('main [data-slot="agent"]')).toHaveAttribute('data-remote-state', 'mounted', { timeout: 15_000 });
+    await expect(page.locator('main [data-slot="agent"]')).toHaveAttribute('data-remote-state', 'mounted', {
+      timeout: 15_000,
+    });
     await expect(page.getByRole('heading', { level: 1, name: LAUNCHER })).toBeVisible();
     await expect(launcher(page)).toBeHidden();
     await page.getByRole('textbox', { name: 'Your question' }).fill('What has Brian built?');
@@ -219,8 +229,14 @@ test.describe('career agent', () => {
       await openPanel(page);
       await ask(page);
       await expect(answer(panel(page))).toBeVisible();
-      const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-      expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`)).toEqual([]);
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(
+        results.violations.map(
+          (v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`,
+        ),
+      ).toEqual([]);
     });
   }
 });

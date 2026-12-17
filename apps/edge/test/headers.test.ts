@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CSP, TURNSTILE_ORIGIN } from '../src/headers';
 
-const directives = () => new Map(CSP.split('; ').map((d) => [d.split(' ')[0], d.split(' ').slice(1)] as const));
+const directives = () =>
+  new Map(CSP.split('; ').map((d) => [d.split(' ')[0], d.split(' ').slice(1)] as const));
 
 describe('content security policy', () => {
   it('allows scripts from this origin and Turnstile only', () => {
@@ -15,7 +16,8 @@ describe('content security policy', () => {
   });
 
   it('keeps everything else same-origin', () => {
-    for (const d of ['default-src', 'connect-src', 'font-src', 'base-uri', 'form-action']) expect(directives().get(d), d).toEqual(["'self'"]);
+    for (const d of ['default-src', 'connect-src', 'font-src', 'base-uri', 'form-action'])
+      expect(directives().get(d), d).toEqual(["'self'"]);
     expect(directives().get('object-src')).toEqual(["'none'"]);
   });
 });

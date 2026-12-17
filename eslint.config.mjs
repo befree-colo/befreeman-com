@@ -8,13 +8,25 @@ export default [
   ...nx.configs['flat/typescript'],
   ...nx.configs['flat/javascript'],
   {
-    ignores: ['**/dist', '**/node_modules', '**/.nx', '**/tmp', '**/.wrangler', '**/test-results', '**/playwright-report', '**/.pnpm-store', '**/.lighthouseci'],
+    ignores: [
+      '**/dist',
+      '**/node_modules',
+      '**/.nx',
+      '**/tmp',
+      '**/.wrangler',
+      '**/test-results',
+      '**/playwright-report',
+      '**/.pnpm-store',
+      '**/.lighthouseci',
+    ],
   },
   ...pluginVue.configs['flat/recommended'].map((c) => ({ ...c, files: ['**/*.vue'] })),
   {
     files: ['**/*.vue'],
     plugins: { '@typescript-eslint': tseslint.plugin },
-    languageOptions: { parserOptions: { parser: tseslint.parser, extraFileExtensions: ['.vue'], sourceType: 'module' } },
+    languageOptions: {
+      parserOptions: { parser: tseslint.parser, extraFileExtensions: ['.vue'], sourceType: 'module' },
+    },
     rules: {
       // Components are single-purpose remotes; one-word names (Timeline.vue) are intentional.
       'vue/multi-word-component-names': 'off',
@@ -47,7 +59,8 @@ export default [
           patterns: [
             {
               group: ['@befreeman/remote-*', '@befreeman/shell', '@befreeman/edge', '@befreeman/e2e'],
-              message: 'Apps and remotes must never import each other; communicate through @befreeman/mfe-contract.',
+              message:
+                'Apps and remotes must never import each other; communicate through @befreeman/mfe-contract.',
             },
           ],
         },
@@ -65,14 +78,16 @@ export default [
           paths: [
             {
               name: '@befreeman/ui-components',
-              message: 'Remotes must not bundle the ui-components runtime; use @befreeman/ui-components/types (types only).',
+              message:
+                'Remotes must not bundle the ui-components runtime; use @befreeman/ui-components/types (types only).',
               allowTypeImports: true,
             },
           ],
           patterns: [
             {
               group: ['@befreeman/ui-components/src/*', '**/ui-components/src/*'],
-              message: 'Remotes must not bundle the ui-components runtime; use @befreeman/ui-components/types (types only).',
+              message:
+                'Remotes must not bundle the ui-components runtime; use @befreeman/ui-components/types (types only).',
             },
           ],
         },
@@ -86,8 +101,18 @@ export default [
     },
   },
   {
-    files: ['**/*.test.ts', '**/*.test.tsx', '**/*.spec.ts', '**/test/**/*.ts', '**/tests/**/*.ts', '**/*.typecheck.ts'],
-    rules: { '@typescript-eslint/no-non-null-assertion': 'off', '@typescript-eslint/no-empty-function': 'off' },
+    files: [
+      '**/*.test.ts',
+      '**/*.test.tsx',
+      '**/*.spec.ts',
+      '**/test/**/*.ts',
+      '**/tests/**/*.ts',
+      '**/*.typecheck.ts',
+    ],
+    rules: {
+      '@typescript-eslint/no-non-null-assertion': 'off',
+      '@typescript-eslint/no-empty-function': 'off',
+    },
   },
   {
     files: ['**/eslint.config.mjs', '**/*.config.{ts,mts,js,mjs}'],

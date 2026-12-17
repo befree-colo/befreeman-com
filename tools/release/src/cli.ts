@@ -25,7 +25,16 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { CONTENT_DIST, REMOTE_REGISTRY, UI_DIST, isRegisteredRemote } from '@befreeman/mfe-contract/registry';
-import { ReleaseError, init, promote, promoteContent, publish, publishContent, readLive, rollback } from './release';
+import {
+  ReleaseError,
+  init,
+  promote,
+  promoteContent,
+  publish,
+  publishContent,
+  readLive,
+  rollback,
+} from './release';
 import type { ArtifactName, SmokeCheck } from './release';
 import { playwrightSmoke } from './smoke';
 import { signPreview } from '@befreeman/mfe-contract/preview';
@@ -67,7 +76,12 @@ if (values.env && values.env !== 'staging' && values.env !== 'production') {
 /** Wrangler environment name: staging is a named env; production is the top-level config. */
 const wranglerEnv = values.env === 'staging' ? 'staging' : undefined;
 const storesFor = (env: string | undefined) =>
-  wranglerStores({ cwd: EDGE, bucket: env === 'staging' ? 'befreeman-artifacts-staging' : 'befreeman-artifacts', mode, ...(env ? { env } : {}) });
+  wranglerStores({
+    cwd: EDGE,
+    bucket: env === 'staging' ? 'befreeman-artifacts-staging' : 'befreeman-artifacts',
+    mode,
+    ...(env ? { env } : {}),
+  });
 const stores = storesFor(wranglerEnv);
 /**
  * Read each manifest update back until it is visible: remote KV can lag a write by about a minute, so allow
@@ -90,7 +104,8 @@ function defaultVersion(project: string): string {
 }
 
 const projectFor = (n: string) => (n === 'ui' ? 'libs/ui-components' : `apps/remote-${n}`);
-const distFor = (n: string) => join(ROOT, n === 'ui' ? UI_DIST : REMOTE_REGISTRY[n as keyof typeof REMOTE_REGISTRY].dist);
+const distFor = (n: string) =>
+  join(ROOT, n === 'ui' ? UI_DIST : REMOTE_REGISTRY[n as keyof typeof REMOTE_REGISTRY].dist);
 
 function smokeFor(): SmokeCheck {
   if (values['skip-smoke']) {
@@ -99,12 +114,20 @@ function smokeFor(): SmokeCheck {
   }
   const baseUrl = values['base-url'];
   const secret = process.env['PREVIEW_SECRET'];
-  if (!baseUrl || !secret) throw new ReleaseError('promote needs --base-url and the PREVIEW_SECRET env var for the smoke check', 'invalid');
+  if (!baseUrl || !secret)
+    throw new ReleaseError(
+      'promote needs --base-url and the PREVIEW_SECRET env var for the smoke check',
+      'invalid',
+    );
   return playwrightSmoke(baseUrl.replace(/\/$/, ''), secret);
 }
 
 function assertArtifact(n: string | undefined): asserts n is ArtifactName {
-  if (!n || (n !== 'ui' && !isRegisteredRemote(n))) throw new ReleaseError(`expected one of: ${[...Object.keys(REMOTE_REGISTRY), 'ui'].join(', ')}`, 'invalid');
+  if (!n || (n !== 'ui' && !isRegisteredRemote(n)))
+    throw new ReleaseError(
+      `expected one of: ${[...Object.keys(REMOTE_REGISTRY), 'ui'].join(', ')}`,
+      'invalid',
+    );
 }
 
 async function main() {
@@ -113,7 +136,8 @@ async function main() {
     case 'publish': {
       if (name === 'content') {
         const c = await publishContent(stores, join(ROOT, CONTENT_DIST)).catch((e: unknown) => {
-          if (values['skip-existing'] && e instanceof ReleaseError && e.code === 'duplicate-version') return null;
+          if (values['skip-existing'] && e instanceof ReleaseError && e.code === 'duplicate-version')
+            return null;
           throw e;
         });
         console.log(c ? `✔ published content ${c.version} → ${c.url}` : '↷ content already published');
@@ -122,10 +146,13 @@ async function main() {
       assertArtifact(name);
       const v = values.version ?? defaultVersion(projectFor(name));
       try {
-        const res = await publish(stores, name, v, values.dist ?? distFor(name), { source: defaultVersion(projectFor(name)) });
+        const res = await publish(stores, name, v, values.dist ?? distFor(name), {
+          source: defaultVersion(projectFor(name)),
+        });
         console.log(`✔ published ${res.name}@${res.version} (${res.files} files)`);
       } catch (e) {
-        if (values['skip-existing'] && e instanceof ReleaseError && e.code === 'duplicate-version') console.log(`↷ ${name}@${v} already published`);
+        if (values['skip-existing'] && e instanceof ReleaseError && e.code === 'duplicate-version')
+          console.log(`↷ ${name}@${v} already published`);
         else throw e;
       }
       console.log(`VERSION=${v}`);
@@ -134,7 +161,12 @@ async function main() {
     case 'promote': {
       if (name === 'content') {
         if (!version) throw new ReleaseError('promote content <version>', 'invalid');
-        const { next } = await promoteContent(stores, { version, url: `/content/content.${version}.json` }, new Date(), { confirm });
+        const { next } = await promoteContent(
+          stores,
+          { version, url: `/content/content.${version}.json` },
+          new Date(),
+          { confirm },
+        );
         console.log(`✔ content ${next.content.version} is live`);
         return;
       }
@@ -155,30 +187,46 @@ async function main() {
       return;
     }
     case 'init': {
-      if (!values.ui || !values.content) throw new ReleaseError('init needs --ui <v> --content <v>', 'invalid');
+      if (!values.ui || !values.content)
+        throw new ReleaseError('init needs --ui <v> --content <v>', 'invalid');
       const remotes: Record<string, string> = {};
       for (const pair of values['remote-version'] ?? []) {
         const [n, v] = pair.split('@');
         if (n && v) remotes[n] = v;
       }
-      const m = await init(stores, { ui: values.ui, content: { version: values.content, url: `/content/content.${values.content}.json` }, remotes }, new Date(), {
-        confirm,
-      });
+      const m = await init(
+        stores,
+        {
+          ui: values.ui,
+          content: { version: values.content, url: `/content/content.${values.content}.json` },
+          remotes,
+        },
+        new Date(),
+        {
+          confirm,
+        },
+      );
       console.log('✔ live manifest created:\n' + JSON.stringify(m, null, 2));
       return;
     }
     case 'preview-link': {
       const secret = process.env['PREVIEW_SECRET'];
-      if (!name || !version || !secret) throw new ReleaseError('preview-link <name> <version> needs PREVIEW_SECRET', 'invalid');
+      if (!name || !version || !secret)
+        throw new ReleaseError('preview-link <name> <version> needs PREVIEW_SECRET', 'invalid');
       const page = name === 'ui' ? '/' : isRegisteredRemote(name) ? REMOTE_REGISTRY[name].page : '/';
-      console.log(`${page}?${new URLSearchParams(await signPreview([{ name, version }], secret, 3600)).toString()}`);
+      console.log(
+        `${page}?${new URLSearchParams(await signPreview([{ name, version }], secret, 3600)).toString()}`,
+      );
       return;
     }
     case 'deploy': {
-      if (values.env !== 'staging' && values.env !== 'production') throw new ReleaseError('deploy needs --env staging|production', 'invalid');
+      if (values.env !== 'staging' && values.env !== 'production')
+        throw new ReleaseError('deploy needs --env staging|production', 'invalid');
       const git = (args: string[]) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
-      if (mode === 'remote' && git(['status', '--porcelain'])) throw new ReleaseError('refusing to deploy a dirty working tree; commit first', 'invalid');
-      const sh = (cmd: string, args: string[], cwd = ROOT) => execFileSync(cmd, args, { cwd, stdio: 'inherit' });
+      if (mode === 'remote' && git(['status', '--porcelain']))
+        throw new ReleaseError('refusing to deploy a dirty working tree; commit first', 'invalid');
+      const sh = (cmd: string, args: string[], cwd = ROOT) =>
+        execFileSync(cmd, args, { cwd, stdio: 'inherit' });
       const toProject = new Map(Object.entries(PROJECT_ARTIFACTS).map(([project, part]) => [part, project]));
       const result = await deploy({
         stores,
@@ -197,16 +245,21 @@ async function main() {
           } catch {
             return null;
           }
-          const out = execFileSync('pnpm', ['exec', 'nx', 'show', 'projects', '--affected', `--base=${base}`, '--head=HEAD', '--json'], {
-            cwd: ROOT,
-            encoding: 'utf8',
-            env: { ...process.env, NX_DAEMON: 'false' },
-          });
+          const out = execFileSync(
+            'pnpm',
+            ['exec', 'nx', 'show', 'projects', '--affected', `--base=${base}`, '--head=HEAD', '--json'],
+            {
+              cwd: ROOT,
+              encoding: 'utf8',
+              env: { ...process.env, NX_DAEMON: 'false' },
+            },
+          );
           return JSON.parse(out) as string[];
         },
         build: async (parts: DeployPart[]) => {
           const projects = parts.flatMap((p) => (p === 'content' ? [] : (toProject.get(p) ?? [])));
-          if (projects.length) sh('pnpm', ['exec', 'nx', 'run-many', '-t', 'build', '-p', projects.join(',')]);
+          if (projects.length)
+            sh('pnpm', ['exec', 'nx', 'run-many', '-t', 'build', '-p', projects.join(',')]);
           // Always: the shell and pre-rendered pages (embeds content; builds the content bundle too).
           sh('pnpm', ['exec', 'nx', 'run', 'prerender:run']);
         },
@@ -224,21 +277,31 @@ async function main() {
         log: (m) => console.log(`[deploy] ${m}`),
       });
       if (values['affected-out']) writeFileSync(values['affected-out'], JSON.stringify(result.affected));
-      console.log(`✔ deployed ${result.plan.length ? result.plan.join(', ') : 'Worker only'} to ${values.env}${result.promoted.length ? ` (promoted ${result.promoted.join(', ')})` : ''}`);
+      console.log(
+        `✔ deployed ${result.plan.length ? result.plan.join(', ') : 'Worker only'} to ${values.env}${result.promoted.length ? ` (promoted ${result.promoted.join(', ')})` : ''}`,
+      );
       return;
     }
     case 'mark-verified': {
-      if (values.env !== 'staging') throw new ReleaseError('mark-verified only applies to --env staging', 'invalid');
+      if (values.env !== 'staging')
+        throw new ReleaseError('mark-verified only applies to --env staging', 'invalid');
       const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
       await markVerified(stores, head);
       console.log(`✔ ${head.slice(0, 7)} verified on staging; it may now be deployed to production`);
       return;
     }
     case 'agent-config': {
-      const { before, after } = await updateAgentConfig(stores.manifests, parseAgentConfigFlags(values.enabled, values['daily-budget']));
+      const { before, after } = await updateAgentConfig(
+        stores.manifests,
+        parseAgentConfigFlags(values.enabled, values['daily-budget']),
+      );
       const show = (c: typeof before) => `${c.enabled ? 'on' : 'off'}, $${c.dailyBudgetUsd.toFixed(2)} a day`;
       const changed = JSON.stringify(before) !== JSON.stringify(after);
-      console.log(changed ? `✔ agent: ${show(before)} → ${show(after)} (live within a minute)` : `agent: ${show(after)}`);
+      console.log(
+        changed
+          ? `✔ agent: ${show(before)} → ${show(after)} (live within a minute)`
+          : `agent: ${show(after)}`,
+      );
       return;
     }
     case 'status': {

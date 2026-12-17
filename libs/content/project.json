@@ -8,7 +8,11 @@
     "bundle": {
       "command": "tsx src/cli/bundle.ts",
       "options": { "cwd": "{projectRoot}" },
-      "inputs": ["{projectRoot}/content/**/*", "{projectRoot}/src/**/*.ts", "!{projectRoot}/src/**/*.test.ts"],
+      "inputs": [
+        "{projectRoot}/content/**/*",
+        "{projectRoot}/src/**/*.ts",
+        "!{projectRoot}/src/**/*.test.ts"
+      ],
       "outputs": ["{workspaceRoot}/dist/libs/content"],
       "cache": true
     },

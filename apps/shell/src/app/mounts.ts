@@ -1,5 +1,12 @@
 import { fragmentUrl, isJsPolicy, isSubPath, isViewName } from '@befreeman/mfe-contract';
-import type { DeploymentManifest, EventBus, JsPolicy, RemoteContext, RemoteInstance, ViewName } from '@befreeman/mfe-contract';
+import type {
+  DeploymentManifest,
+  EventBus,
+  JsPolicy,
+  RemoteContext,
+  RemoteInstance,
+  ViewName,
+} from '@befreeman/mfe-contract';
 import type { CareerContentBundle } from '@befreeman/content';
 import { PREFIXES } from '@befreeman/page-templates';
 import type { RemoteName, RouteMatch } from '@befreeman/page-templates';
@@ -105,7 +112,9 @@ export function insertFragment(slot: HTMLElement, html: string): void {
   for (const template of slot.querySelectorAll<HTMLTemplateElement>('template[shadowrootmode]')) {
     const host = template.parentElement;
     if (!host || host.shadowRoot) continue;
-    const shadow = host.attachShadow({ mode: template.getAttribute('shadowrootmode') === 'closed' ? 'closed' : 'open' });
+    const shadow = host.attachShadow({
+      mode: template.getAttribute('shadowrootmode') === 'closed' ? 'closed' : 'open',
+    });
     shadow.append(template.content);
     template.remove();
   }
@@ -168,7 +177,16 @@ export class MountManager {
         return [];
       }
       this.markSlot(slot, name, 'pending');
-      const entry: Active = { name, slot, view: 'panel', host: null, ssr: false, instance: null, siteWide: true, route: current };
+      const entry: Active = {
+        name,
+        slot,
+        view: 'panel',
+        host: null,
+        ssr: false,
+        instance: null,
+        siteWide: true,
+        route: current,
+      };
       this.siteWide.push(entry);
       return [this.prepare(entry, current(), this.generation)];
     });
@@ -241,7 +259,8 @@ export class MountManager {
           },
           { rootMargin: '300px 0px' },
         );
-        (slot as HTMLElement & { __bfMount?: () => void }).__bfMount = () => void this.mountOne(entry, route, gen).then(resolve);
+        (slot as HTMLElement & { __bfMount?: () => void }).__bfMount = () =>
+          void this.mountOne(entry, route, gen).then(resolve);
         this.observer.observe(slot);
       });
     }
@@ -259,7 +278,11 @@ export class MountManager {
     return new Promise<void>((resolve) => {
       const activate = (event: Event) => {
         if (event instanceof KeyboardEvent && event.key !== 'Enter' && event.key !== ' ') return;
-        if (event instanceof MouseEvent && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
+        if (
+          event instanceof MouseEvent &&
+          (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        )
+          return;
         event.preventDefault();
         slot.removeEventListener('click', activate);
         slot.removeEventListener('keydown', activate);
@@ -284,7 +307,12 @@ export class MountManager {
    * Fetch a slot's fragment and insert it behind the placeholder, revealing it once it is styled. Resolves to
    * null, or to why there is nothing to show; the placeholder then stays for the caller to resolve.
    */
-  private async fill(slot: HTMLElement, name: string, view: ViewName, subPath: string): Promise<FragmentFailure | null> {
+  private async fill(
+    slot: HTMLElement,
+    name: string,
+    view: ViewName,
+    subPath: string,
+  ): Promise<FragmentFailure | null> {
     // The panel is a launcher in a corner: a skeleton would only draw a box where nothing goes.
     if (view !== 'panel') this.placeholders.show(slot);
     const version = this.manifestEntry(name)?.version ?? 'n/a';
@@ -294,7 +322,11 @@ export class MountManager {
     if (!url) return { missing: false, error: none };
     let html: string | null;
     try {
-      html = await withTimeout((this.deps.fetchFragment ?? defaultFetchFragment)(url), this.deps.timeoutMs, `fetching ${url}`);
+      html = await withTimeout(
+        (this.deps.fetchFragment ?? defaultFetchFragment)(url),
+        this.deps.timeoutMs,
+        `fetching ${url}`,
+      );
     } catch (error) {
       return { missing: false, error: error instanceof Error ? error : new Error(String(error)) };
     }
@@ -307,7 +339,11 @@ export class MountManager {
       return { missing: false, error: new Error(`${url} has no markup`) };
     }
     // Unstyled markup is still readable, so a stylesheet that never answers only delays the reveal.
-    await withTimeout((this.deps.stylesReady ?? stylesheetsSettled)(host), this.deps.timeoutMs, `styles of ${url}`).catch(() => undefined);
+    await withTimeout(
+      (this.deps.stylesReady ?? stylesheetsSettled)(host),
+      this.deps.timeoutMs,
+      `styles of ${url}`,
+    ).catch(() => undefined);
     this.placeholders.hide(slot);
     return null;
   }
@@ -320,7 +356,11 @@ export class MountManager {
     this.markSlot(slot, name, 'failed', error.message);
     this.report(name, 'fragment', error);
     this.placeholders.announce(`${label} couldn’t be loaded.`);
-    const button = showSlotError(slot, { label, href: PREFIXES[name], onRetry: () => void this.retrySummary(entry, route, gen) });
+    const button = showSlotError(slot, {
+      label,
+      href: PREFIXES[name],
+      onRetry: () => void this.retrySummary(entry, route, gen),
+    });
     if (retried) button.focus();
   }
 
@@ -353,20 +393,33 @@ export class MountManager {
     const entry = this.manifestEntry(name);
     slot.dataset['remoteState'] = state;
     slot.dataset['remoteFramework'] = entry?.framework ?? 'unknown';
-    this.setStatus({
-      name,
-      version: entry?.version ?? 'n/a',
-      framework: entry?.framework ?? 'unknown',
-      state,
-      ...(error ? { error } : {}),
-    }, slot.dataset['view']);
+    this.setStatus(
+      {
+        name,
+        version: entry?.version ?? 'n/a',
+        framework: entry?.framework ?? 'unknown',
+        state,
+        ...(error ? { error } : {}),
+      },
+      slot.dataset['view'],
+    );
   }
 
-  private context(name: string, route: RouteMatch, view: ViewName, content: CareerContentBundle, activated = false): RemoteContext<CareerContentBundle> {
+  private context(
+    name: string,
+    route: RouteMatch,
+    view: ViewName,
+    content: CareerContentBundle,
+    activated = false,
+  ): RemoteContext<CareerContentBundle> {
     const entry = this.manifestEntry(name);
     return {
       ...(activated ? { activated: true } : {}),
-      route: { path: route.path, subPath: route.owner === name ? route.subPath : '', query: new URLSearchParams(location.search) },
+      route: {
+        path: route.path,
+        subPath: route.owner === name ? route.subPath : '',
+        query: new URLSearchParams(location.search),
+      },
       view,
       content,
       bus: this.deps.bus,
@@ -378,7 +431,12 @@ export class MountManager {
   private report(name: string, phase: 'load' | 'fragment' | 'mount' | 'unmount' | 'runtime', error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`[shell] remote "${name}" failed during ${phase}:`, error);
-    this.deps.bus.publish('remote:error', { name, version: this.manifestEntry(name)?.version ?? 'n/a', phase, message });
+    this.deps.bus.publish('remote:error', {
+      name,
+      version: this.manifestEntry(name)?.version ?? 'n/a',
+      phase,
+      message,
+    });
   }
 
   private async mountOne(entry: Active, mountedAt: RouteMatch, gen: number): Promise<void> {
@@ -419,7 +477,11 @@ export class MountManager {
       if (entry.ssr) el.hidden = true;
       shadow.append(el);
 
-      const instance = await withTimeout(mod.mount(el, this.context(name, route, entry.view, content, entry.activated)), this.deps.timeoutMs, `mounting ${name}`);
+      const instance = await withTimeout(
+        mod.mount(el, this.context(name, route, entry.view, content, entry.activated)),
+        this.deps.timeoutMs,
+        `mounting ${name}`,
+      );
       if (stale()) {
         await instance.unmount().catch(() => undefined);
         if (entry.ssr) el.remove();
@@ -432,13 +494,18 @@ export class MountManager {
       this.placeholders.hide(slot);
       if (entry.ssr) {
         // `:scope` matches nothing on a ShadowRoot, so walk its direct children.
-        for (const node of [...shadow.children]) if (node.hasAttribute('data-ssr') || node.matches('link[rel="stylesheet"]')) node.remove();
+        for (const node of [...shadow.children])
+          if (node.hasAttribute('data-ssr') || node.matches('link[rel="stylesheet"]')) node.remove();
         el.hidden = false;
       }
       host.dataset['state'] = 'mounted';
       slot.querySelector(':scope > .bf-remote-notice')?.remove();
       this.markSlot(slot, name, 'mounted');
-      this.deps.bus.publish('remote:mounted', { name, version: this.manifestEntry(name)?.version ?? 'n/a', view: entry.view });
+      this.deps.bus.publish('remote:mounted', {
+        name,
+        version: this.manifestEntry(name)?.version ?? 'n/a',
+        view: entry.view,
+      });
     } catch (error) {
       if (entry.ssr) {
         // Keep the server markup: it is the static version.

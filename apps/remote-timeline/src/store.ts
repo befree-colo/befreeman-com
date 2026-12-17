@@ -11,7 +11,10 @@ export interface TimelineStoreOptions {
   entrance?: boolean;
 }
 
-export function createTimelineStore(ctx: RemoteContext<CareerContentBundle>, opts: TimelineStoreOptions = {}) {
+export function createTimelineStore(
+  ctx: RemoteContext<CareerContentBundle>,
+  opts: TimelineStoreOptions = {},
+) {
   const entrance = opts.entrance ?? true;
   const state = reactive({
     content: ctx.content,

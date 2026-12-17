@@ -3,9 +3,7 @@
   "name": "prerender",
   "projectType": "library",
   "sourceRoot": "tools/prerender/src",
-  "tags": [
-    "type:tool"
-  ],
+  "tags": ["type:tool"],
   "targets": {
     "run": {
       "command": "tsx src/cli.ts",
@@ -14,15 +12,11 @@
       },
       "dependsOn": [
         {
-          "projects": [
-            "shell"
-          ],
+          "projects": ["shell"],
           "target": "build"
         },
         {
-          "projects": [
-            "content"
-          ],
+          "projects": ["content"],
           "target": "bundle"
         }
       ]

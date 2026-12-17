@@ -93,7 +93,12 @@ export class CitationParser {
       const key = `${chunk.entity.type}:${chunk.entity.id}`;
       if (this.seen.has(key)) continue;
       this.seen.add(key);
-      const citation: Citation = { chunkId: chunk.id, entity: { ...chunk.entity }, title: chunk.title, url: chunk.url };
+      const citation: Citation = {
+        chunkId: chunk.id,
+        entity: { ...chunk.entity },
+        title: chunk.title,
+        url: chunk.url,
+      };
       citations.push(citation);
       this.citations.push(citation);
     }

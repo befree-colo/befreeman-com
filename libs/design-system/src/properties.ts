@@ -61,6 +61,14 @@ export async function propertyRegistrations(theme: string): Promise<string> {
   const css = compiler.build(PROPERTY_PROBE_CLASSES);
   const rules = [...css.matchAll(/@property\s+(--[\w-]+)\s*\{[^}]*\}/g)];
   const unique = new Map<string, string>();
-  for (const m of rules) unique.set(m[1] ?? '', m[0].replace(/\s+/g, ' ').replace('{ ', '{\n  ').replace(/; /g, ';\n  ').replace(/;?\s*\}$/, ';\n}'));
+  for (const m of rules)
+    unique.set(
+      m[1] ?? '',
+      m[0]
+        .replace(/\s+/g, ' ')
+        .replace('{ ', '{\n  ')
+        .replace(/; /g, ';\n  ')
+        .replace(/;?\s*\}$/, ';\n}'),
+    );
   return [...unique.values()].sort().join('\n');
 }

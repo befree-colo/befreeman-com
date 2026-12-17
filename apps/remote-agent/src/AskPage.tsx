@@ -10,8 +10,8 @@ function Intro({ name }: { name: string }) {
         Ask about my career
       </h1>
       <p className="mt-4 text-lg text-ink-muted">
-        An AI agent answers questions about {name}'s roles, achievements, skills and patents, using only the content of this site. Each answer links to the
-        evidence behind it.
+        An AI agent answers questions about {name}'s roles, achievements, skills and patents, using only the
+        content of this site. Each answer links to the evidence behind it.
       </p>
     </header>
   );

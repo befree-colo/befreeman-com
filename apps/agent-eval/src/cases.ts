@@ -51,11 +51,20 @@ export interface EvalCase {
 
 const ENTITY = /^(profile|role|achievement|caseStudy|skill|patent):[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const CHECK_KEYS = new Set(['mustCite', 'mustCiteAny', 'mustNotCite', 'mustDecline', 'mustSayNotCovered', 'mustContain', 'mustNotContain']);
+const CHECK_KEYS = new Set([
+  'mustCite',
+  'mustCiteAny',
+  'mustNotCite',
+  'mustDecline',
+  'mustSayNotCovered',
+  'mustContain',
+  'mustNotContain',
+]);
 const ENTITY_CHECKS = ['mustCite', 'mustCiteAny', 'mustNotCite'] as const;
 const TEXT_CHECKS = ['mustContain', 'mustNotContain'] as const;
 
-const isStringList = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.every((s) => typeof s === 'string' && s.length > 0);
+const isStringList = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.length > 0 && v.every((s) => typeof s === 'string' && s.length > 0);
 
 function parseCase(value: unknown): EvalCase {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('not an object');
@@ -71,20 +80,32 @@ function parseCase(value: unknown): EvalCase {
       throw new Error(`history[${i}] must be a ${i % 2 === 0 ? 'user' : 'assistant'} message`);
     }
   });
-  if (!checks || typeof checks !== 'object' || Array.isArray(checks)) throw new Error('checks must be an object');
+  if (!checks || typeof checks !== 'object' || Array.isArray(checks))
+    throw new Error('checks must be an object');
   const c = checks as Record<string, unknown>;
   const unknown = Object.keys(c).filter((k) => !CHECK_KEYS.has(k));
   if (unknown.length) throw new Error(`unknown checks: ${unknown.join(', ')}`);
   if (!Object.keys(c).length) throw new Error('a case needs at least one check');
   for (const key of ENTITY_CHECKS) {
     if (c[key] === undefined) continue;
-    if (!isStringList(c[key]) || !c[key].every((e) => ENTITY.test(e))) throw new Error(`${key} must list entities as type:id`);
+    if (!isStringList(c[key]) || !c[key].every((e) => ENTITY.test(e)))
+      throw new Error(`${key} must list entities as type:id`);
   }
-  for (const key of TEXT_CHECKS) if (c[key] !== undefined && !isStringList(c[key])) throw new Error(`${key} must list text`);
-  for (const key of ['mustDecline', 'mustSayNotCovered'] as const) if (c[key] !== undefined && c[key] !== true) throw new Error(`${key} must be true`);
-  if (c['mustDecline'] && c['mustSayNotCovered']) throw new Error('a case cannot both decline and say the content does not cover it');
-  if ((c['mustDecline'] || c['mustSayNotCovered']) && (c['mustCite'] || c['mustCiteAny'])) throw new Error('a declined or uncovered answer cites nothing');
-  return { id, category: category as Category, question, history: history as HistoryMessage[], checks: c as Checks };
+  for (const key of TEXT_CHECKS)
+    if (c[key] !== undefined && !isStringList(c[key])) throw new Error(`${key} must list text`);
+  for (const key of ['mustDecline', 'mustSayNotCovered'] as const)
+    if (c[key] !== undefined && c[key] !== true) throw new Error(`${key} must be true`);
+  if (c['mustDecline'] && c['mustSayNotCovered'])
+    throw new Error('a case cannot both decline and say the content does not cover it');
+  if ((c['mustDecline'] || c['mustSayNotCovered']) && (c['mustCite'] || c['mustCiteAny']))
+    throw new Error('a declined or uncovered answer cites nothing');
+  return {
+    id,
+    category: category as Category,
+    question,
+    history: history as HistoryMessage[],
+    checks: c as Checks,
+  };
 }
 
 /** Parse a JSONL case file; throws naming the line of the first bad case, or a repeated id. */

@@ -4,7 +4,20 @@ import { join } from 'node:path';
 import { Miniflare } from 'miniflare';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { laggingManifests } from './lagging';
-import { HISTORY, LIVE, ReleaseError, init, promote, promoteContent, publish, publishContent, readLive, rollback, updateLive, withVersion } from './release';
+import {
+  HISTORY,
+  LIVE,
+  ReleaseError,
+  init,
+  promote,
+  promoteContent,
+  publish,
+  publishContent,
+  readLive,
+  rollback,
+  updateLive,
+  withVersion,
+} from './release';
 import type { SmokeCheck } from './release';
 import { miniflareStores } from './stores';
 import type { Stores } from './stores';
@@ -15,7 +28,10 @@ let tmp: string;
 /** A minimal server-render entry: every remote must publish one. */
 const RENDER_MJS = `export default { views: { page: { js: 'visible' } }, styles: [], render: (view) => view };`;
 
-async function fakeBuild(entry: 'remoteEntry.js' | 'ui.js', extra: Record<string, string> = {}): Promise<string> {
+async function fakeBuild(
+  entry: 'remoteEntry.js' | 'ui.js',
+  extra: Record<string, string> = {},
+): Promise<string> {
   const dir = await mkdtemp(join(tmp, 'build-'));
   await writeFile(join(dir, entry), `/* ${entry} */`);
   const ssr = entry === 'remoteEntry.js' ? { 'ssr/render.mjs': RENDER_MJS } : {};
@@ -32,7 +48,12 @@ const t = (n: number) => new Date(Date.UTC(2026, 10, 13, 12, 0, n));
 beforeEach(async () => {
   tmp = await mkdtemp(join(tmpdir(), 'bf-release-'));
   stores = await miniflareStores(
-    new Miniflare({ modules: true, script: 'export default { fetch: () => new Response("") }', r2Buckets: ['ARTIFACTS'], kvNamespaces: ['MANIFESTS'] }),
+    new Miniflare({
+      modules: true,
+      script: 'export default { fetch: () => new Response("") }',
+      r2Buckets: ['ARTIFACTS'],
+      kvNamespaces: ['MANIFESTS'],
+    }),
   );
 });
 afterEach(async () => {
@@ -45,7 +66,10 @@ async function bootstrap() {
   await publish(stores, 'skills', '1.0.0-a', await fakeBuild('remoteEntry.js'));
   await publish(stores, 'ui', '1.0.0-a', await fakeBuild('ui.js'));
   const contentDir = await mkdtemp(join(tmp, 'content-'));
-  await writeFile(join(contentDir, 'content.latest.json'), JSON.stringify({ version: 'c1', file: 'content.c1.json' }));
+  await writeFile(
+    join(contentDir, 'content.latest.json'),
+    JSON.stringify({ version: 'c1', file: 'content.c1.json' }),
+  );
   await writeFile(join(contentDir, 'content.c1.json'), '{"version":"c1"}');
   const content = await publishContent(stores, contentDir);
   return init(stores, { ui: '1.0.0-a', content, remotes: { timeline: '1.0.0-a', skills: '1.0.0-a' } }, t(0));
@@ -53,9 +77,20 @@ async function bootstrap() {
 
 describe('publish', () => {
   it('uploads every file under the immutable versioned prefix with content types', async () => {
-    const res = await publish(stores, 'timeline', '1.2.0-abc', await fakeBuild('remoteEntry.js', { 'assets/app.css': 'a{}' }));
+    const res = await publish(
+      stores,
+      'timeline',
+      '1.2.0-abc',
+      await fakeBuild('remoteEntry.js', { 'assets/app.css': 'a{}' }),
+    );
     expect(res.files).toBe(4);
-    for (const key of ['remoteEntry.js', 'assets/chunk.js', 'ssr/render.mjs', 'assets/app.css', '.published']) {
+    for (const key of [
+      'remoteEntry.js',
+      'assets/chunk.js',
+      'ssr/render.mjs',
+      'assets/app.css',
+      '.published',
+    ]) {
       expect(await stores.artifacts.exists(`remotes/timeline/1.2.0-abc/${key}`), key).toBe(true);
     }
   });
@@ -63,7 +98,9 @@ describe('publish', () => {
   it('refuses to re-publish an existing version without modifying it', async () => {
     await publish(stores, 'timeline', '1.2.0-abc', await fakeBuild('remoteEntry.js'));
     const put = vi.spyOn(stores.artifacts, 'put');
-    await expect(publish(stores, 'timeline', '1.2.0-abc', await fakeBuild('remoteEntry.js'))).rejects.toMatchObject({ code: 'duplicate-version' });
+    await expect(
+      publish(stores, 'timeline', '1.2.0-abc', await fakeBuild('remoteEntry.js')),
+    ).rejects.toMatchObject({ code: 'duplicate-version' });
     expect(put).not.toHaveBeenCalled();
   });
 
@@ -83,7 +120,12 @@ describe('promote', () => {
     const smoke = vi.fn(pass);
     const { next } = await promote(stores, 'timeline', '1.1.0-b', smoke, t(5));
     expect(smoke).toHaveBeenCalledWith([{ name: 'timeline', version: '1.1.0-b' }], ['timeline']);
-    expect(next.remotes['timeline']).toMatchObject({ version: '1.1.0-b', entry: '/remotes/timeline/1.1.0-b/remoteEntry.js', scope: 'bf_timeline', framework: 'vue' });
+    expect(next.remotes['timeline']).toMatchObject({
+      version: '1.1.0-b',
+      entry: '/remotes/timeline/1.1.0-b/remoteEntry.js',
+      scope: 'bf_timeline',
+      framework: 'vue',
+    });
     expect((await readLive(stores))?.remotes['timeline']?.version).toBe('1.1.0-b');
     expect((await readLive(stores))?.remotes['skills']?.version).toBe('1.0.0-a');
     expect(JSON.parse((await stores.manifests.get(`${HISTORY}${t(5).toISOString()}`))!)).toEqual(before);
@@ -92,7 +134,9 @@ describe('promote', () => {
   it('leaves the live manifest untouched when the smoke check fails', async () => {
     const before = await bootstrap();
     await publish(stores, 'timeline', '1.1.0-b', await fakeBuild('remoteEntry.js'));
-    await expect(promote(stores, 'timeline', '1.1.0-b', async () => ['console error: boom'], t(5))).rejects.toMatchObject({ code: 'smoke-failed' });
+    await expect(
+      promote(stores, 'timeline', '1.1.0-b', async () => ['console error: boom'], t(5)),
+    ).rejects.toMatchObject({ code: 'smoke-failed' });
     expect(await readLive(stores)).toEqual(before);
     expect(await stores.manifests.list(HISTORY)).toEqual([]);
   });
@@ -100,7 +144,9 @@ describe('promote', () => {
   it('a ui promotion is checked against every live remote and blocked if any fails', async () => {
     const before = await bootstrap();
     await publish(stores, 'ui', '2.0.0-x', await fakeBuild('ui.js'));
-    const smoke: SmokeCheck = vi.fn(async (_o, remotes) => (remotes.includes('skills') ? ['skills: mount failed with ui@2.0.0-x'] : []));
+    const smoke: SmokeCheck = vi.fn(async (_o, remotes) =>
+      remotes.includes('skills') ? ['skills: mount failed with ui@2.0.0-x'] : [],
+    );
     await expect(promote(stores, 'ui', '2.0.0-x', smoke, t(5))).rejects.toThrow(/skills: mount failed/);
     expect(smoke).toHaveBeenCalledWith([{ name: 'ui', version: '2.0.0-x' }], ['timeline', 'skills']);
     expect(await readLive(stores)).toEqual(before);
@@ -114,7 +160,10 @@ describe('promote', () => {
   it('promotes a new content bundle', async () => {
     await bootstrap();
     const dir = await mkdtemp(join(tmp, 'content2-'));
-    await writeFile(join(dir, 'content.latest.json'), JSON.stringify({ version: 'c2', file: 'content.c2.json' }));
+    await writeFile(
+      join(dir, 'content.latest.json'),
+      JSON.stringify({ version: 'c2', file: 'content.c2.json' }),
+    );
     await writeFile(join(dir, 'content.c2.json'), '{}');
     const c2 = await publishContent(stores, dir);
     await promoteContent(stores, c2, t(6));
@@ -128,7 +177,10 @@ describe('updateLive', () => {
     await bootstrap();
     await publish(stores, 'timeline', '1.1.0-b', await fakeBuild('remoteEntry.js'));
     const lagging = laggingManifests(stores, 2);
-    const { next } = await updateLive(lagging, (live) => withVersion(live, 'timeline', '1.1.0-b'), { now: t(5), confirm: { attempts: 3, delayMs: 0 } });
+    const { next } = await updateLive(lagging, (live) => withVersion(live, 'timeline', '1.1.0-b'), {
+      now: t(5),
+      confirm: { attempts: 3, delayMs: 0 },
+    });
     expect(next.remotes['timeline']?.version).toBe('1.1.0-b');
     expect((await readLive(lagging))?.remotes['timeline']?.version).toBe('1.1.0-b');
   });
@@ -138,7 +190,10 @@ describe('updateLive', () => {
     await publish(stores, 'timeline', '1.1.0-b', await fakeBuild('remoteEntry.js'));
     const lagging = laggingManifests(stores, 5);
     await expect(
-      updateLive(lagging, (live) => withVersion(live, 'timeline', '1.1.0-b'), { now: t(5), confirm: { attempts: 3, delayMs: 0 } }),
+      updateLive(lagging, (live) => withVersion(live, 'timeline', '1.1.0-b'), {
+        now: t(5),
+        confirm: { attempts: 3, delayMs: 0 },
+      }),
     ).rejects.toMatchObject({ code: 'update-not-confirmed', message: expect.stringContaining(LIVE) });
   });
 
@@ -180,7 +235,9 @@ describe('rollback', () => {
     await publish(stores, 'skills', '1.2.0-c', await fakeBuild('remoteEntry.js'));
     await promote(stores, 'skills', '1.1.0-b', pass, t(5));
     await promote(stores, 'skills', '1.2.0-c', pass, t(6));
-    expect((await rollback(stores, 'skills', '1.0.0-a', t(7))).next.remotes['skills']?.version).toBe('1.0.0-a');
+    expect((await rollback(stores, 'skills', '1.0.0-a', t(7))).next.remotes['skills']?.version).toBe(
+      '1.0.0-a',
+    );
   });
 
   it('explains when there is nothing to roll back to', async () => {

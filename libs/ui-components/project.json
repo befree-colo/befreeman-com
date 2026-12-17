@@ -3,9 +3,7 @@
   "name": "ui-components",
   "projectType": "library",
   "sourceRoot": "libs/ui-components/src",
-  "tags": [
-    "type:lib"
-  ],
+  "tags": ["type:lib"],
   "targets": {
     "test": {
       "command": "vitest run",
@@ -36,32 +34,22 @@
         "{projectRoot}/src/types.ts",
         "{projectRoot}/scripts/**/*.ts"
       ],
-      "outputs": [
-        "{projectRoot}/custom-elements.json",
-        "{projectRoot}/types"
-      ]
+      "outputs": ["{projectRoot}/custom-elements.json", "{projectRoot}/types"]
     },
     "build": {
       "command": "vite build",
       "options": {
         "cwd": "{projectRoot}"
       },
-      "inputs": [
-        "production",
-        "^production"
-      ],
-      "outputs": [
-        "{workspaceRoot}/dist/libs/ui-components"
-      ]
+      "inputs": ["production", "^production"],
+      "outputs": ["{workspaceRoot}/dist/libs/ui-components"]
     },
     "verify-artifact": {
       "command": "tsx test/artifact/verify.ts",
       "options": {
         "cwd": "{projectRoot}"
       },
-      "dependsOn": [
-        "build"
-      ]
+      "dependsOn": ["build"]
     }
   }
 }

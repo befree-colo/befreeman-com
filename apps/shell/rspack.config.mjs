@@ -38,7 +38,12 @@ export default defineConfig((_env, argv) => {
     },
     plugins: [
       new rspack.DefinePlugin({ __BF_PRODUCTION__: JSON.stringify(isProd) }),
-      new rspack.HtmlRspackPlugin({ template: './src/index.html', inject: 'body', scriptLoading: 'module', minify: false }),
+      new rspack.HtmlRspackPlugin({
+        template: './src/index.html',
+        inject: 'body',
+        scriptLoading: 'module',
+        minify: false,
+      }),
       new rspack.CopyRspackPlugin({ patterns: [{ from: 'public', to: '.' }] }),
     ],
     performance: { hints: false },

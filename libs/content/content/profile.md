@@ -16,6 +16,7 @@ certifications:
   - { name: Angular (Advanced), issuer: HackerRank, date: "2025-02" }
   - { name: CSS (Basic), issuer: HackerRank, date: "2025-02" }
 ---
+
 I'm a principal software engineer with more than two decades of experience architecting and delivering secure,
 resilient on-premise and cloud-based systems across the full stack, from highly available, multi-region backends and
 event processing to fast, accessible, localized web interfaces.

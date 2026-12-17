@@ -17,7 +17,9 @@ function prefersReducedMotion(): boolean {
 /** A local time such as "5:00 PM" for a resting agent's return. */
 function timeOf(iso: string | undefined): string {
   const d = iso ? new Date(iso) : null;
-  return d && !Number.isNaN(d.getTime()) ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'tomorrow';
+  return d && !Number.isNaN(d.getTime())
+    ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : 'tomorrow';
 }
 
 export function ContactPath({ lead = 'You can also reach me directly' }: { lead?: string }) {
@@ -98,17 +100,37 @@ function Message({ turn, bus, reduced }: { turn: Turn; bus: EventBus; reduced: b
   // With reduced motion the answer appears whole, when complete.
   const visible = turn.done || !reduced ? turn.text : '';
   return (
-    <li className="mr-8 rounded-lg bg-surface-raised px-4 py-2 ring-1 ring-border" data-role="assistant" aria-busy={!turn.done}>
+    <li
+      className="mr-8 rounded-lg bg-surface-raised px-4 py-2 ring-1 ring-border"
+      data-role="assistant"
+      aria-busy={!turn.done}
+    >
       <span className="sr-only">Agent: </span>
-      {visible ? <span className="whitespace-pre-line">{visible}</span> : <span className="text-ink-muted">Thinking…</span>}
+      {visible ? (
+        <span className="whitespace-pre-line">{visible}</span>
+      ) : (
+        <span className="text-ink-muted">Thinking…</span>
+      )}
       {turn.done ? <Citations citations={turn.citations} bus={bus} /> : null}
     </li>
   );
 }
 
-function Notice({ error, onRetry, onReset }: { error: AgentError; onRetry: () => void; onReset: () => void }) {
+function Notice({
+  error,
+  onRetry,
+  onReset,
+}: {
+  error: AgentError;
+  onRetry: () => void;
+  onReset: () => void;
+}) {
   const retry = (
-    <button type="button" className="mt-2 rounded-pill bg-accent px-4 py-1.5 text-sm font-semibold text-accent-ink" onClick={onRetry}>
+    <button
+      type="button"
+      className="mt-2 rounded-pill bg-accent px-4 py-1.5 text-sm font-semibold text-accent-ink"
+      onClick={onRetry}
+    >
       Try again
     </button>
   );
@@ -121,7 +143,11 @@ function Notice({ error, onRetry, onReset }: { error: AgentError; onRetry: () =>
       body = (
         <>
           <p>This conversation is full.</p>
-          <button type="button" className="mt-2 rounded-pill bg-accent px-4 py-1.5 text-sm font-semibold text-accent-ink" onClick={onReset}>
+          <button
+            type="button"
+            className="mt-2 rounded-pill bg-accent px-4 py-1.5 text-sm font-semibold text-accent-ink"
+            onClick={onReset}
+          >
             Start a new conversation
           </button>
         </>
@@ -163,7 +189,11 @@ function Notice({ error, onRetry, onReset }: { error: AgentError; onRetry: () =>
       );
   }
   return (
-    <div className="rounded-lg bg-surface-sunken px-4 py-3 text-sm ring-1 ring-border" role="alert" data-error={error.code}>
+    <div
+      className="rounded-lg bg-surface-sunken px-4 py-3 text-sm ring-1 ring-border"
+      role="alert"
+      data-error={error.code}
+    >
       {body}
     </div>
   );
@@ -196,7 +226,11 @@ export function Conversation({ store, bus, autoFocus = false, inputRef }: Conver
     const el = field.current;
     if (!autoFocus || !el) return;
     el.focus();
-    if ((el.getRootNode() as Document | ShadowRoot).activeElement === el || typeof ResizeObserver === 'undefined') return;
+    if (
+      (el.getRootNode() as Document | ShadowRoot).activeElement === el ||
+      typeof ResizeObserver === 'undefined'
+    )
+      return;
     const observer = new ResizeObserver(() => {
       if (!el.getClientRects().length) return;
       observer.disconnect();
@@ -243,11 +277,20 @@ export function Conversation({ store, bus, autoFocus = false, inputRef }: Conver
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="conversation">
       {snap.turns.length === 0 ? (
-        <p id={ids.notice} className="rounded-lg bg-surface-sunken px-4 py-3 text-sm text-ink-muted ring-1 ring-border" data-testid="privacy-notice">
+        <p
+          id={ids.notice}
+          className="rounded-lg bg-surface-sunken px-4 py-3 text-sm text-ink-muted ring-1 ring-border"
+          data-testid="privacy-notice"
+        >
           {PRIVACY_NOTICE}
         </p>
       ) : null}
-      <ol ref={listRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto" aria-live="off" aria-label="Conversation">
+      <ol
+        ref={listRef}
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto"
+        aria-live="off"
+        aria-label="Conversation"
+      >
         {snap.turns.map((t) => (
           <Message key={t.id} turn={t} bus={bus} reduced={reduced} />
         ))}
@@ -261,7 +304,10 @@ export function Conversation({ store, bus, autoFocus = false, inputRef }: Conver
           <ContactPath />
         </div>
       ) : state === 'resting' ? (
-        <div className="rounded-lg bg-surface-sunken px-4 py-3 text-sm ring-1 ring-border" data-state="resting">
+        <div
+          className="rounded-lg bg-surface-sunken px-4 py-3 text-sm ring-1 ring-border"
+          data-state="resting"
+        >
           <p>The agent is resting until {timeOf(snap.status?.until)}.</p>
           <ContactPath />
         </div>
@@ -275,7 +321,11 @@ export function Conversation({ store, bus, autoFocus = false, inputRef }: Conver
         />
       ) : null}
       <div ref={checkRef} data-testid="human-check" />
-      <form className="flex flex-col gap-2" onSubmit={submit} aria-describedby={snap.turns.length === 0 ? ids.notice : undefined}>
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={submit}
+        aria-describedby={snap.turns.length === 0 ? ids.notice : undefined}
+      >
         <label htmlFor={ids.field} className="text-sm font-semibold">
           Your question
         </label>
@@ -293,7 +343,11 @@ export function Conversation({ store, bus, autoFocus = false, inputRef }: Conver
           onKeyDown={onKeyDown}
         />
         <div className="flex items-center justify-between gap-3">
-          <span id={ids.count} className={`text-xs ${left < 0 ? 'font-semibold text-accent' : 'text-ink-muted'}`} data-testid="counter">
+          <span
+            id={ids.count}
+            className={`text-xs ${left < 0 ? 'font-semibold text-accent' : 'text-ink-muted'}`}
+            data-testid="counter"
+          >
             {left < 0 ? `${-left} characters over the ${MAX_QUESTION} limit` : `${left} characters left`}
           </span>
           <button

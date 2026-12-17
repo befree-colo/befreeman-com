@@ -120,7 +120,12 @@ export class ConversationStore {
   }
 
   private save(): void {
-    const saved: Saved = { v: 1, turns: this.snapshot.turns.filter((t) => t.done), token: this.token, expiresAt: this.expiresAt };
+    const saved: Saved = {
+      v: 1,
+      turns: this.snapshot.turns.filter((t) => t.done),
+      token: this.token,
+      expiresAt: this.expiresAt,
+    };
     try {
       this.store?.setItem(STORAGE_KEY, JSON.stringify(saved));
     } catch {
@@ -213,11 +218,16 @@ export class ConversationStore {
         } catch (error) {
           // An expired session gets one new human check, then the question is asked again.
           const code = error instanceof AgentError ? error.code : null;
-          if (attempt === 0 && (code === 'session-expired' || code === 'invalid-session') && !answer.text) continue;
+          if (attempt === 0 && (code === 'session-expired' || code === 'invalid-session') && !answer.text)
+            continue;
           throw error;
         }
       }
-      update(result.replaceText !== undefined ? { text: result.replaceText, citations: [], done: true } : { done: true });
+      update(
+        result.replaceText !== undefined
+          ? { text: result.replaceText, citations: [], done: true }
+          : { done: true },
+      );
       this.set({ busy: false });
       this.save();
     } catch (error) {

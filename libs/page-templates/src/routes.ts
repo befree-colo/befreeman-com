@@ -60,14 +60,27 @@ export function normalizePath(path: string): string {
 
 export function matchRoute(rawPath: string): RouteMatch {
   const path = normalizePath(rawPath);
-  if (path === '/') return { kind: 'home', path, owner: null, subPath: '', slots: [...HOME_REMOTES.map((name): RouteSlot => ({ name, view: 'summary' })), ...SITE_WIDE_SLOTS] };
+  if (path === '/')
+    return {
+      kind: 'home',
+      path,
+      owner: null,
+      subPath: '',
+      slots: [...HOME_REMOTES.map((name): RouteSlot => ({ name, view: 'summary' })), ...SITE_WIDE_SLOTS],
+    };
   for (const name of REMOTE_NAMES) {
     const prefix = PREFIXES[name];
     if (path === prefix || path.startsWith(prefix + '/')) {
       const subPath = decodeURIComponent(path.slice(prefix.length).replace(/^\//, ''));
       // Only achievements has sub-pages; anything deeper elsewhere is unknown.
       if (subPath && (name !== 'achievements' || subPath.includes('/'))) break;
-      return { kind: KIND[name], path, owner: name, subPath, slots: [{ name, view: 'page' }, ...SITE_WIDE_SLOTS] };
+      return {
+        kind: KIND[name],
+        path,
+        owner: name,
+        subPath,
+        slots: [{ name, view: 'page' }, ...SITE_WIDE_SLOTS],
+      };
     }
   }
   return { kind: 'not-found', path, owner: null, subPath: '', slots: [...SITE_WIDE_SLOTS] };
@@ -75,10 +88,20 @@ export function matchRoute(rawPath: string): RouteMatch {
 
 /** Every page that should be pre-rendered for the given achievement ids. */
 export function prerenderPaths(achievementIds: string[]): string[] {
-  return ['/', '/achievements', ...achievementIds.map((id) => `/achievements/${id}`), '/timeline', '/skills', '/patents', '/ask'];
+  return [
+    '/',
+    '/achievements',
+    ...achievementIds.map((id) => `/achievements/${id}`),
+    '/timeline',
+    '/skills',
+    '/patents',
+    '/ask',
+  ];
 }
 
 /** The fragment each slot on `route` is filled with (the Worker fills them), e.g. `patents:summary` or `achievements:page/<id>`. */
 export function fragmentSlots(route: RouteMatch): string[] {
-  return route.slots.map((s) => `${s.name}:${s.view}${s.view === 'page' && isSubPath(route.subPath) ? `/${route.subPath}` : ''}`);
+  return route.slots.map(
+    (s) => `${s.name}:${s.view}${s.view === 'page' && isSubPath(route.subPath) ? `/${route.subPath}` : ''}`,
+  );
 }

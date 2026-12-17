@@ -32,66 +32,66 @@ Dates are `YYYY-MM`, except a patent's `issued`, which is the full `YYYY-MM-DD` 
 
 ### `profile.md`
 
-| Field | Required | Notes |
-|---|---|---|
-| `name`, `headline`, `valueStatement` | yes | shown in the hero |
-| `location` | no | |
-| `email` | no | **never published in plain text**; the bundle only contains an obfuscated token used by the contact button |
-| `links` | no | list of `{ label, url, kind }`; `kind` is `linkedin`, `github`, `bitbucket`, `website`, or `other` |
-| `education` | no | list of `{ degree, institution, year }`; `year` is optional, a four-digit number such as `2001` |
-| `certifications` | no | list of `{ name, issuer, date }`; `date` is optional, `YYYY-MM` |
-| body | no | your longer summary |
+| Field                                | Required | Notes                                                                                                      |
+| ------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------- |
+| `name`, `headline`, `valueStatement` | yes      | shown in the hero                                                                                          |
+| `location`                           | no       |                                                                                                            |
+| `email`                              | no       | **never published in plain text**; the bundle only contains an obfuscated token used by the contact button |
+| `links`                              | no       | list of `{ label, url, kind }`; `kind` is `linkedin`, `github`, `bitbucket`, `website`, or `other`         |
+| `education`                          | no       | list of `{ degree, institution, year }`; `year` is optional, a four-digit number such as `2001`            |
+| `certifications`                     | no       | list of `{ name, issuer, date }`; `date` is optional, `YYYY-MM`                                            |
+| body                                 | no       | your longer summary                                                                                        |
 
 No page shows `education` or `certifications` yet. They're in the bundle and the career-agent corpus for resumes and the
 agent.
 
 ### `roles/<id>.md`
 
-| Field | Required | Notes |
-|---|---|---|
-| `company`, `title`, `summary` | yes | |
-| `start` | yes | `YYYY-MM` |
-| `end` | no | `YYYY-MM`; omit for your current role |
-| `responsibilities` | yes | list, at least one |
-| `location` | no | |
-| body | no | narrative for the timeline's expanded view |
+| Field                         | Required | Notes                                      |
+| ----------------------------- | -------- | ------------------------------------------ |
+| `company`, `title`, `summary` | yes      |                                            |
+| `start`                       | yes      | `YYYY-MM`                                  |
+| `end`                         | no       | `YYYY-MM`; omit for your current role      |
+| `responsibilities`            | yes      | list, at least one                         |
+| `location`                    | no       |                                            |
+| body                          | no       | narrative for the timeline's expanded view |
 
 ### `achievements/<id>.md`
 
-| Field | Required | Notes |
-|---|---|---|
-| `title`, `summary` | yes | |
-| `role` | yes | ID of the role it was earned in |
-| `skills` | yes | list of skill IDs from `skills.yaml` (the technologies involved), at least one |
-| `impact` | yes | list of outcome statements, **at least one**; this is the evidence that sells |
-| `metrics` | no | list of `{ label, value }`, e.g. `{ label: Deploy time, value: "2h → 10m" }` |
-| `caseStudy` | no | ID of a case study |
-| `featured` | no | `true` to promote it on the home page |
-| `date` | no | `YYYY-MM` |
-| body | no | the longer story |
+| Field              | Required | Notes                                                                          |
+| ------------------ | -------- | ------------------------------------------------------------------------------ |
+| `title`, `summary` | yes      |                                                                                |
+| `role`             | yes      | ID of the role it was earned in                                                |
+| `skills`           | yes      | list of skill IDs from `skills.yaml` (the technologies involved), at least one |
+| `impact`           | yes      | list of outcome statements, **at least one**; this is the evidence that sells  |
+| `metrics`          | no       | list of `{ label, value }`, e.g. `{ label: Deploy time, value: "2h → 10m" }`   |
+| `caseStudy`        | no       | ID of a case study                                                             |
+| `featured`         | no       | `true` to promote it on the home page                                          |
+| `date`             | no       | `YYYY-MM`                                                                      |
+| body               | no       | the longer story                                                               |
 
 ### `case-studies/<id>.md`
 
-| Field | Required | Notes |
-|---|---|---|
-| `title`, `summary` | yes | |
-| `role` | yes | role ID |
-| `achievements` | yes | list of achievement IDs it tells the story of |
-| body | recommended | use `## Problem`, `## Approach`, `## Outcome` headings |
+| Field              | Required    | Notes                                                  |
+| ------------------ | ----------- | ------------------------------------------------------ |
+| `title`, `summary` | yes         |                                                        |
+| `role`             | yes         | role ID                                                |
+| `achievements`     | yes         | list of achievement IDs it tells the story of          |
+| body               | recommended | use `## Problem`, `## Approach`, `## Outcome` headings |
 
 ### `patents/<number>.md`
 
 Name the file after the publication number in lowercase, e.g. `patents/us12530268b2.md`. The site builds the Google
 Patents link and the display form (`US 12,530,268 B2`) from `number`, so there is no URL field.
 
-| Field | Required | Notes |
-|---|---|---|
-| `title` | yes | exactly as issued |
-| `number` | yes | U.S. publication number with kind code, e.g. `US12530268B2`; must be unique |
-| `issued` | yes | issue date, `YYYY-MM-DD` |
-| `assignee` | yes | company the invention was made for, e.g. `Dell` |
-| `summary` | yes | one plain-language sentence |
-| `role` | no | role ID the invention was made in; links the patent to the timeline |
+| Field      | Required | Notes                                                                       |
+| ---------- | -------- | --------------------------------------------------------------------------- |
+| `title`    | yes      | exactly as issued                                                           |
+| `number`   | yes      | U.S. publication number with kind code, e.g. `US12530268B2`; must be unique |
+| `issued`   | yes      | issue date, `YYYY-MM-DD`                                                    |
+| `assignee` | yes      | company the invention was made for, e.g. `Dell`                             |
+| `summary`  | yes      | one plain-language sentence                                                 |
+| `role`     | no       | role ID the invention was made in; links the patent to the timeline         |
 
 ### `skills.yaml`
 
@@ -108,6 +108,7 @@ categories:
 ## Validation rules
 
 The build fails when:
+
 - a field is missing or malformed (see the tables above);
 - two entities of the same type share an ID, or two patents share a publication number;
 - a reference (`role`, `skills`, `caseStudy`, `achievements`) points to an ID that does not exist;

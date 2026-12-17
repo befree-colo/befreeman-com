@@ -3,9 +3,7 @@
   "name": "agent-eval",
   "projectType": "application",
   "sourceRoot": "apps/agent-eval/src",
-  "tags": [
-    "type:app"
-  ],
+  "tags": ["type:app"],
   "targets": {
     "eval": {
       "command": "tsx src/cli.ts",

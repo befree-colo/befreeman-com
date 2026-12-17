@@ -3,23 +3,15 @@
   "name": "remote-skills",
   "projectType": "application",
   "sourceRoot": "apps/remote-skills/src",
-  "tags": [
-    "type:remote",
-    "framework:react"
-  ],
+  "tags": ["type:remote", "framework:react"],
   "targets": {
     "build": {
       "command": "rspack build -c rspack.config.mjs --mode production && rspack build -c rspack.ssr.config.mjs",
       "options": {
         "cwd": "{projectRoot}"
       },
-      "inputs": [
-        "production",
-        "^production"
-      ],
-      "outputs": [
-        "{workspaceRoot}/dist/apps/remote-skills"
-      ]
+      "inputs": ["production", "^production"],
+      "outputs": ["{workspaceRoot}/dist/apps/remote-skills"]
     },
     "typecheck": {
       "command": "tsc -p tsconfig.json --noEmit",
@@ -32,10 +24,7 @@
       "options": {
         "cwd": "{projectRoot}"
       },
-      "dependsOn": [
-        "^build",
-        "build"
-      ]
+      "dependsOn": ["^build", "build"]
     }
   }
 }

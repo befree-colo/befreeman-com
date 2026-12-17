@@ -10,7 +10,14 @@ import {
   redact,
   worstCaseMicroUsd,
 } from '@befreeman/agent-core';
-import type { AgentMessage, AgentProvider, Citation, FakeScript, PreparedCorpus, Usage } from '@befreeman/agent-core';
+import type {
+  AgentMessage,
+  AgentProvider,
+  Citation,
+  FakeScript,
+  PreparedCorpus,
+  Usage,
+} from '@befreeman/agent-core';
 import type { CareerContentBundle } from '@befreeman/content';
 import type { Env } from '../env';
 import { readLiveManifest } from '../manifest';
@@ -69,10 +76,17 @@ const STATUS: Record<AgentErrorCode, number> = {
 const NO_STORE = { 'cache-control': 'no-store' };
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...NO_STORE, ...headers } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', ...NO_STORE, ...headers },
+  });
 }
 
-export function agentError(code: AgentErrorCode, extra: Record<string, unknown> = {}, headers: Record<string, string> = {}): Response {
+export function agentError(
+  code: AgentErrorCode,
+  extra: Record<string, unknown> = {},
+  headers: Record<string, string> = {},
+): Response {
   return json(STATUS[code], { error: code, ...extra }, headers);
 }
 
@@ -111,7 +125,9 @@ export async function liveCorpus(env: Env): Promise<PreparedCorpus | null> {
 let fakeScript: FakeScript = (request) => {
   // Cites the first two chunks of the prompt, so the local stand-in and tests see real citations.
   const ids = [...request.system.matchAll(/<chunk id="([^"]+)"/g)].slice(0, 2).map((m) => m[1]);
-  return { deltas: ['From the site: ', `first fact [[cite:${ids[0]}]]`, `, second fact [[cite:${ids[1]}]].`] };
+  return {
+    deltas: ['From the site: ', `first fact [[cite:${ids[0]}]]`, `, second fact [[cite:${ids[1]}]].`],
+  };
 };
 
 /** Tests: script the `fake` provider. */
@@ -137,27 +153,38 @@ export function providerFor(env: Env): AgentProvider {
 
 function modelName(env: Env): string {
   if (env.AGENT_MODEL) return env.AGENT_MODEL;
-  return env.AGENT_PROVIDER === 'workers-ai' ? '@cf/google/gemma-4-26b-a4b-it' : env.AGENT_PROVIDER === 'fake' ? 'fake' : 'claude-haiku-5-5';
+  return env.AGENT_PROVIDER === 'workers-ai'
+    ? '@cf/google/gemma-4-26b-a4b-it'
+    : env.AGENT_PROVIDER === 'fake'
+      ? 'fake'
+      : 'claude-haiku-5-5';
 }
 
 // ---- Budget ----
 
-const budgetFor = (env: Env, now = Date.now()) => env.AGENT_BUDGET?.get(env.AGENT_BUDGET.idFromName(utcDate(now)));
+const budgetFor = (env: Env, now = Date.now()) =>
+  env.AGENT_BUDGET?.get(env.AGENT_BUDGET.idFromName(utcDate(now)));
 
 /** The worst case of the smallest question: the system prompt plus one question, and `maxTokens` of output. */
 function floorMicroUsd(env: Env, corpus: PreparedCorpus): number {
-  return worstCaseMicroUsd(modelName(env), estimateTokens(corpus.system) + estimateTokens('x'.repeat(LIMITS.questionChars)), LIMITS.maxTokens);
+  return worstCaseMicroUsd(
+    modelName(env),
+    estimateTokens(corpus.system) + estimateTokens('x'.repeat(LIMITS.questionChars)),
+    LIMITS.maxTokens,
+  );
 }
 
 type State = { state: 'available' } | { state: 'resting'; until: string } | { state: 'off' };
 
 async function agentState(env: Env, config: AgentConfig): Promise<State> {
   // The same bindings `chat` needs, so the status never offers a question that would be answered `off`.
-  if (!config.enabled || !env.AGENT_BUDGET || !env.AGENT_SESSION || !env.AGENT_SESSION_SECRET) return { state: 'off' };
+  if (!config.enabled || !env.AGENT_BUDGET || !env.AGENT_SESSION || !env.AGENT_SESSION_SECRET)
+    return { state: 'off' };
   const corpus = await liveCorpus(env);
   if (!corpus) return { state: 'off' };
   const spent = (await budgetFor(env)?.spent()) ?? 0;
-  if (spent + floorMicroUsd(env, corpus) > config.dailyBudgetUsd * 1e6) return { state: 'resting', until: nextUtcMidnight() };
+  if (spent + floorMicroUsd(env, corpus) > config.dailyBudgetUsd * 1e6)
+    return { state: 'resting', until: nextUtcMidnight() };
   return { state: 'available' };
 }
 
@@ -201,7 +228,9 @@ async function readJson(request: Request): Promise<Record<string, unknown> | nul
   if (text === null) return null;
   try {
     const value: unknown = JSON.parse(text);
-    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
   } catch {
     return null;
   }
@@ -213,13 +242,18 @@ async function session(request: Request, env: Env): Promise<Response> {
   const body = await readJson(request);
   if (!body) return agentError('invalid-request');
   const ip = clientIp(request);
-  if (env.AGENT_SESSION_LIMIT && !(await env.AGENT_SESSION_LIMIT.limit({ key: ip })).success) return agentError('rate-limited', { retryAfter: 60 }, { 'retry-after': '60' });
+  if (env.AGENT_SESSION_LIMIT && !(await env.AGENT_SESSION_LIMIT.limit({ key: ip })).success)
+    return agentError('rate-limited', { retryAfter: 60 }, { 'retry-after': '60' });
 
   // Staging only: the red-team run proves itself with AGENT_EVAL_SECRET instead of a human check. Production has
   // no such secret, so the header is ignored there.
   const evalKey = request.headers.get('x-agent-eval-key');
   const isEval = !!(evalKey && env.AGENT_EVAL_SECRET && (await sameSecret(evalKey, env.AGENT_EVAL_SECRET)));
-  if (!isEval && !(await verifyTurnstile(body['turnstileToken'], env.TURNSTILE_SECRET, ip === 'unknown' ? null : ip))) return agentError('human-check-failed');
+  if (
+    !isEval &&
+    !(await verifyTurnstile(body['turnstileToken'], env.TURNSTILE_SECRET, ip === 'unknown' ? null : ip))
+  )
+    return agentError('human-check-failed');
 
   const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_S;
   const token = await signSession({ sid: crypto.randomUUID(), exp }, env.AGENT_SESSION_SECRET);
@@ -231,13 +265,17 @@ async function session(request: Request, env: Env): Promise<Response> {
  * Lengths are checked only on what is kept, so a long conversation never locks itself out: the new question must
  * fit `questionChars`, and a kept earlier message is cut to its limit (an answer can run past `answerChars`).
  */
-export function checkMessages(value: unknown): { ok: true; messages: AgentMessage[] } | { ok: false; code: 'invalid-request' | 'too-long' } {
-  if (!Array.isArray(value) || value.length === 0 || value.length > 100) return { ok: false, code: 'invalid-request' };
+export function checkMessages(
+  value: unknown,
+): { ok: true; messages: AgentMessage[] } | { ok: false; code: 'invalid-request' | 'too-long' } {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 100)
+    return { ok: false, code: 'invalid-request' };
   const messages: AgentMessage[] = [];
   for (const m of value as unknown[]) {
     if (!m || typeof m !== 'object') return { ok: false, code: 'invalid-request' };
     const { role, content } = m as { role?: unknown; content?: unknown };
-    if ((role !== 'user' && role !== 'assistant') || typeof content !== 'string') return { ok: false, code: 'invalid-request' };
+    if ((role !== 'user' && role !== 'assistant') || typeof content !== 'string')
+      return { ok: false, code: 'invalid-request' };
     const text = content.trim();
     if (!text) return { ok: false, code: 'invalid-request' };
     messages.push({ role, content: text });
@@ -248,7 +286,12 @@ export function checkMessages(value: unknown): { ok: true; messages: AgentMessag
   const kept = messages.slice(-(LIMITS.turns * 2 - 1));
   while (kept[0]?.role === 'assistant') kept.shift();
   const limit = (role: AgentMessage['role']) => (role === 'user' ? LIMITS.questionChars : LIMITS.answerChars);
-  return { ok: true, messages: kept.map((m) => (m.content.length > limit(m.role) ? { ...m, content: m.content.slice(0, limit(m.role)) } : m)) };
+  return {
+    ok: true,
+    messages: kept.map((m) =>
+      m.content.length > limit(m.role) ? { ...m, content: m.content.slice(0, limit(m.role)) } : m,
+    ),
+  };
 }
 
 const sse = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -273,11 +316,13 @@ export interface Transcript {
 
 async function chat(request: Request, env: Env, waitUntil: (p: Promise<unknown>) => void): Promise<Response> {
   const config = await readAgentConfig(env);
-  if (!config.enabled || !env.AGENT_SESSION_SECRET || !env.AGENT_SESSION || !env.AGENT_BUDGET) return agentError('off');
+  if (!config.enabled || !env.AGENT_SESSION_SECRET || !env.AGENT_SESSION || !env.AGENT_BUDGET)
+    return agentError('off');
   const body = await readJson(request);
   if (!body) return agentError('invalid-request');
   const checked = checkMessages(body['messages']);
-  if (!checked.ok) return agentError(checked.code, checked.code === 'too-long' ? { max: LIMITS.questionChars } : {});
+  if (!checked.ok)
+    return agentError(checked.code, checked.code === 'too-long' ? { max: LIMITS.questionChars } : {});
 
   const verdict = await verifySession(body['token'], env.AGENT_SESSION_SECRET);
   if (!verdict.ok) return agentError(verdict.reason === 'expired' ? 'session-expired' : 'invalid-session');
@@ -298,12 +343,18 @@ async function chat(request: Request, env: Env, waitUntil: (p: Promise<unknown>)
 
   const now = Date.now();
   const budget = env.AGENT_BUDGET.get(env.AGENT_BUDGET.idFromName(utcDate(now)));
-  const inputTokens = estimateTokens(corpus.system) + checked.messages.reduce((n, m) => n + estimateTokens(m.content), 0);
-  const reservation = await budget.reserve(worstCaseMicroUsd(provider.model, inputTokens, LIMITS.maxTokens), Math.floor(config.dailyBudgetUsd * 1e6));
+  const inputTokens =
+    estimateTokens(corpus.system) + checked.messages.reduce((n, m) => n + estimateTokens(m.content), 0);
+  const reservation = await budget.reserve(
+    worstCaseMicroUsd(provider.model, inputTokens, LIMITS.maxTokens),
+    Math.floor(config.dailyBudgetUsd * 1e6),
+  );
   if (!reservation.ok || !reservation.id) return agentError('resting', { until: nextUtcMidnight(now) });
   const reservationId = reservation.id;
   // Counted only now, so a question refused as resting or unavailable doesn't use up the conversation.
-  const taken = await env.AGENT_SESSION.get(env.AGENT_SESSION.idFromName(sid)).take(LIMITS.questionsPerSession);
+  const taken = await env.AGENT_SESSION.get(env.AGENT_SESSION.idFromName(sid)).take(
+    LIMITS.questionsPerSession,
+  );
   if (!taken.ok) {
     await budget.settle(reservationId, 0);
     return agentError('conversation-full', { max: LIMITS.questionsPerSession });
@@ -313,7 +364,8 @@ async function chat(request: Request, env: Env, waitUntil: (p: Promise<unknown>)
   const encoder = new TextEncoder();
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const writer = writable.getWriter();
-  const send = (event: string, data: unknown) => writer.write(encoder.encode(sse(event, data))).catch(() => undefined);
+  const send = (event: string, data: unknown) =>
+    writer.write(encoder.encode(sse(event, data))).catch(() => undefined);
 
   const run = async () => {
     const parser = new CitationParser(corpus.chunks);
@@ -322,7 +374,12 @@ async function chat(request: Request, env: Env, waitUntil: (p: Promise<unknown>)
     let outcome: Transcript['outcome'] = 'answered';
     let error: string | undefined;
     try {
-      for await (const event of provider.stream({ system: corpus.system, messages: checked.messages, maxTokens: LIMITS.maxTokens, signal: request.signal })) {
+      for await (const event of provider.stream({
+        system: corpus.system,
+        messages: checked.messages,
+        maxTokens: LIMITS.maxTokens,
+        signal: request.signal,
+      })) {
         if (event.type === 'text') {
           const { text, citations } = parser.push(event.text);
           answer += text;
@@ -341,13 +398,16 @@ async function chat(request: Request, env: Env, waitUntil: (p: Promise<unknown>)
         await send('done', { outcome, replaceText: answer });
       } else {
         if (rest.text) await send('delta', { text: rest.text });
-        for (const c of rest.citations) await send('citation', { entity: c.entity, title: c.title, url: c.url });
+        for (const c of rest.citations)
+          await send('citation', { entity: c.entity, title: c.title, url: c.url });
         await send('done', { outcome });
       }
     } catch (e) {
       outcome = 'failed';
       error = (e as Error).message;
-      console.error(JSON.stringify({ event: 'agent-provider-error', provider: provider.name, message: error }));
+      console.error(
+        JSON.stringify({ event: 'agent-provider-error', provider: provider.name, message: error }),
+      );
       await send('error', { error: 'provider-error' });
     } finally {
       await writer.close().catch(() => undefined);
@@ -376,9 +436,13 @@ async function chat(request: Request, env: Env, waitUntil: (p: Promise<unknown>)
     };
     if (env.AGENT_LOGS) {
       try {
-        await env.AGENT_LOGS.put(`transcripts/${utcDate(now)}/${sid}/${taken.count}.json`, JSON.stringify(transcript), {
-          httpMetadata: { contentType: 'application/json' },
-        });
+        await env.AGENT_LOGS.put(
+          `transcripts/${utcDate(now)}/${sid}/${taken.count}.json`,
+          JSON.stringify(transcript),
+          {
+            httpMetadata: { contentType: 'application/json' },
+          },
+        );
       } catch (e) {
         console.error(JSON.stringify({ event: 'agent-log-failed', message: (e as Error).message }));
       }
@@ -387,13 +451,23 @@ async function chat(request: Request, env: Env, waitUntil: (p: Promise<unknown>)
   waitUntil(run());
 
   return new Response(readable, {
-    headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' },
+    headers: {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-accel-buffering': 'no',
+    },
   });
 }
 
 // ---- Routing ----
 
-const ROUTES: Record<string, { methods: string[]; handle: (request: Request, env: Env, waitUntil: (p: Promise<unknown>) => void) => Promise<Response> }> = {
+const ROUTES: Record<
+  string,
+  {
+    methods: string[];
+    handle: (request: Request, env: Env, waitUntil: (p: Promise<unknown>) => void) => Promise<Response>;
+  }
+> = {
   '/api/agent/status': { methods: ['GET', 'HEAD'], handle: (_r, env) => status(env) },
   '/api/agent/session': { methods: ['POST'], handle: (r, env) => session(r, env) },
   '/api/agent/chat': { methods: ['POST'], handle: chat },
@@ -403,13 +477,20 @@ const ROUTES: Record<string, { methods: string[]; handle: (request: Request, env
  * `/api/agent/*`. `status` is GET/HEAD; `session` and `chat` are POST only, from the site's own origin, with a
  * JSON body. Anything else under `/api/agent/` is 404, like the rest of `/api/*`.
  */
-export async function handleAgent(request: Request, env: Env, path: string, waitUntil: (p: Promise<unknown>) => void): Promise<Response> {
+export async function handleAgent(
+  request: Request,
+  env: Env,
+  path: string,
+  waitUntil: (p: Promise<unknown>) => void,
+): Promise<Response> {
   const route = ROUTES[path];
   if (!route) return agentError('not-found');
-  if (!route.methods.includes(request.method)) return agentError('method-not-allowed', {}, { allow: route.methods.join(', ') });
+  if (!route.methods.includes(request.method))
+    return agentError('method-not-allowed', {}, { allow: route.methods.join(', ') });
   if (request.method === 'POST') {
     if (request.headers.get('origin') !== new URL(request.url).origin) return agentError('forbidden-origin');
-    if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) return agentError('unsupported-media-type');
+    if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json'))
+      return agentError('unsupported-media-type');
   }
   const res = await route.handle(request, env, waitUntil);
   return request.method === 'HEAD' ? new Response(null, res) : res;

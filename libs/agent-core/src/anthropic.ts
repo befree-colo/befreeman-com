@@ -9,7 +9,10 @@ type StreamEvent = Anthropic.MessageStreamEvent;
 /** The part of the SDK client the provider uses, so tests can stub it. */
 export interface MessagesStreamer {
   messages: {
-    stream(params: StreamParams, options?: { signal?: AbortSignal }): AsyncIterable<StreamEvent> & { finalMessage(): Promise<Anthropic.Message> };
+    stream(
+      params: StreamParams,
+      options?: { signal?: AbortSignal },
+    ): AsyncIterable<StreamEvent> & { finalMessage(): Promise<Anthropic.Message> };
   };
 }
 
@@ -40,14 +43,19 @@ export function anthropicParams(model: string, request: ProviderRequest): Stream
  */
 export function createAnthropicProvider(options: AnthropicProviderOptions): AgentProvider {
   const model = options.model ?? ANTHROPIC_DEFAULT_MODEL;
-  const client: MessagesStreamer = options.client ?? new Anthropic({ apiKey: options.apiKey ?? null, maxRetries: 1 });
+  const client: MessagesStreamer =
+    options.client ?? new Anthropic({ apiKey: options.apiKey ?? null, maxRetries: 1 });
   return {
     name: 'anthropic',
     model,
     async *stream(request): AsyncIterable<ProviderEvent> {
-      const stream = client.messages.stream(anthropicParams(model, request), request.signal ? { signal: request.signal } : undefined);
+      const stream = client.messages.stream(
+        anthropicParams(model, request),
+        request.signal ? { signal: request.signal } : undefined,
+      );
       for await (const event of stream) {
-        if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') yield { type: 'text', text: event.delta.text };
+        if (event.type === 'content_block_delta' && event.delta.type === 'text_delta')
+          yield { type: 'text', text: event.delta.text };
       }
       const message = await stream.finalMessage();
       if (message.stop_reason === 'refusal') yield { type: 'refusal' };

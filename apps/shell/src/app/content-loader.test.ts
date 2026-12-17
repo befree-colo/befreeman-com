@@ -15,7 +15,10 @@ describe('content loader', () => {
   });
 
   it('tries again after a failure', async () => {
-    const fetchBundle = vi.fn<() => Promise<CareerContentBundle>>().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(bundle);
+    const fetchBundle = vi
+      .fn<() => Promise<CareerContentBundle>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(bundle);
     const content = createContentLoader(fetchBundle);
     await expect(content.load()).rejects.toThrow('offline');
     expect(await content.load()).toBe(bundle);

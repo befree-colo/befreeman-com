@@ -27,7 +27,8 @@ describe.each<[ViewName, string]>([
     expect(facts(server).length).toBeGreaterThan(0);
     expect(facts(server)).toEqual(facts(client.el));
     expect(text(server.querySelector('header'))).toBe(text(client.el.querySelector('header')));
-    const links = (root: ParentNode) => [...root.querySelectorAll(':scope a:not([data-entity-id] a)')].map((a) => a.getAttribute('href'));
+    const links = (root: ParentNode) =>
+      [...root.querySelectorAll(':scope a:not([data-entity-id] a)')].map((a) => a.getAttribute('href'));
     expect(links(server)).toEqual(links(client.el));
   });
 });

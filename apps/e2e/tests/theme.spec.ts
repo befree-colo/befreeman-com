@@ -21,7 +21,11 @@ test.describe('light and dark modes', () => {
     await page.addInitScript(recordFirstFrame);
     await page.goto('/');
     await waitForShell(page);
-    expect(await page.evaluate(() => (window as unknown as { __firstFrame: { theme: string } }).__firstFrame.theme)).toBe('dark');
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __firstFrame: { theme: string } }).__firstFrame.theme,
+      ),
+    ).toBe('dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     expect(await bodyBg(page)).toBe(DARK_SURFACE);
   });
@@ -41,7 +45,9 @@ test.describe('light and dark modes', () => {
     await page.evaluate(() => {
       const w = window as unknown as { __events: unknown[]; __befreemanBus__: { target: EventTarget } };
       w.__events = [];
-      w.__befreemanBus__.target.addEventListener('bf:theme:changed', (e) => w.__events.push((e as CustomEvent).detail.payload));
+      w.__befreemanBus__.target.addEventListener('bf:theme:changed', (e) =>
+        w.__events.push((e as CustomEvent).detail.payload),
+      );
       (window as unknown as { __marker: boolean }).__marker = true; // survives only without reload
     });
     const toggle = page.getByRole('switch', { name: 'Dark mode' });
@@ -51,10 +57,14 @@ test.describe('light and dark modes', () => {
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     expect(await bodyBg(page)).toBe(LIGHT_SURFACE);
     expect(await page.evaluate(() => (window as unknown as { __marker?: boolean }).__marker)).toBe(true);
-    expect(await page.evaluate(() => (window as unknown as { __events: unknown[] }).__events)).toEqual([{ theme: 'light' }]);
+    expect(await page.evaluate(() => (window as unknown as { __events: unknown[] }).__events)).toEqual([
+      { theme: 'light' },
+    ]);
   });
 
-  test('the choice persists across visits, overriding the system preference, with no flash', async ({ page }) => {
+  test('the choice persists across visits, overriding the system preference, with no flash', async ({
+    page,
+  }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto('/');
     await waitForShell(page);
@@ -64,7 +74,11 @@ test.describe('light and dark modes', () => {
     await page.addInitScript(recordFirstFrame);
     await page.reload();
     await waitForShell(page);
-    expect(await page.evaluate(() => (window as unknown as { __firstFrame: { theme: string } }).__firstFrame.theme)).toBe('light');
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __firstFrame: { theme: string } }).__firstFrame.theme,
+      ),
+    ).toBe('light');
     await expect(page.getByRole('switch', { name: 'Dark mode' })).toHaveAttribute('aria-checked', 'false');
     expect(await page.evaluate(() => localStorage.getItem('bf-theme'))).toBe('light');
   });
@@ -78,7 +92,10 @@ test.describe('light and dark modes', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   });
 
-  test('still works when storage is unavailable (falls back to system, no errors)', async ({ page, consoleErrors }) => {
+  test('still works when storage is unavailable (falls back to system, no errors)', async ({
+    page,
+    consoleErrors,
+  }) => {
     await page.addInitScript(() => {
       Object.defineProperty(window, 'localStorage', {
         get() {

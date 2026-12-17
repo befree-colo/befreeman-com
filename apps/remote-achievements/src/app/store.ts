@@ -31,7 +31,14 @@ export interface TechGroup {
 /** Parse `?tech=` into ids: comma-separated, trimmed, de-duplicated, in order. Unknown ids are left to the caller. */
 export function parseTechs(value: string | null): string[] {
   if (!value) return [];
-  return [...new Set(value.split(',').map((t) => t.trim()).filter(Boolean))];
+  return [
+    ...new Set(
+      value
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
+    ),
+  ];
 }
 
 export interface Focus {
@@ -59,7 +66,9 @@ export class AchievementsStore {
   readonly server: boolean;
   readonly entrance: boolean;
 
-  readonly view = computed<View>(() => (this.mounted() === 'summary' ? 'summary' : this.subPath() ? 'detail' : 'list'));
+  readonly view = computed<View>(() =>
+    this.mounted() === 'summary' ? 'summary' : this.subPath() ? 'detail' : 'list',
+  );
   readonly roles = computed(() => new Map<string, Role>(this.content().roles.map((r) => [r.id, r])));
   readonly skills = computed(() => new Map<string, Skill>(this.content().skills.map((s) => [s.id, s])));
   readonly roleFilter = computed(() => this.query().get('role'));
@@ -70,7 +79,8 @@ export class AchievementsStore {
    */
   readonly techCounts = computed(() => {
     const counts = new Map<string, number>();
-    for (const a of this.content().achievements) for (const id of new Set(a.skills)) counts.set(id, (counts.get(id) ?? 0) + 1);
+    for (const a of this.content().achievements)
+      for (const id of new Set(a.skills)) counts.set(id, (counts.get(id) ?? 0) + 1);
     return counts;
   });
 
@@ -84,26 +94,39 @@ export class AchievementsStore {
   });
 
   /** The `TOP_TECH_LIMIT` most-used technologies; ties keep skills list order (the sort is stable). */
-  readonly topTechs = computed(() => [...this.technologies()].sort((a, b) => b.count - a.count).slice(0, TOP_TECH_LIMIT));
+  readonly topTechs = computed(() =>
+    [...this.technologies()].sort((a, b) => b.count - a.count).slice(0, TOP_TECH_LIMIT),
+  );
 
   /** Every used technology under its skill category, in skills list order; categories with none are dropped. */
   readonly techGroups = computed<TechGroup[]>(() => {
     const byId = new Map(this.technologies().map((t) => [t.skill.id, t]));
     return this.content()
-      .skillCategories.map((c) => ({ id: c.id, name: c.name, techs: c.skills.flatMap((id) => byId.get(id) ?? []) }))
+      .skillCategories.map((c) => ({
+        id: c.id,
+        name: c.name,
+        techs: c.skills.flatMap((id) => byId.get(id) ?? []),
+      }))
       .filter((g) => g.techs.length > 0);
   });
 
   /** The Technology picker's options: every used technology with its count and category, in skills list order. */
   readonly pickerOptions = computed<ChipPickerOption[]>(() =>
-    this.technologies().map(({ skill, count }) => ({ value: skill.id, label: skill.name, count, group: skill.category })),
+    this.technologies().map(({ skill, count }) => ({
+      value: skill.id,
+      label: skill.name,
+      count,
+      group: skill.category,
+    })),
   );
 
   /** The picker's inline chips: the most-used technologies. */
   readonly pickerInline = computed(() => this.topTechs().map((t) => t.skill.id));
 
   /** The picker's panel headings: the skill categories that have a used technology. */
-  readonly pickerGroups = computed<ChipPickerGroup[]>(() => this.techGroups().map((g) => ({ id: g.id, label: g.name })));
+  readonly pickerGroups = computed<ChipPickerGroup[]>(() =>
+    this.techGroups().map((g) => ({ id: g.id, label: g.name })),
+  );
 
   /** The selected technology ids from `?tech=a,b`, keeping only technologies used on an achievement. */
   readonly selectedTechs = computed(() => {
@@ -115,7 +138,9 @@ export class AchievementsStore {
     const all = this.content().achievements;
     const techs = this.selectedTechs();
     const role = this.roleFilter();
-    return all.filter((a) => (techs.length === 0 || techs.some((t) => a.skills.includes(t))) && (!role || a.role === role));
+    return all.filter(
+      (a) => (techs.length === 0 || techs.some((t) => a.skills.includes(t))) && (!role || a.role === role),
+    );
   });
 
   /** The achievements the home page summary shows. */
@@ -128,7 +153,9 @@ export class AchievementsStore {
    */
   cardChips(a: Achievement): { shown: string[]; more: number } {
     const selected = new Set(this.selectedTechs());
-    const ordered = selected.size ? [...a.skills.filter((s) => selected.has(s)), ...a.skills.filter((s) => !selected.has(s))] : a.skills;
+    const ordered = selected.size
+      ? [...a.skills.filter((s) => selected.has(s)), ...a.skills.filter((s) => !selected.has(s))]
+      : a.skills;
     if (ordered.length <= CARD_CHIP_LIMIT + 1) return { shown: ordered, more: 0 };
     return { shown: ordered.slice(0, CARD_CHIP_LIMIT), more: ordered.length - CARD_CHIP_LIMIT };
   }
@@ -157,7 +184,11 @@ export class AchievementsStore {
   isFocused(a: Achievement): boolean {
     const f = this.focus();
     if (!f) return false;
-    return (f.type === 'achievement' && f.id === a.id) || (f.type === 'role' && f.id === a.role) || (f.type === 'skill' && a.skills.includes(f.id));
+    return (
+      (f.type === 'achievement' && f.id === a.id) ||
+      (f.type === 'role' && f.id === a.role) ||
+      (f.type === 'skill' && a.skills.includes(f.id))
+    );
   }
 
   navigate(path: string, event?: Event): void {
@@ -209,9 +240,20 @@ export class AchievementsStore {
 const silentBus: EventBus = { publish: () => false, subscribe: () => () => undefined };
 
 /** The store the server-render entry uses: fixed content and route, no bus, plain links. */
-export function createServerStore(content: CareerContentBundle, view: 'summary' | 'page', route: RemoteRoute): AchievementsStore {
+export function createServerStore(
+  content: CareerContentBundle,
+  view: 'summary' | 'page',
+  route: RemoteRoute,
+): AchievementsStore {
   const store = new AchievementsStore(silentBus, { server: true });
-  store.apply({ content, route, view, bus: silentBus, theme: 'light', meta: { name: 'achievements', version: 'ssr', framework: 'angular' } });
+  store.apply({
+    content,
+    route,
+    view,
+    bus: silentBus,
+    theme: 'light',
+    meta: { name: 'achievements', version: 'ssr', framework: 'angular' },
+  });
   return store;
 }
 

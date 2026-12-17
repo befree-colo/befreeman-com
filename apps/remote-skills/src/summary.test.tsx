@@ -6,7 +6,8 @@ import { PREVIEW_PER_CATEGORY, summarize } from './SkillsSummary';
 beforeEach(() => history.replaceState({}, '', '/'));
 afterEach(() => document.body.replaceChildren());
 
-const uses = (b: CareerContentBundle, id: string) => b.achievements.filter((a) => a.skills.includes(id)).length;
+const uses = (b: CareerContentBundle, id: string) =>
+  b.achievements.filter((a) => a.skills.includes(id)).length;
 
 describe('summarize', () => {
   it('ranks each category by achievement count, keeps skills list order on ties, and counts the rest', async () => {
@@ -21,7 +22,8 @@ describe('summarize', () => {
       expect(counts).toEqual([...counts].sort((x, y) => y - x));
       // Ties keep the skills list order.
       for (let k = 1; k < c.skills.length; k++) {
-        if (counts[k] === counts[k - 1]) expect(all.indexOf(c.skills[k]!.id)).toBeGreaterThan(all.indexOf(c.skills[k - 1]!.id));
+        if (counts[k] === counts[k - 1])
+          expect(all.indexOf(c.skills[k]!.id)).toBeGreaterThan(all.indexOf(c.skills[k - 1]!.id));
       }
       // Nothing left out is used more than the last one shown.
       const shown = new Set(c.skills.map((s) => s.id));
@@ -48,15 +50,21 @@ describe('skills summary view', () => {
     const header = m.el.querySelector('header')!;
     expect(text(header.querySelector('p'))).toBe('Toolbox');
     expect(text(header.querySelector('h2'))).toBe('Skills');
-    expect(m.el.querySelector('section')?.getAttribute('aria-labelledby')).toBe(header.querySelector('h2')!.id);
+    expect(m.el.querySelector('section')?.getAttribute('aria-labelledby')).toBe(
+      header.querySelector('h2')!.id,
+    );
     expect(m.el.querySelector('h1, canvas, button, bf-card')).toBeNull();
     for (const c of summarize(b)) {
       const section = m.el.querySelector(`[data-category="${c.id}"]`)!;
       expect(text(section.querySelector('h3'))).toBe(c.name);
       const chips = [...section.querySelectorAll<HTMLElement>('li')];
       expect(chips.map((li) => li.dataset['entityId'])).toEqual(c.skills.map((s) => s.id));
-      c.skills.forEach((s, i) => expect(text(chips[i]!)).toBe(`${s.name}${s.proficiency}/5, proficiency ${s.proficiency} of 5`));
-      expect(text(section.querySelector('[data-testid="more-skills"]'))).toBe(c.more ? `+${c.more} more` : '');
+      c.skills.forEach((s, i) =>
+        expect(text(chips[i]!)).toBe(`${s.name}${s.proficiency}/5, proficiency ${s.proficiency} of 5`),
+      );
+      expect(text(section.querySelector('[data-testid="more-skills"]'))).toBe(
+        c.more ? `+${c.more} more` : '',
+      );
     }
     expect(m.el.querySelector('a[href="/skills"]')?.textContent).toContain('Explore skills');
   });

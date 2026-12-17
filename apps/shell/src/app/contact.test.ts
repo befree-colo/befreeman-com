@@ -11,7 +11,8 @@ customElements.define(
   },
 );
 
-const withToken = (contactToken: string | null) => ({ profile: { contactToken } }) as unknown as CareerContentBundle;
+const withToken = (contactToken: string | null) =>
+  ({ profile: { contactToken } }) as unknown as CareerContentBundle;
 const button = () => document.getElementById('contact-email')!;
 const open = () => document.querySelector<HTMLElement>('[data-contact-trigger]')!.click();
 
@@ -39,7 +40,10 @@ describe('contact dialog', () => {
 
   it('still opens when the content is unavailable, and tries again next time', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const fetchBundle = vi.fn<() => Promise<CareerContentBundle>>().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(withToken('token'));
+    const fetchBundle = vi
+      .fn<() => Promise<CareerContentBundle>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(withToken('token'));
     initContact(document, createContentLoader(fetchBundle));
     open();
     await vi.waitFor(() => expect(show).toHaveBeenCalled());

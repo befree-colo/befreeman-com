@@ -6,7 +6,13 @@ const valid = {
   content: { version: '9e5e4fc3d8b0', url: '/content/content.9e5e4fc3d8b0.json' },
   ui: { version: '1.0.0-abc1234', entry: '/ui/1.0.0-abc1234/ui.js' },
   remotes: {
-    timeline: { version: '1.0.0-abc1234', entry: '/remotes/timeline/1.0.0-abc1234/remoteEntry.js', type: 'module', scope: 'bf_timeline', framework: 'vue' },
+    timeline: {
+      version: '1.0.0-abc1234',
+      entry: '/remotes/timeline/1.0.0-abc1234/remoteEntry.js',
+      type: 'module',
+      scope: 'bf_timeline',
+      framework: 'vue',
+    },
   },
 };
 

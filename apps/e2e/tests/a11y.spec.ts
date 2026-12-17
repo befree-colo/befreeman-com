@@ -2,7 +2,15 @@ import AxeBuilder from '@axe-core/playwright';
 import { SECTION_SLOTS, expect, loadBundle, test, waitForShell } from './fixtures';
 
 const bundle = loadBundle();
-const PAGES = ['/', '/achievements', `/achievements/${bundle.achievements[0]!.id}`, '/timeline', '/skills', '/patents', '/not-a-page'];
+const PAGES = [
+  '/',
+  '/achievements',
+  `/achievements/${bundle.achievements[0]!.id}`,
+  '/timeline',
+  '/skills',
+  '/patents',
+  '/not-a-page',
+];
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 async function settle(page: import('@playwright/test').Page) {
@@ -15,12 +23,23 @@ async function settle(page: import('@playwright/test').Page) {
   await page.evaluate(async () => {
     const roots: (Document | ShadowRoot)[] = [document];
     for (const el of document.querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
-    await Promise.all(roots.flatMap((r) => r.getAnimations()).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+    await Promise.all(
+      roots
+        .flatMap((r) => r.getAnimations())
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    );
   });
 }
 
 const summarize = (violations: Awaited<ReturnType<AxeBuilder['analyze']>>['violations']) =>
-  violations.map((v) => `${v.id} (${v.impact}): ${v.help}\n    ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join('\n    ')}`);
+  violations.map(
+    (v) =>
+      `${v.id} (${v.impact}): ${v.help}\n    ${v.nodes
+        .slice(0, 3)
+        .map((n) => n.target.join(' '))
+        .join('\n    ')}`,
+  );
 
 for (const mode of ['light', 'dark'] as const) {
   test.describe(`WCAG 2.2 AA in ${mode} mode`, () => {
@@ -44,13 +63,17 @@ for (const mode of ['light', 'dark'] as const) {
       expect(summarize(results.violations)).toEqual([]);
     });
 
-    test('a home page with one section loading and one unavailable has no axe violations', async ({ page }) => {
+    test('a home page with one section loading and one unavailable has no axe violations', async ({
+      page,
+    }) => {
       await page.route('**/fragments/achievements/**/summary.html', () => undefined); // never answers
       await page.route('**/fragments/timeline/**/summary.html', (route) => route.abort());
       await page.goto('/patents');
       await settle(page);
       await page.getByRole('navigation', { name: 'Primary' }).locator('a[href="/"]').first().click();
-      await expect(page.locator('[data-slot="timeline"]').getByRole('button', { name: 'Try again to load Timeline' })).toBeVisible();
+      await expect(
+        page.locator('[data-slot="timeline"]').getByRole('button', { name: 'Try again to load Timeline' }),
+      ).toBeVisible();
       await expect(page.locator('[data-slot="achievements"]')).toHaveAttribute('aria-busy', 'true');
       await expect(page.locator('[data-slot="patents"]')).toHaveAttribute('data-remote-state', 'summary');
       const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();

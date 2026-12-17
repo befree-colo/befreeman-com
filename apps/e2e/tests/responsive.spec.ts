@@ -54,7 +54,10 @@ test.describe('phone-width viewport (375px)', () => {
     await waitForShell(page);
     expect(await pageWidth(page)).toBeLessThanOrEqual(320);
     for (const name of NAV) {
-      const box = (await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name, exact: true }).boundingBox())!;
+      const box = (await page
+        .getByRole('navigation', { name: 'Primary' })
+        .getByRole('link', { name, exact: true })
+        .boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(320);
       expect(box.height).toBeGreaterThanOrEqual(24); // WCAG 2.2 target size (minimum)

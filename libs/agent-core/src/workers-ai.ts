@@ -10,7 +10,10 @@ export interface AiBinding {
 /** The request the provider sends: the same rules and corpus as a system message, then the conversation. */
 export function workersAiInputs(request: ProviderRequest): Record<string, unknown> {
   return {
-    messages: [{ role: 'system', content: request.system }, ...request.messages.map((m) => ({ role: m.role, content: m.content }))],
+    messages: [
+      { role: 'system', content: request.system },
+      ...request.messages.map((m) => ({ role: m.role, content: m.content })),
+    ],
     max_tokens: request.maxTokens,
     stream: true,
   };
@@ -57,7 +60,11 @@ export function createWorkersAiProvider(options: { ai: AiBinding; model?: string
     name: 'workers-ai',
     model,
     async *stream(request): AsyncIterable<ProviderEvent> {
-      const result = await options.ai.run(model, workersAiInputs(request), request.signal ? { signal: request.signal } : undefined);
+      const result = await options.ai.run(
+        model,
+        workersAiInputs(request),
+        request.signal ? { signal: request.signal } : undefined,
+      );
       if (!(result instanceof ReadableStream)) throw new Error('Workers AI did not return a stream');
       const usage: Usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
       let chars = 0;
@@ -79,7 +86,10 @@ export function createWorkersAiProvider(options: { ai: AiBinding; model?: string
         }
       }
       // Without reported usage, charge an over-estimate rather than nothing.
-      if (!usage.inputTokens) usage.inputTokens = Math.ceil((request.system.length + request.messages.reduce((n, m) => n + m.content.length, 0)) / 3);
+      if (!usage.inputTokens)
+        usage.inputTokens = Math.ceil(
+          (request.system.length + request.messages.reduce((n, m) => n + m.content.length, 0)) / 3,
+        );
       if (!usage.outputTokens) usage.outputTokens = Math.ceil(chars / 3);
       yield { type: 'usage', usage };
     },

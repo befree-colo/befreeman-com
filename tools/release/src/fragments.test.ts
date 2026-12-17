@@ -53,7 +53,10 @@ const ssrBuild = () => build({ 'ssr/render.mjs': RENDER_MJS, 'styles.css': 'p{}'
 
 async function content(version: string, extra: Record<string, unknown> = {}) {
   const dir = await mkdtemp(join(tmp, 'content-'));
-  await writeFile(join(dir, 'content.latest.json'), JSON.stringify({ version, file: `content.${version}.json` }));
+  await writeFile(
+    join(dir, 'content.latest.json'),
+    JSON.stringify({ version, file: `content.${version}.json` }),
+  );
   await writeFile(join(dir, `content.${version}.json`), JSON.stringify({ version, ...extra }));
   return publishContent(stores, dir);
 }
@@ -75,7 +78,12 @@ async function bootstrap() {
 beforeEach(async () => {
   tmp = await mkdtemp(join(tmpdir(), 'bf-fragments-'));
   stores = await miniflareStores(
-    new Miniflare({ modules: true, script: 'export default { fetch: () => new Response("") }', r2Buckets: ['ARTIFACTS'], kvNamespaces: ['MANIFESTS'] }),
+    new Miniflare({
+      modules: true,
+      script: 'export default { fetch: () => new Response("") }',
+      r2Buckets: ['ARTIFACTS'],
+      kvNamespaces: ['MANIFESTS'],
+    }),
   );
 });
 afterEach(async () => {
@@ -107,7 +115,9 @@ describe('publish', () => {
   it('leaves no published marker when rendering fails, so a retry can publish again', async () => {
     await publish(stores, 'ui', '1.0.0-a', await build({ 'ui.js': '' }));
     await init(stores, { ui: '1.0.0-a', content: await content('c1', { boom: true }), remotes: {} }, t(0));
-    await expect(publish(stores, 'patents', '1.0.0-a', await ssrBuild())).rejects.toMatchObject({ code: 'render-failed' });
+    await expect(publish(stores, 'patents', '1.0.0-a', await ssrBuild())).rejects.toMatchObject({
+      code: 'render-failed',
+    });
     expect(await stores.artifacts.exists('remotes/patents/1.0.0-a/.published')).toBe(false);
   });
 });
@@ -145,7 +155,9 @@ describe('ensureFragments', () => {
     await bootstrap();
     const bad = await content('c2', { boom: true });
     const live = (await readLive(stores))!;
-    await expect(ensureFragments(stores, { ...live, content: bad }, { only: ['patents'] })).rejects.toThrow(/view of patents@1\.0\.0-a for content c2: boom/);
+    await expect(ensureFragments(stores, { ...live, content: bad }, { only: ['patents'] })).rejects.toThrow(
+      /view of patents@1\.0\.0-a for content c2: boom/,
+    );
   });
 });
 
@@ -161,8 +173,12 @@ describe('sub-pages', () => {
 
   it('each get a page fragment, beside the remote’s own page', async () => {
     await bootstrapAchievements();
-    expect(await fragment(`${prefix}/c1/page/cloud-move.html`)).toContain('<p>page:c1:/achievements/cloud-move:cloud-move</p>');
-    expect(await fragment(`${prefix}/c1/page/cloud-move.html`)).toContain('data-view="page" data-js="visible"');
+    expect(await fragment(`${prefix}/c1/page/cloud-move.html`)).toContain(
+      '<p>page:c1:/achievements/cloud-move:cloud-move</p>',
+    );
+    expect(await fragment(`${prefix}/c1/page/cloud-move.html`)).toContain(
+      'data-view="page" data-js="visible"',
+    );
     expect(await fragment(`${prefix}/c1/page/api.html`)).toContain('<p>page:c1:/achievements/api:api</p>');
     expect(await fragment(`${prefix}/c1/page.html`)).toContain('<p>page:c1:/achievements:</p>');
     expect(await fragment(`${prefix}/c1/summary.html`)).toContain('<p>summary:c1:/:</p>');
@@ -180,7 +196,9 @@ describe('sub-pages', () => {
     await bootstrapAchievements();
     const before = await stores.manifests.get(LIVE);
     const bad = await content('c2', { ids: ['api'], boomId: 'api' });
-    await expect(promoteContent(stores, bad, t(2))).rejects.toThrow(/page view of "api" of achievements@1\.0\.0-a for content c2: boom/);
+    await expect(promoteContent(stores, bad, t(2))).rejects.toThrow(
+      /page view of "api" of achievements@1\.0\.0-a for content c2: boom/,
+    );
     expect(await stores.manifests.get(LIVE)).toBe(before);
   });
 
@@ -231,7 +249,13 @@ describe('storage calls', () => {
     content: { version: 'c1', url: '/content/content.c1.json' },
     ui: { version: '1', entry: '/ui/1/ui.js' },
     remotes: {
-      achievements: { version: '1', entry: '/remotes/achievements/1/remoteEntry.js', type: 'module', scope: 'bf_achievements', framework: 'angular' },
+      achievements: {
+        version: '1',
+        entry: '/remotes/achievements/1/remoteEntry.js',
+        type: 'module',
+        scope: 'bf_achievements',
+        framework: 'angular',
+      },
     },
   });
   const seeded = () =>
@@ -253,7 +277,9 @@ describe('storage calls', () => {
     const files = seeded();
     const failing = 'fragments/achievements/1/c1/page/entry-3.html';
     const s = countingStores(8, files, failing);
-    await expect(ensureFragments(s.stores, manifest)).rejects.toThrow(/could not store the page view of "entry-3" .*storage is down/);
+    await expect(ensureFragments(s.stores, manifest)).rejects.toThrow(
+      /could not store the page view of "entry-3" .*storage is down/,
+    );
     expect(files.has(failing)).toBe(false);
     const retry = countingStores(8, files);
     expect((await ensureFragments(retry.stores, manifest)).rendered).toContain(failing);
@@ -275,10 +301,20 @@ describe('a remote version without a server-render entry', () => {
   it('fails a rollback to a version published before every remote had one', async () => {
     await bootstrap();
     // A version from before the rule: published, but with no ssr/render.mjs.
-    await stores.artifacts.put('remotes/timeline/0.9.0-old/remoteEntry.js', new TextEncoder().encode('/* old */'), 'text/javascript');
-    await stores.artifacts.put('remotes/timeline/0.9.0-old/.published', new TextEncoder().encode(''), 'text/plain');
+    await stores.artifacts.put(
+      'remotes/timeline/0.9.0-old/remoteEntry.js',
+      new TextEncoder().encode('/* old */'),
+      'text/javascript',
+    );
+    await stores.artifacts.put(
+      'remotes/timeline/0.9.0-old/.published',
+      new TextEncoder().encode(''),
+      'text/plain',
+    );
     const before = await stores.manifests.get(LIVE);
-    await expect(rollback(stores, 'timeline', '0.9.0-old', t(2))).rejects.toThrow(/timeline@0\.9\.0-old has no server-render entry/);
+    await expect(rollback(stores, 'timeline', '0.9.0-old', t(2))).rejects.toThrow(
+      /timeline@0\.9\.0-old has no server-render entry/,
+    );
     expect(await stores.manifests.get(LIVE)).toBe(before);
   });
 });
@@ -287,8 +323,13 @@ describe('a summary that asks for JavaScript', () => {
   it('fails the release, naming the remote and the view', async () => {
     await bootstrap();
     const before = await stores.manifests.get(LIVE);
-    const greedy = await build({ 'ssr/render.mjs': RENDER_MJS.replace("js: 'never'", "js: 'visible'"), 'styles.css': '' });
-    await expect(publish(stores, 'patents', '1.1.0-b', greedy)).rejects.toThrow(/patents@1\.1\.0-b .*summary view declares js "visible"/);
+    const greedy = await build({
+      'ssr/render.mjs': RENDER_MJS.replace("js: 'never'", "js: 'visible'"),
+      'styles.css': '',
+    });
+    await expect(publish(stores, 'patents', '1.1.0-b', greedy)).rejects.toThrow(
+      /patents@1\.1\.0-b .*summary view declares js "visible"/,
+    );
     expect(await stores.manifests.get(LIVE)).toBe(before);
   });
 });
@@ -297,27 +338,51 @@ describe('views and JavaScript policies', () => {
   it('refuses a summary declared interaction', async () => {
     await bootstrap();
     const before = await stores.manifests.get(LIVE);
-    const eager = await build({ 'ssr/render.mjs': RENDER_MJS.replace("js: 'never'", "js: 'interaction'"), 'styles.css': '' });
-    await expect(publish(stores, 'patents', '1.1.0-b', eager)).rejects.toThrow(/patents@1\.1\.0-b .*summary view declares js "interaction"/);
+    const eager = await build({
+      'ssr/render.mjs': RENDER_MJS.replace("js: 'never'", "js: 'interaction'"),
+      'styles.css': '',
+    });
+    await expect(publish(stores, 'patents', '1.1.0-b', eager)).rejects.toThrow(
+      /patents@1\.1\.0-b .*summary view declares js "interaction"/,
+    );
     expect(await stores.manifests.get(LIVE)).toBe(before);
   });
 
   it('refuses interaction on a view other than panel, and unknown views or policies', async () => {
     await bootstrap();
-    const page = await build({ 'ssr/render.mjs': RENDER_MJS.replace("js: 'visible'", "js: 'interaction'"), 'styles.css': '' });
-    await expect(publish(stores, 'patents', '1.1.0-b', page)).rejects.toThrow(/page view declares js "interaction", which only a panel view may/);
-    const odd = await build({ 'ssr/render.mjs': RENDER_MJS.replace("page: { js: 'visible' }", "sidebar: { js: 'load' }"), 'styles.css': '' });
+    const page = await build({
+      'ssr/render.mjs': RENDER_MJS.replace("js: 'visible'", "js: 'interaction'"),
+      'styles.css': '',
+    });
+    await expect(publish(stores, 'patents', '1.1.0-b', page)).rejects.toThrow(
+      /page view declares js "interaction", which only a panel view may/,
+    );
+    const odd = await build({
+      'ssr/render.mjs': RENDER_MJS.replace("page: { js: 'visible' }", "sidebar: { js: 'load' }"),
+      'styles.css': '',
+    });
     await expect(publish(stores, 'patents', '1.1.0-c', odd)).rejects.toThrow(/unknown view "sidebar"/);
-    const lazy = await build({ 'ssr/render.mjs': RENDER_MJS.replace("js: 'visible'", "js: 'idle'"), 'styles.css': '' });
+    const lazy = await build({
+      'ssr/render.mjs': RENDER_MJS.replace("js: 'visible'", "js: 'idle'"),
+      'styles.css': '',
+    });
     await expect(publish(stores, 'patents', '1.1.0-d', lazy)).rejects.toThrow(/unknown js policy "idle"/);
-    const styled = await build({ 'ssr/render.mjs': RENDER_MJS.replace("js: 'visible'", "js: 'visible', styles: 'styles.css'"), 'styles.css': '' });
-    await expect(publish(stores, 'patents', '1.1.0-e', styled)).rejects.toThrow(/page view declares styles that are not a list/);
+    const styled = await build({
+      'ssr/render.mjs': RENDER_MJS.replace("js: 'visible'", "js: 'visible', styles: 'styles.css'"),
+      'styles.css': '',
+    });
+    await expect(publish(stores, 'patents', '1.1.0-e', styled)).rejects.toThrow(
+      /page view declares styles that are not a list/,
+    );
   });
 
   it('accepts an agent build with panel and page fragments', async () => {
     await bootstrap();
     const agent = await build({
-      'ssr/render.mjs': RENDER_MJS.replace("summary: { js: 'never' }, page: { js: 'visible' }", "panel: { js: 'interaction', styles: [] }, page: { js: 'visible' }"),
+      'ssr/render.mjs': RENDER_MJS.replace(
+        "summary: { js: 'never' }, page: { js: 'visible' }",
+        "panel: { js: 'interaction', styles: [] }, page: { js: 'visible' }",
+      ),
       'styles.css': 'p{}',
     });
     await publish(stores, 'agent', '1.0.0-a', agent);

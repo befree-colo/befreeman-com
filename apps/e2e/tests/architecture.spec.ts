@@ -11,7 +11,10 @@ async function scrollThroughSlots(page: import('@playwright/test').Page) {
 }
 
 test.describe('architecture view', () => {
-  test('outlines each remote and labels it with name, framework, and version from the manifest', async ({ page, request }) => {
+  test('outlines each remote and labels it with name, framework, and version from the manifest', async ({
+    page,
+    request,
+  }) => {
     const manifest = (await (await request.get('/mfe-manifest.json')).json()) as Manifest;
     await page.goto('/');
     await waitForShell(page);
@@ -34,7 +37,9 @@ test.describe('architecture view', () => {
       await expect(label).toHaveText(`${name} · ${r.framework} · ${r.version} · summary`);
       expect(await slot.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('dashed');
     }
-    await expect(page.locator('[data-arch-shell]')).toHaveText(`shell · host · ${manifest.shell?.version ?? 'dev'}`);
+    await expect(page.locator('[data-arch-shell]')).toHaveText(
+      `shell · host · ${manifest.shell?.version ?? 'dev'}`,
+    );
     await expect(page.locator('[data-arch-shell]')).toBeVisible();
 
     await toggle.click();
@@ -54,7 +59,10 @@ test.describe('architecture view', () => {
     expect(await slot.evaluate((el) => getComputedStyle(el).outlineColor)).toBe('rgb(255, 62, 0)');
   });
 
-  test('labels a remote that failed to load as unavailable with the attempted version', async ({ page, request }) => {
+  test('labels a remote that failed to load as unavailable with the attempted version', async ({
+    page,
+    request,
+  }) => {
     const manifest = (await (await request.get('/mfe-manifest.json')).json()) as Manifest;
     // The home page's summaries load no remote JavaScript, so a remote can only fail on its own page.
     await page.route('**/remotes/achievements/**/*.js', (route) => route.abort());
@@ -63,7 +71,9 @@ test.describe('architecture view', () => {
     await page.getByRole('button', { name: 'Architecture view' }).click();
     const slot = page.locator('[data-slot="achievements"]');
     await expect(slot).toHaveAttribute('data-remote-state', 'failed');
-    await expect(slot.locator(':scope > .bf-arch-label')).toHaveText(`achievements · unavailable · tried ${manifest.remotes['achievements']!.version}`);
+    await expect(slot.locator(':scope > .bf-arch-label')).toHaveText(
+      `achievements · unavailable · tried ${manifest.remotes['achievements']!.version}`,
+    );
     // The list the server rendered stays on the page.
     await expect(slot.locator('[data-testid="achievement-list"] > li').first()).toBeVisible();
   });
@@ -74,8 +84,12 @@ test.describe('architecture view', () => {
     await waitForShell(page);
     await page.getByRole('button', { name: 'Architecture view' }).click();
     await page.getByRole('navigation', { name: 'Primary' }).locator('a[href="/"]').first().click();
-    await expect(page.locator('[data-slot="timeline"] > .bf-arch-label')).toHaveText(/^timeline · unavailable · tried /);
-    await expect(page.locator('[data-slot="skills"] > .bf-arch-label')).toHaveText(/^skills · react · .+ · summary$/);
+    await expect(page.locator('[data-slot="timeline"] > .bf-arch-label')).toHaveText(
+      /^timeline · unavailable · tried /,
+    );
+    await expect(page.locator('[data-slot="skills"] > .bf-arch-label')).toHaveText(
+      /^skills · react · .+ · summary$/,
+    );
   });
 
   test('labels follow client-side navigation', async ({ page }) => {

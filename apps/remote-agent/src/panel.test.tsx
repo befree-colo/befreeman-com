@@ -32,7 +32,8 @@ async function open(path = '/timeline') {
   return m;
 }
 
-const $ = (m: MountedRemote<CareerContentBundle>, selector: string) => m.el.querySelector<HTMLElement>(selector);
+const $ = (m: MountedRemote<CareerContentBundle>, selector: string) =>
+  m.el.querySelector<HTMLElement>(selector);
 const panel = (m: MountedRemote<CareerContentBundle>) => $(m, '[data-testid="agent-panel"]');
 const field = (m: MountedRemote<CareerContentBundle>) => $(m, 'textarea') as HTMLTextAreaElement;
 
@@ -46,11 +47,17 @@ function type(m: MountedRemote<CareerContentBundle>, value: string) {
 
 async function ask(m: MountedRemote<CareerContentBundle>, question: string) {
   await act(async () => type(m, question));
-  await act(async () => $(m, 'form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  await act(async () =>
+    $(m, 'form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+  );
   await settle();
 }
 
-const cite = { entity: { type: 'achievement', id: 'vue-3-migration' }, title: 'Vue 3 migration', url: '/achievements/vue-3-migration' };
+const cite = {
+  entity: { type: 'achievement', id: 'vue-3-migration' },
+  title: 'Vue 3 migration',
+  url: '/achievements/vue-3-migration',
+};
 
 describe('agent panel', () => {
   it('opens on activation as a non-modal dialog, with focus in the question field', async () => {
@@ -81,7 +88,9 @@ describe('agent panel', () => {
 
   it('Escape closes it and returns focus to the launcher', async () => {
     const m = await open();
-    await act(async () => field(m).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    await act(async () =>
+      field(m).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+    );
     expect(panel(m)).toBeNull();
     expect(m.root.activeElement).toBe($(m, '[data-agent-launcher]'));
   });
@@ -109,13 +118,23 @@ describe('agent panel', () => {
     await ask(m, 'Hi');
     const answer = $(m, '[data-role="assistant"]')!;
     expect(answer.querySelector('img')).toBeNull();
-    expect(text(answer)).toContain('<img src=x onerror=alert(1)> and [a link](https://evil.example) ![pic](https://evil.example/p.png)');
+    expect(text(answer)).toContain(
+      '<img src=x onerror=alert(1)> and [a link](https://evil.example) ![pic](https://evil.example/p.png)',
+    );
     // The only link is the checked citation.
-    expect([...answer.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/achievements/vue-3-migration']);
+    expect([...answer.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/achievements/vue-3-migration',
+    ]);
   });
 
   it('announces each answer once, when complete', async () => {
-    api.chats.push({ sse: sseBody([['delta', { text: 'First ' }], ['delta', { text: 'answer.' }], ['done', { outcome: 'answered' }]]) });
+    api.chats.push({
+      sse: sseBody([
+        ['delta', { text: 'First ' }],
+        ['delta', { text: 'answer.' }],
+        ['done', { outcome: 'answered' }],
+      ]),
+    });
     const m = await open();
     const announcer = $(m, '[data-testid="announcer"]')!;
     expect(announcer.getAttribute('aria-live')).toBe('polite');
@@ -137,7 +156,10 @@ describe('agent panel', () => {
   it('shows "resting" with when it is back, and the contact path', async () => {
     api.status = { state: 'resting', until: '2026-12-14T00:00:00.000Z', turnstileSiteKey: 'k' };
     const m = await open();
-    const until = new Date('2026-12-14T00:00:00.000Z').toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const until = new Date('2026-12-14T00:00:00.000Z').toLocaleTimeString([], {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
     expect(text($(m, '[data-state="resting"]'))).toContain(`resting until ${until}`);
     expect($(m, '[data-state="resting"] a[href="#contact"]')).not.toBeNull();
   });
@@ -168,7 +190,10 @@ describe('agent panel', () => {
     const retry = [...m.el.querySelectorAll('button')].find((b) => text(b) === 'Try again')!;
     await act(async () => retry.click());
     await settle();
-    expect([...m.el.querySelectorAll('[data-role]')].map((li) => text(li))).toEqual(['You: Will this work?', 'Agent: ok']);
+    expect([...m.el.querySelectorAll('[data-role]')].map((li) => text(li))).toEqual([
+      'You: Will this work?',
+      'Agent: ok',
+    ]);
   });
 
   it('shows loading while an answer is on its way', async () => {
@@ -184,7 +209,9 @@ describe('agent panel', () => {
     );
     const m = await open();
     await act(async () => type(m, 'Slow?'));
-    await act(async () => $(m, 'form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    await act(async () =>
+      $(m, 'form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+    );
     expect(text($(m, 'button[type="submit"]'))).toBe('Answering…');
     release();
     await settle();
@@ -197,16 +224,26 @@ describe('agent panel', () => {
     const m = await open();
     expect(appended).not.toHaveBeenCalled();
     await act(async () => type(m, 'Hi'));
-    await act(async () => $(m, 'form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    await act(async () =>
+      $(m, 'form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+    );
     await settle();
-    const script = appended.mock.calls.flat().find((n): n is HTMLScriptElement => n instanceof HTMLScriptElement);
+    const script = appended.mock.calls
+      .flat()
+      .find((n): n is HTMLScriptElement => n instanceof HTMLScriptElement);
     expect(script?.src).toBe('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit');
   });
 });
 
 describe('citations', () => {
   it('navigate in the site, focus the entity, and keep the panel open', async () => {
-    api.chats.push({ sse: sseBody([['delta', { text: 'Vue 3.' }], ['citation', cite], ['done', { outcome: 'answered' }]]) });
+    api.chats.push({
+      sse: sseBody([
+        ['delta', { text: 'Vue 3.' }],
+        ['citation', cite],
+        ['done', { outcome: 'answered' }],
+      ]),
+    });
     const m = await open('/timeline');
     await ask(m, 'Hi');
     vi.useFakeTimers({ toFake: ['setTimeout'] });
@@ -221,13 +258,28 @@ describe('citations', () => {
     expect(seen).toEqual([['nav', { path: '/achievements/vue-3-migration' }]]);
     // The shell navigates and announces the route; the focus follows once the page's remote is there, however slow.
     const shell = getBus('shell');
-    await act(async () => void shell.publish('remote:mounted', { name: 'timeline', version: '2', view: 'page' }));
-    await act(async () => void shell.publish('route:changed', { path: '/achievements/vue-3-migration', subPath: 'vue-3-migration', owner: 'achievements' }));
-    await act(async () => void shell.publish('remote:mounted', { name: 'agent', version: '5', view: 'panel' }));
+    await act(
+      async () => void shell.publish('remote:mounted', { name: 'timeline', version: '2', view: 'page' }),
+    );
+    await act(
+      async () =>
+        void shell.publish('route:changed', {
+          path: '/achievements/vue-3-migration',
+          subPath: 'vue-3-migration',
+          owner: 'achievements',
+        }),
+    );
+    await act(
+      async () => void shell.publish('remote:mounted', { name: 'agent', version: '5', view: 'panel' }),
+    );
     await act(async () => vi.advanceTimersByTimeAsync(5000));
     expect(seen).toHaveLength(1);
-    await act(async () => void shell.publish('remote:mounted', { name: 'achievements', version: '1', view: 'page' }));
-    await act(async () => void shell.publish('remote:mounted', { name: 'achievements', version: '1', view: 'page' }));
+    await act(
+      async () => void shell.publish('remote:mounted', { name: 'achievements', version: '1', view: 'page' }),
+    );
+    await act(
+      async () => void shell.publish('remote:mounted', { name: 'achievements', version: '1', view: 'page' }),
+    );
     expect(seen.slice(1)).toEqual([['focus', { type: 'achievement', id: 'vue-3-migration' }]]);
     expect(panel(m)).not.toBeNull();
     offNav();
@@ -243,11 +295,20 @@ describe('the /ask page', () => {
     mounted.push(page);
     await settle();
     expect(text(page.el.querySelector('h1'))).toBe('Ask about my career');
-    expect([...page.el.querySelectorAll('[data-role]')].map((li) => text(li))).toEqual(['You: Shared?', 'Agent: ok']);
-    await act(async () => void getBus('shell').publish('route:changed', { path: '/ask', subPath: '', owner: 'agent' }));
+    expect([...page.el.querySelectorAll('[data-role]')].map((li) => text(li))).toEqual([
+      'You: Shared?',
+      'Agent: ok',
+    ]);
+    await act(
+      async () =>
+        void getBus('shell').publish('route:changed', { path: '/ask', subPath: '', owner: 'agent' }),
+    );
     expect($(m, '[data-agent-launcher]')).toBeNull();
     expect(panel(m)).toBeNull();
-    await act(async () => void getBus('shell').publish('route:changed', { path: '/skills', subPath: '', owner: 'skills' }));
+    await act(
+      async () =>
+        void getBus('shell').publish('route:changed', { path: '/skills', subPath: '', owner: 'skills' }),
+    );
     expect($(m, '[data-agent-launcher]')).not.toBeNull();
   });
 });
@@ -263,13 +324,21 @@ describe('reduced motion', () => {
       vi.fn(async (input: RequestInfo | URL) => {
         const path = String(input);
         if (path === '/api/agent/status') return Response.json({ state: 'available', turnstileSiteKey: 'k' });
-        if (path === '/api/agent/session') return Response.json({ token: 't', expiresAt: new Date(Date.now() + 7_200_000).toISOString() });
+        if (path === '/api/agent/session')
+          return Response.json({ token: 't', expiresAt: new Date(Date.now() + 7_200_000).toISOString() });
         return new Response(
           new ReadableStream({
             async start(c) {
               c.enqueue(encoder.encode(sseBody([['delta', { text: 'Partial answer' }]])));
               await gate;
-              c.enqueue(encoder.encode(sseBody([['delta', { text: ', finished.' }], ['done', { outcome: 'answered' }]])));
+              c.enqueue(
+                encoder.encode(
+                  sseBody([
+                    ['delta', { text: ', finished.' }],
+                    ['done', { outcome: 'answered' }],
+                  ]),
+                ),
+              );
               c.close();
             },
           }),
@@ -278,7 +347,9 @@ describe('reduced motion', () => {
     );
     const m = await open();
     await act(async () => type(m, 'Hi'));
-    await act(async () => $(m, 'form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    await act(async () =>
+      $(m, 'form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+    );
     await settle();
     expect(text($(m, '[data-role="assistant"]'))).toBe('Agent: Thinking…');
     release();
@@ -309,7 +380,9 @@ describe('reduced motion', () => {
     );
     const m = await open();
     await act(async () => type(m, 'Hi'));
-    await act(async () => $(m, 'form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    await act(async () =>
+      $(m, 'form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+    );
     await settle();
     expect(text($(m, '[data-role="assistant"]'))).toBe('Agent: Partial answer');
     release();

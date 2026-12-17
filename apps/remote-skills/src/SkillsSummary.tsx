@@ -16,13 +16,19 @@ export interface SummaryCategory {
  */
 export function summarize(content: CareerContentBundle): SummaryCategory[] {
   const uses = new Map<string, number>();
-  for (const a of content.achievements) for (const id of new Set(a.skills)) uses.set(id, (uses.get(id) ?? 0) + 1);
+  for (const a of content.achievements)
+    for (const id of new Set(a.skills)) uses.set(id, (uses.get(id) ?? 0) + 1);
   const byId = new Map(content.skills.map((s) => [s.id, s]));
   return content.skillCategories.map((c) => {
     const skills = c.skills.flatMap((id) => byId.get(id) ?? []);
     // Array.prototype.sort is stable, so equal counts keep the skills list order.
     const ranked = [...skills].sort((x, y) => (uses.get(y.id) ?? 0) - (uses.get(x.id) ?? 0));
-    return { id: c.id, name: c.name, skills: ranked.slice(0, PREVIEW_PER_CATEGORY), more: Math.max(0, skills.length - PREVIEW_PER_CATEGORY) };
+    return {
+      id: c.id,
+      name: c.name,
+      skills: ranked.slice(0, PREVIEW_PER_CATEGORY),
+      more: Math.max(0, skills.length - PREVIEW_PER_CATEGORY),
+    };
   });
 }
 

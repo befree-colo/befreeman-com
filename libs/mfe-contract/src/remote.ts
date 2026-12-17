@@ -78,7 +78,9 @@ export function defineRemote<TContent = unknown>(mountImpl: Mount<TContent>): Mo
           el.replaceChildren();
         }
       },
-      ...(instance.update ? { update: (next: RemoteContext<TContent>) => instance.update?.({ ...next, bus }) } : {}),
+      ...(instance.update
+        ? { update: (next: RemoteContext<TContent>) => instance.update?.({ ...next, bus }) }
+        : {}),
     };
   };
 }

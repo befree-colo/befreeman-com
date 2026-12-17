@@ -61,7 +61,9 @@ export class ArchitectureView {
       const suffix = status?.state === 'mounted' ? '' : status?.state === 'summary' ? waiting : ' · loading';
       const kind = panel ? ' · panel' : '';
       label.textContent =
-        status?.state === 'failed' ? `${name}${kind} · unavailable · tried ${version}` : `${name} · ${framework} · ${version}${kind}${suffix}`;
+        status?.state === 'failed'
+          ? `${name}${kind} · unavailable · tried ${version}`
+          : `${name} · ${framework} · ${version}${kind}${suffix}`;
     }
   }
 }

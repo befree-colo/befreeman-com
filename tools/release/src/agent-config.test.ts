@@ -6,7 +6,14 @@ import type { Stores } from './stores';
 
 let stores: Stores;
 beforeEach(async () => {
-  stores = await miniflareStores(new Miniflare({ modules: true, script: 'export default { fetch: () => new Response("") }', r2Buckets: ['ARTIFACTS'], kvNamespaces: ['MANIFESTS'] }));
+  stores = await miniflareStores(
+    new Miniflare({
+      modules: true,
+      script: 'export default { fetch: () => new Response("") }',
+      r2Buckets: ['ARTIFACTS'],
+      kvNamespaces: ['MANIFESTS'],
+    }),
+  );
 });
 afterEach(async () => {
   await stores.close?.();
@@ -17,7 +24,10 @@ const stored = async () => JSON.parse((await stores.manifests.get('agent:config'
 describe('release agent-config', () => {
   it('writes the switch and the ceiling to agent:config', async () => {
     const off = await updateAgentConfig(stores.manifests, parseAgentConfigFlags('false', undefined));
-    expect(off).toEqual({ before: { enabled: true, dailyBudgetUsd: 0.25 }, after: { enabled: false, dailyBudgetUsd: 0.25 } });
+    expect(off).toEqual({
+      before: { enabled: true, dailyBudgetUsd: 0.25 },
+      after: { enabled: false, dailyBudgetUsd: 0.25 },
+    });
     expect(await stored()).toEqual({ enabled: false, dailyBudgetUsd: 0.25 });
 
     const on = await updateAgentConfig(stores.manifests, parseAgentConfigFlags('true', '0.5'));
@@ -26,7 +36,10 @@ describe('release agent-config', () => {
   });
 
   it('only reads when nothing changes', async () => {
-    expect(await updateAgentConfig(stores.manifests, {})).toEqual({ before: { enabled: true, dailyBudgetUsd: 0.25 }, after: { enabled: true, dailyBudgetUsd: 0.25 } });
+    expect(await updateAgentConfig(stores.manifests, {})).toEqual({
+      before: { enabled: true, dailyBudgetUsd: 0.25 },
+      after: { enabled: true, dailyBudgetUsd: 0.25 },
+    });
     expect(await stored()).toBeNull();
   });
 

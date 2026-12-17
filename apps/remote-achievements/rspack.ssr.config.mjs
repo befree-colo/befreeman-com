@@ -15,7 +15,8 @@ class EmitRenderEntry {
   /** @param {import('@rspack/core').Compiler} compiler */
   apply(compiler) {
     compiler.hooks.emit.tap('bf-ssr-only', (compilation) => {
-      for (const name of Object.keys(compilation.assets)) if (name !== 'ssr/render.mjs') compilation.deleteAsset(name);
+      for (const name of Object.keys(compilation.assets))
+        if (name !== 'ssr/render.mjs') compilation.deleteAsset(name);
     });
     compiler.hooks.afterEmit.tapPromise('bf-ssr-styles', async () => {
       const mod = await import(`${pathToFileURL(`${outDir}/ssr/render.mjs`).href}?t=${Date.now()}`);
@@ -52,7 +53,13 @@ const inlineCssRule = {
   use: [{ loader: 'postcss-loader', options: { postcssOptions: { plugins: [tailwindcss()] } } }],
 };
 for (const rule of config.module?.rules ?? []) {
-  if (rule && typeof rule === 'object' && String(rule.test).includes('css') && Array.isArray(rule.oneOf) && !String(rule.test).includes('scss')) {
+  if (
+    rule &&
+    typeof rule === 'object' &&
+    String(rule.test).includes('css') &&
+    Array.isArray(rule.oneOf) &&
+    !String(rule.test).includes('scss')
+  ) {
     rule.oneOf.unshift(inlineCssRule);
   }
 }
@@ -77,7 +84,17 @@ export default {
   externals: [],
   externalsPresets: { node: true },
   optimization: { minimize: false, splitChunks: false, runtimeChunk: false },
-  resolve: { ...config.resolve, mainFields: ['es2022', 'es2015', 'module', 'main'], conditionNames: ['node', 'import', 'module', 'default'] },
-  module: { ...config.module, parser: { ...config.module?.parser, javascript: { ...config.module?.parser?.javascript, dynamicImportMode: 'eager' } } },
+  resolve: {
+    ...config.resolve,
+    mainFields: ['es2022', 'es2015', 'module', 'main'],
+    conditionNames: ['node', 'import', 'module', 'default'],
+  },
+  module: {
+    ...config.module,
+    parser: {
+      ...config.module?.parser,
+      javascript: { ...config.module?.parser?.javascript, dynamicImportMode: 'eager' },
+    },
+  },
   plugins: [...(config.plugins ?? []), new EmitRenderEntry()],
 };

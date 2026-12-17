@@ -8,7 +8,12 @@ import type { Stores } from './stores';
 let stores: Stores;
 beforeEach(async () => {
   stores = await miniflareStores(
-    new Miniflare({ modules: true, script: 'export default { fetch: () => new Response("") }', kvNamespaces: ['MANIFESTS'], r2Buckets: ['ARTIFACTS'] }),
+    new Miniflare({
+      modules: true,
+      script: 'export default { fetch: () => new Response("") }',
+      kvNamespaces: ['MANIFESTS'],
+      r2Buckets: ['ARTIFACTS'],
+    }),
   );
 });
 afterEach(async () => {

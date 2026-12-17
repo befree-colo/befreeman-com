@@ -17,7 +17,8 @@ export const mount = defineRemote<CareerContentBundle>(async (el, ctx) => {
 
   // Deep links such as /skills#<skill-id> preselect that skill.
   const hash = decodeURIComponent(location.hash.slice(1));
-  const initialSelected = ctx.view !== 'summary' && ctx.content.skills.some((s) => s.id === hash) ? hash : null;
+  const initialSelected =
+    ctx.view !== 'summary' && ctx.content.skills.some((s) => s.id === hash) ? hash : null;
 
   const reactRoot = createRoot(el);
   const render = (c: typeof ctx) =>

@@ -45,14 +45,22 @@
     top: 10%;
     width: 80rem;
     height: 48rem;
-    background: radial-gradient(closest-side, color-mix(in oklab, var(--bf-accent) 32%, transparent), transparent 70%);
+    background: radial-gradient(
+      closest-side,
+      color-mix(in oklab, var(--bf-accent) 32%, transparent),
+      transparent 70%
+    );
   }
   .bf-hero-glow::after {
     left: calc(50% - min(40vw, 29rem));
     top: 70%;
     width: 60rem;
     height: 40rem;
-    background: radial-gradient(closest-side, color-mix(in oklab, var(--bf-accent-2) 40%, transparent), transparent 70%);
+    background: radial-gradient(
+      closest-side,
+      color-mix(in oklab, var(--bf-accent-2) 40%, transparent),
+      transparent 70%
+    );
   }
   @media (prefers-reduced-motion: no-preference) {
     /* Different lengths keep the two glows out of step. */
@@ -113,7 +121,8 @@
     border-radius: 0 0 var(--radius-lg) var(--radius-lg);
     background-repeat: no-repeat;
     background-image:
-      linear-gradient(var(--bf-border), var(--bf-border)), linear-gradient(var(--bf-border), var(--bf-border)),
+      linear-gradient(var(--bf-border), var(--bf-border)),
+      linear-gradient(var(--bf-border), var(--bf-border)),
       linear-gradient(var(--bf-border), var(--bf-border)), linear-gradient(var(--bf-border), var(--bf-border));
     background-size:
       8rem 0.875rem,

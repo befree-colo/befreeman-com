@@ -19,5 +19,5 @@ responsibilities:
   - Built Linux packages and shipped ISO images for the Integrated Data Protection Appliance (IDPA), scripting in Bash
   - An early adopter of Java's CompletableFuture, using it heavily on IDPA and DPC along with atomics and concurrent collections
 ---
-I worked with engineers in India and China.
 
+I worked with engineers in India and China.

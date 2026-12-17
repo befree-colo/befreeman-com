@@ -56,7 +56,9 @@ describe('entity:focus', () => {
     const b = await content();
     const m = await mountAt();
     await m.instance.unmount();
-    expect(() => getBus('agent').publish('entity:focus', { type: 'patent', id: b.patents[0]!.id })).not.toThrow();
+    expect(() =>
+      getBus('agent').publish('entity:focus', { type: 'patent', id: b.patents[0]!.id }),
+    ).not.toThrow();
     expect(m.bus.live()).toBe(0);
   });
 });
@@ -104,6 +106,8 @@ describe('patents list', () => {
     history.replaceState({}, '', `/patents#${target.id}`);
     const m = await mountAt();
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts[0]).toBe(m.el.querySelector(`[data-entity-id="${target.id}"]`));
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts[0]).toBe(
+      m.el.querySelector(`[data-entity-id="${target.id}"]`),
+    );
   });
 });

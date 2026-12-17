@@ -11,7 +11,12 @@ const chunk = (type: CorpusChunk['entity']['type'], id: string, n = 1): CorpusCh
 });
 
 const chunks = new Map(
-  [chunk('achievement', 'vue-3-migration'), chunk('achievement', 'vue-3-migration', 2), chunk('patent', 'us-1'), chunk('skill', 'typescript')].map((c) => [c.id, c]),
+  [
+    chunk('achievement', 'vue-3-migration'),
+    chunk('achievement', 'vue-3-migration', 2),
+    chunk('patent', 'us-1'),
+    chunk('skill', 'typescript'),
+  ].map((c) => [c.id, c]),
 );
 
 /** Feed `deltas` through a parser, returning all text and the citations' chunk ids. */
@@ -40,7 +45,8 @@ describe('citation parser', () => {
   });
 
   it('handles markers split across deltas at every position', () => {
-    const whole = 'He holds a patent [[cite:patent:us-1#1]] and knows TypeScript [[cite:skill:typescript#1]].';
+    const whole =
+      'He holds a patent [[cite:patent:us-1#1]] and knows TypeScript [[cite:skill:typescript#1]].';
     for (let i = 1; i < whole.length; i++) {
       for (const j of [i + 1, i + 7, whole.length]) {
         const r = run([whole.slice(0, i), whole.slice(i, j), whole.slice(j)]);
@@ -51,23 +57,31 @@ describe('citation parser', () => {
   });
 
   it('drops unknown ids and counts them', () => {
-    const r = run(['Made up [[cite:achievement:nope#1]], also [[cite:not a marker id]]. Real [[cite:skill:typescript#1]].']);
+    const r = run([
+      'Made up [[cite:achievement:nope#1]], also [[cite:not a marker id]]. Real [[cite:skill:typescript#1]].',
+    ]);
     expect(r.text).toBe('Made up, also. Real.');
     expect(r.cited).toEqual(['skill:typescript#1']);
     expect(r.rejected).toBe(2);
   });
 
   it('cites each entity once, even through different chunks', () => {
-    const r = run(['A [[cite:achievement:vue-3-migration#1]]. B [[cite:achievement:vue-3-migration#2]]. C [[cite:achievement:vue-3-migration#1]].']);
+    const r = run([
+      'A [[cite:achievement:vue-3-migration#1]]. B [[cite:achievement:vue-3-migration#2]]. C [[cite:achievement:vue-3-migration#1]].',
+    ]);
     expect(r.cited).toEqual(['achievement:vue-3-migration#1']);
     expect(r.rejected).toBe(0);
     expect(r.text).toBe('A. B. C.');
   });
 
   it('leaves [[ that is not a marker as text', () => {
-    expect(run(['Arrays like [[1, 2]] and [[x', ']] stay.']).text).toBe('Arrays like [[1, 2]] and [[x]] stay.');
+    expect(run(['Arrays like [[1, 2]] and [[x', ']] stay.']).text).toBe(
+      'Arrays like [[1, 2]] and [[x]] stay.',
+    );
     expect(run(['ends with [', '[']).text).toBe('ends with [[');
-    expect(run(['an open [[cite:skill:typescript#1 never closes']).text).toBe('an open [[cite:skill:typescript#1 never closes');
+    expect(run(['an open [[cite:skill:typescript#1 never closes']).text).toBe(
+      'an open [[cite:skill:typescript#1 never closes',
+    );
   });
 
   it('gives up on a marker too long to be an id without waiting for the end', () => {

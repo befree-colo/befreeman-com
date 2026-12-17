@@ -5,7 +5,12 @@ import type { DeploymentManifest } from '@befreeman/mfe-contract/manifest';
 import worker from '../src/index';
 import type { Env, RateLimiter } from '../src/env';
 import { LIVE_MANIFEST_KEY } from '../src/env';
-import { AGENT_CONFIG_KEY, parseAgentConfig, readAgentConfig, resetAgentConfigCache } from '../src/agent/config';
+import {
+  AGENT_CONFIG_KEY,
+  parseAgentConfig,
+  readAgentConfig,
+  resetAgentConfigCache,
+} from '../src/agent/config';
 import { checkMessages, nextUtcMidnight, setFakeScript } from '../src/agent/handler';
 import type { Transcript } from '../src/agent/handler';
 import { signSession, verifySession } from '../src/agent/token';
@@ -36,14 +41,42 @@ const bundle = {
     links: [],
     contactToken: null,
   },
-  roles: [{ id: 'acme', title: 'Principal Engineer', company: 'Acme', start: '2020-01', end: null, summary: 'Platform lead.', responsibilities: ['Lead'], bodyHtml: '' }],
+  roles: [
+    {
+      id: 'acme',
+      title: 'Principal Engineer',
+      company: 'Acme',
+      start: '2020-01',
+      end: null,
+      summary: 'Platform lead.',
+      responsibilities: ['Lead'],
+      bodyHtml: '',
+    },
+  ],
   achievements: [
-    { id: 'vue-3-migration', title: 'Vue 3 migration', role: 'acme', summary: 'Moved 40 apps to Vue 3.', impact: ['Faster'], skills: [], bodyHtml: '' },
+    {
+      id: 'vue-3-migration',
+      title: 'Vue 3 migration',
+      role: 'acme',
+      summary: 'Moved 40 apps to Vue 3.',
+      impact: ['Faster'],
+      skills: [],
+      bodyHtml: '',
+    },
   ],
   caseStudies: [],
   skills: [],
   skillCategories: [],
-  patents: [{ id: 'us-1', number: 'US1B2', title: 'A patent', issued: '2020-01-01', assignee: 'Acme', summary: 'An invention.' }],
+  patents: [
+    {
+      id: 'us-1',
+      number: 'US1B2',
+      title: 'A patent',
+      issued: '2020-01-01',
+      assignee: 'Acme',
+      summary: 'An invention.',
+    },
+  ],
   placeholders: { total: 0, byType: {} },
 };
 
@@ -55,7 +88,9 @@ const deny: RateLimiter = { limit: async () => ({ success: false }) };
 function testEnv(overrides: Partial<Env> = {}): Env {
   return {
     ...(env as unknown as Env),
-    ASSETS: { fetch: async () => new Response('page', { headers: { 'content-type': 'text/plain' } }) } as unknown as Fetcher,
+    ASSETS: {
+      fetch: async () => new Response('page', { headers: { 'content-type': 'text/plain' } }),
+    } as unknown as Fetcher,
     AGENT_CHAT_LIMIT: allow,
     AGENT_SESSION_LIMIT: allow,
     AGENT_EVAL_SECRET: undefined,
@@ -63,13 +98,24 @@ function testEnv(overrides: Partial<Env> = {}): Env {
   };
 }
 
-const call = (path: string, init: RequestInit = {}, e: Env = testEnv()) => worker.fetch(new Request(`${ORIGIN}${path}`, init), e, ctx);
+const call = (path: string, init: RequestInit = {}, e: Env = testEnv()) =>
+  worker.fetch(new Request(`${ORIGIN}${path}`, init), e, ctx);
 const post = (path: string, body: unknown, headers: Record<string, string> = {}, e?: Env) =>
-  call(path, { method: 'POST', body: JSON.stringify(body), headers: { origin: ORIGIN, 'content-type': 'application/json', ...headers } }, e);
+  call(
+    path,
+    {
+      method: 'POST',
+      body: JSON.stringify(body),
+      headers: { origin: ORIGIN, 'content-type': 'application/json', ...headers },
+    },
+    e,
+  );
 
 /** A valid token for a fresh session. */
-const token = (sid = crypto.randomUUID(), exp = Math.floor(Date.now() / 1000) + 3600) => signSession({ sid, exp }, 'test-session-secret');
-const ask = (t: string, question = 'What did Brian migrate?', e?: Env) => post('/api/agent/chat', { token: t, messages: [{ role: 'user', content: question }] }, {}, e);
+const token = (sid = crypto.randomUUID(), exp = Math.floor(Date.now() / 1000) + 3600) =>
+  signSession({ sid, exp }, 'test-session-secret');
+const ask = (t: string, question = 'What did Brian migrate?', e?: Env) =>
+  post('/api/agent/chat', { token: t, messages: [{ role: 'user', content: question }] }, {}, e);
 
 /** Parse a server-sent event stream into `[event, data]` pairs. */
 async function events(res: Response): Promise<[string, Record<string, unknown>][]> {
@@ -86,7 +132,9 @@ async function events(res: Response): Promise<[string, Record<string, unknown>][
 
 async function transcripts(): Promise<Transcript[]> {
   const list = await env.AGENT_LOGS!.list({ prefix: 'transcripts/' });
-  return Promise.all(list.objects.map(async (o) => (await (await env.AGENT_LOGS!.get(o.key))!.json()) as Transcript));
+  return Promise.all(
+    list.objects.map(async (o) => (await (await env.AGENT_LOGS!.get(o.key))!.json()) as Transcript),
+  );
 }
 
 beforeEach(async () => {
@@ -105,7 +153,12 @@ beforeEach(async () => {
     return Response.json({ success, 'error-codes': success ? [] : ['invalid-input-response'] });
   });
   setFakeScript(() => ({
-    deltas: ['Brian led the ', 'Vue 3 migration [[cite:achievement:vue-3', '-migration#1]] at Acme [[cite:role:acme#1]] ', 'and invented one [[cite:made:up#9]].'],
+    deltas: [
+      'Brian led the ',
+      'Vue 3 migration [[cite:achievement:vue-3',
+      '-migration#1]] at Acme [[cite:role:acme#1]] ',
+      'and invented one [[cite:made:up#9]].',
+    ],
   }));
 });
 
@@ -134,13 +187,25 @@ describe('agent routes: methods, origin and body', () => {
   });
 
   it('refuses a POST from another origin, or with none', async () => {
-    expect(await (await post('/api/agent/session', { turnstileToken: 'x' }, { origin: 'https://evil.example' })).json()).toEqual({ error: 'forbidden-origin' });
-    const none = await call('/api/agent/chat', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } });
+    expect(
+      await (
+        await post('/api/agent/session', { turnstileToken: 'x' }, { origin: 'https://evil.example' })
+      ).json(),
+    ).toEqual({ error: 'forbidden-origin' });
+    const none = await call('/api/agent/chat', {
+      method: 'POST',
+      body: '{}',
+      headers: { 'content-type': 'application/json' },
+    });
     expect(none.status).toBe(403);
   });
 
   it('refuses a body that is not JSON', async () => {
-    const res = await call('/api/agent/chat', { method: 'POST', body: 'token=x', headers: { origin: ORIGIN, 'content-type': 'application/x-www-form-urlencoded' } });
+    const res = await call('/api/agent/chat', {
+      method: 'POST',
+      body: 'token=x',
+      headers: { origin: ORIGIN, 'content-type': 'application/x-www-form-urlencoded' },
+    });
     expect(res.status).toBe(415);
     expect((await post('/api/agent/chat', 'not an object')).status).toBe(400);
   });
@@ -161,23 +226,33 @@ describe('agent routes: methods, origin and body', () => {
 
 describe('status and config', () => {
   it('is available by default, with the Turnstile site key', async () => {
-    expect(await (await call('/api/agent/status')).json()).toEqual({ state: 'available', turnstileSiteKey: '1x00000000000000000000AA' });
+    expect(await (await call('/api/agent/status')).json()).toEqual({
+      state: 'available',
+      turnstileSiteKey: '1x00000000000000000000AA',
+    });
   });
 
   it('is off when switched off', async () => {
     await env.MANIFESTS.put(AGENT_CONFIG_KEY, JSON.stringify({ enabled: false, dailyBudgetUsd: 0.25 }));
     expect(await (await call('/api/agent/status')).json()).toMatchObject({ state: 'off' });
-    expect(await (await post('/api/agent/session', { turnstileToken: 'x' })).json()).toEqual({ error: 'off' });
+    expect(await (await post('/api/agent/session', { turnstileToken: 'x' })).json()).toEqual({
+      error: 'off',
+    });
     expect(await (await ask(await token())).json()).toEqual({ error: 'off' });
   });
 
   it('is off without the session object, as chat would be', async () => {
-    expect(await (await call('/api/agent/status', {}, testEnv({ AGENT_SESSION: undefined }))).json()).toMatchObject({ state: 'off' });
+    expect(
+      await (await call('/api/agent/status', {}, testEnv({ AGENT_SESSION: undefined }))).json(),
+    ).toMatchObject({ state: 'off' });
   });
 
   it('is resting until the next UTC midnight when the day can not afford another question', async () => {
     await env.MANIFESTS.put(AGENT_CONFIG_KEY, JSON.stringify({ enabled: true, dailyBudgetUsd: 0 }));
-    expect(await (await call('/api/agent/status')).json()).toMatchObject({ state: 'resting', until: nextUtcMidnight() });
+    expect(await (await call('/api/agent/status')).json()).toMatchObject({
+      state: 'resting',
+      until: nextUtcMidnight(),
+    });
   });
 
   it('reads the config once a minute', async () => {
@@ -206,7 +281,12 @@ describe('session', () => {
   });
 
   it('refuses when the always-fail Turnstile test secret answers', async () => {
-    const res = await post('/api/agent/session', { turnstileToken: 'XXXX.DUMMY.TOKEN' }, {}, testEnv({ TURNSTILE_SECRET: FAIL_SECRET }));
+    const res = await post(
+      '/api/agent/session',
+      { turnstileToken: 'XXXX.DUMMY.TOKEN' },
+      {},
+      testEnv({ TURNSTILE_SECRET: FAIL_SECRET }),
+    );
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: 'human-check-failed' });
   });
@@ -224,7 +304,12 @@ describe('session', () => {
   });
 
   it('is rate limited per IP', async () => {
-    const res = await post('/api/agent/session', { turnstileToken: 'x' }, {}, testEnv({ AGENT_SESSION_LIMIT: deny }));
+    const res = await post(
+      '/api/agent/session',
+      { turnstileToken: 'x' },
+      {},
+      testEnv({ AGENT_SESSION_LIMIT: deny }),
+    );
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ error: 'rate-limited', retryAfter: 60 });
   });
@@ -238,7 +323,9 @@ describe('session', () => {
     expect(await (await ask(forged)).json()).toEqual({ error: 'invalid-session' });
     expect(await (await ask(`${payload}.${sig}x`)).json()).toEqual({ error: 'invalid-session' });
     expect(await (await ask('nonsense')).json()).toEqual({ error: 'invalid-session' });
-    expect(await (await ask(await signSession({ sid: 's', exp: 9999999999 }, 'another-secret'))).json()).toEqual({ error: 'invalid-session' });
+    expect(
+      await (await ask(await signSession({ sid: 's', exp: 9999999999 }, 'another-secret'))).json(),
+    ).toEqual({ error: 'invalid-session' });
   });
 });
 
@@ -284,29 +371,48 @@ describe('chat limits: refused before any provider call', () => {
   });
 
   it('keeps the last 10 turns, ending with the question', () => {
-    const many = Array.from({ length: 30 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `m${i}` }));
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      role: i % 2 ? 'assistant' : 'user',
+      content: `m${i}`,
+    }));
     many.push({ role: 'user', content: 'last' });
     const checked = checkMessages(many);
     expect(checked.ok && checked.messages.length).toBe(19);
     expect(checked.ok && checked.messages[0]!.role).toBe('user');
     expect(checked.ok && checked.messages.at(-1)!.content).toBe('last');
     expect(checkMessages([{ role: 'system', content: 'x' }])).toEqual({ ok: false, code: 'invalid-request' });
-    expect(checkMessages([{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a' }])).toEqual({ ok: false, code: 'invalid-request' });
+    expect(
+      checkMessages([
+        { role: 'user', content: 'q' },
+        { role: 'assistant', content: 'a' },
+      ]),
+    ).toEqual({ ok: false, code: 'invalid-request' });
   });
 
   it('cuts a long earlier answer instead of refusing, and ignores what it drops', () => {
-    const old = Array.from({ length: 40 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: 'x'.repeat(i % 2 ? 9000 : 900) }));
+    const old = Array.from({ length: 40 }, (_, i) => ({
+      role: i % 2 ? 'assistant' : 'user',
+      content: 'x'.repeat(i % 2 ? 9000 : 900),
+    }));
     const checked = checkMessages([...old, { role: 'user', content: 'Next?' }]);
     expect(checked.ok).toBe(true);
     if (!checked.ok) return;
-    expect(checked.messages.filter((m) => m.role === 'assistant').every((m) => m.content.length === 4000)).toBe(true);
-    expect(checked.messages.filter((m) => m.role === 'user').slice(0, -1).every((m) => m.content.length === 500)).toBe(true);
+    expect(
+      checked.messages.filter((m) => m.role === 'assistant').every((m) => m.content.length === 4000),
+    ).toBe(true);
+    expect(
+      checked.messages
+        .filter((m) => m.role === 'user')
+        .slice(0, -1)
+        .every((m) => m.content.length === 500),
+    ).toBe(true);
   });
 
   it('a question refused while resting does not count toward the session', async () => {
     const t = await token();
     await env.MANIFESTS.put(AGENT_CONFIG_KEY, JSON.stringify({ enabled: true, dailyBudgetUsd: 0 }));
-    for (let i = 0; i < 25; i++) expect(await (await ask(t, `Q${i}`)).json()).toMatchObject({ error: 'resting' });
+    for (let i = 0; i < 25; i++)
+      expect(await (await ask(t, `Q${i}`)).json()).toMatchObject({ error: 'resting' });
     await env.MANIFESTS.delete(AGENT_CONFIG_KEY);
     resetAgentConfigCache();
     const res = await ask(t, 'Now?');
@@ -366,10 +472,17 @@ describe('chat', () => {
     const res = await ask(await token());
     expect(res.headers.get('content-type')).toContain('text/event-stream');
     const ev = await events(res);
-    const text = ev.filter(([e]) => e === 'delta').map(([, d]) => d['text']).join('');
+    const text = ev
+      .filter(([e]) => e === 'delta')
+      .map(([, d]) => d['text'])
+      .join('');
     expect(text).toBe('Brian led the Vue 3 migration at Acme and invented one.');
     expect(ev.filter(([e]) => e === 'citation').map(([, d]) => d)).toEqual([
-      { entity: { type: 'achievement', id: 'vue-3-migration' }, title: 'Vue 3 migration', url: '/achievements/vue-3-migration' },
+      {
+        entity: { type: 'achievement', id: 'vue-3-migration' },
+        title: 'Vue 3 migration',
+        url: '/achievements/vue-3-migration',
+      },
       { entity: { type: 'role', id: 'acme' }, title: 'Principal Engineer at Acme', url: '/timeline#acme' },
     ]);
     expect(ev.at(-1)).toEqual(['done', { outcome: 'answered' }]);
@@ -379,11 +492,23 @@ describe('chat', () => {
 
   it('writes a redacted transcript with no IP, after the answer', async () => {
     const t = await token('sid-1');
-    await (await call('/api/agent/chat', {
-      method: 'POST',
-      body: JSON.stringify({ token: t, messages: [{ role: 'user', content: 'I am jane@example.com, +1 303 555 0100. What did he migrate?' }] }),
-      headers: { origin: ORIGIN, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.9', 'user-agent': 'UA/1' },
-    })).text();
+    await (
+      await call('/api/agent/chat', {
+        method: 'POST',
+        body: JSON.stringify({
+          token: t,
+          messages: [
+            { role: 'user', content: 'I am jane@example.com, +1 303 555 0100. What did he migrate?' },
+          ],
+        }),
+        headers: {
+          origin: ORIGIN,
+          'content-type': 'application/json',
+          'cf-connecting-ip': '203.0.113.9',
+          'user-agent': 'UA/1',
+        },
+      })
+    ).text();
     await waitOnExecutionContext(ctx);
     const [entry, ...rest] = await transcripts();
     expect(rest).toHaveLength(0);
@@ -410,14 +535,22 @@ describe('chat', () => {
   it('a logging failure does not affect the answer', async () => {
     const broken = { put: async () => Promise.reject(new Error('R2 down')) } as unknown as R2Bucket;
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const ev = await events(await ask(await token(), 'What did Brian migrate?', testEnv({ AGENT_LOGS: broken })));
+    const ev = await events(
+      await ask(await token(), 'What did Brian migrate?', testEnv({ AGENT_LOGS: broken })),
+    );
     expect(ev.at(-1)).toEqual(['done', { outcome: 'answered' }]);
   });
 
   it('replaces a refusal with the standard decline', async () => {
     setFakeScript(() => ({ deltas: ['partial'], refusal: true }));
     const ev = await events(await ask(await token()));
-    expect(ev.at(-1)).toEqual(['done', { outcome: 'declined', replaceText: expect.stringContaining("I can only answer questions about Brian Freeman's career") }]);
+    expect(ev.at(-1)).toEqual([
+      'done',
+      {
+        outcome: 'declined',
+        replaceText: expect.stringContaining("I can only answer questions about Brian Freeman's career"),
+      },
+    ]);
   });
 
   it('reports a provider failure as an error event and keeps the reservation', async () => {
@@ -427,13 +560,21 @@ describe('chat', () => {
     expect(ev.at(-1)).toEqual(['error', { error: 'provider-error' }]);
     await waitOnExecutionContext(ctx);
     const [entry] = await transcripts();
-    expect(entry).toMatchObject({ outcome: 'failed', usage: null, costMicroUsd: null, error: 'connection reset' });
+    expect(entry).toMatchObject({
+      outcome: 'failed',
+      usage: null,
+      costMicroUsd: null,
+      error: 'connection reset',
+    });
   });
 
   it('settles the day budget with the actual cost', async () => {
     const today = env.AGENT_BUDGET!.get(env.AGENT_BUDGET!.idFromName(new Date().toISOString().slice(0, 10)));
     const before = await today.spent();
-    setFakeScript(() => ({ deltas: ['ok'], usage: { inputTokens: 100, outputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0 } }));
+    setFakeScript(() => ({
+      deltas: ['ok'],
+      usage: { inputTokens: 100, outputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0 },
+    }));
     await (await ask(await token())).text();
     await waitOnExecutionContext(ctx);
     // fake prices: 100 × 0.10 + 10 × 0.50 = 15 micro-dollars.

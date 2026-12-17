@@ -32,7 +32,8 @@ describe('built server-render entry (dist/apps/remote-skills/ssr/render.mjs)', (
     const b = await content();
     const html = await (await builtEntry()).render('summary', { content: b, route: route('/') });
     expect(html).toContain('<h2 id="skills-summary-heading"');
-    for (const c of summarize(b)) for (const s of c.skills) expect(html).toContain(`data-entity-id="${s.id}"`);
+    for (const c of summarize(b))
+      for (const s of c.skills) expect(html).toContain(`data-entity-id="${s.id}"`);
     expect(html).toContain('href="/skills"');
     expect(html).not.toMatch(/<canvas|<button|<bf-/);
   });

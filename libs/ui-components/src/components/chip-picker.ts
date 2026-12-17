@@ -26,7 +26,8 @@ export interface ChipPickerChangeDetail {
 }
 
 const LABEL = 'font-mono text-xs uppercase tracking-widest text-ink-muted';
-const LINK = 'inline-flex cursor-pointer items-center rounded-pill px-3 py-1 text-sm font-semibold text-accent underline-offset-4 hover:underline';
+const LINK =
+  'inline-flex cursor-pointer items-center rounded-pill px-3 py-1 text-sm font-semibold text-accent underline-offset-4 hover:underline';
 
 /**
  * @tagname bf-chip-picker
@@ -68,7 +69,11 @@ export class BfChipPicker extends BfElement {
   private emit(selected: string[]): void {
     this.selected = selected;
     this.dispatchEvent(
-      new CustomEvent<ChipPickerChangeDetail>('bf-change', { detail: { selected }, bubbles: true, composed: true }),
+      new CustomEvent<ChipPickerChangeDetail>('bf-change', {
+        detail: { selected },
+        bubbles: true,
+        composed: true,
+      }),
     );
   }
 
@@ -91,7 +96,11 @@ export class BfChipPicker extends BfElement {
     this.emit(this.selected.filter((v) => v !== value));
     await this.updateComplete;
     const removeButtons = [...this.renderRoot.querySelectorAll<HTMLButtonElement>('[data-value] > button')];
-    (removeButtons[index] ?? this.renderRoot.querySelector<HTMLButtonElement>('#clear') ?? this.firstControl())?.focus();
+    (
+      removeButtons[index] ??
+      this.renderRoot.querySelector<HTMLButtonElement>('#clear') ??
+      this.firstControl()
+    )?.focus();
   }
 
   private async clear(): Promise<void> {
@@ -151,7 +160,8 @@ export class BfChipPicker extends BfElement {
    */
   private chip(o: ChipPickerOption) {
     const selected = live(this.selected.includes(o.value));
-    if (o.count === undefined) return html`<bf-chip interactive .value=${o.value} .selected=${selected}>${o.label}</bf-chip>`;
+    if (o.count === undefined)
+      return html`<bf-chip interactive .value=${o.value} .selected=${selected}>${o.label}</bf-chip>`;
     const noun = o.count === 1 && this.countNounOne ? this.countNounOne : this.countNoun;
     const name = `${o.label}, ${o.count}${noun ? ` ${noun}` : ''}`;
     return html`<bf-chip interactive .value=${o.value} .selected=${selected}
@@ -167,8 +177,9 @@ export class BfChipPicker extends BfElement {
       <div class="flex flex-wrap items-center gap-2">
         <span class="mr-1 ${LABEL}" aria-hidden="true">${this.label}</span>
         ${inline.map((o) => this.chip(o))}
-        ${this.inline && moreCount > 0
-          ? html`<button
+        ${
+          this.inline && moreCount > 0
+            ? html`<button
               id="more"
               type="button"
               class=${LINK}
@@ -178,11 +189,13 @@ export class BfChipPicker extends BfElement {
             >
               ${this.moreLabel}
             </button>`
-          : nothing}
+            : nothing
+        }
       </div>
       ${this.panelOpen ? this.renderPanel() : nothing}
-      ${this.selected.length
-        ? html`<div class="flex flex-wrap items-center gap-2" part="selected">
+      ${
+        this.selected.length
+          ? html`<div class="flex flex-wrap items-center gap-2" part="selected">
             <span class="mr-1 ${LABEL}">${this.selectedLabel}</span>
             ${this.selected.map((v) => {
               const label = labels.get(v) ?? v;
@@ -201,7 +214,8 @@ export class BfChipPicker extends BfElement {
               ${this.clearLabel}
             </button>
           </div>`
-        : nothing}
+          : nothing
+      }
     </div>`;
   }
 
@@ -219,14 +233,19 @@ export class BfChipPicker extends BfElement {
           @input=${(e: Event) => (this.search = (e.target as HTMLInputElement).value)}
         />
       </div>
-      ${sections.length
-        ? sections.map(
-            ({ group, options }) => html`<section aria-labelledby=${group ? `group-${group.id}` : nothing} data-group=${group?.id ?? ''}>
+      ${
+        sections.length
+          ? sections.map(
+              ({
+                group,
+                options,
+              }) => html`<section aria-labelledby=${group ? `group-${group.id}` : nothing} data-group=${group?.id ?? ''}>
               ${group ? html`<h3 id="group-${group.id}" class="mb-2 ${LABEL}">${group.label}</h3>` : nothing}
               <div class="flex flex-wrap gap-2">${options.map((o) => this.chip(o))}</div>
             </section>`,
-          )
-        : html`<p id="empty" class="text-sm text-ink-muted" role="status">${this.emptyLabel}</p>`}
+            )
+          : html`<p id="empty" class="text-sm text-ink-muted" role="status">${this.emptyLabel}</p>`
+      }
     </div>`;
   }
 }

@@ -65,7 +65,10 @@ export function costMicroUsd(model: string, usage: Usage): number {
   const p = priceFor(model);
   // Price per million tokens in dollars is exactly micro-dollars per token.
   return Math.ceil(
-    usage.inputTokens * p.input + usage.outputTokens * p.output + usage.cacheReadTokens * p.cacheRead + usage.cacheWriteTokens * p.cacheWrite,
+    usage.inputTokens * p.input +
+      usage.outputTokens * p.output +
+      usage.cacheReadTokens * p.cacheRead +
+      usage.cacheWriteTokens * p.cacheWrite,
   );
 }
 
@@ -86,4 +89,9 @@ export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 3);
 }
 
-export const emptyUsage = (): Usage => ({ inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 });
+export const emptyUsage = (): Usage => ({
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+});

@@ -39,7 +39,8 @@ export function createThemeController(bus: EventBus, win: Window = window): Them
   let current: Theme = attr === 'dark' || attr === 'light' ? attr : (readStored(storage) ?? systemTheme(win));
 
   const syncToggles = () => {
-    for (const t of doc.querySelectorAll('bf-theme-toggle')) (t as HTMLElement & { theme: Theme }).theme = current;
+    for (const t of doc.querySelectorAll('bf-theme-toggle'))
+      (t as HTMLElement & { theme: Theme }).theme = current;
   };
 
   const apply = (theme: Theme, persist: boolean) => {

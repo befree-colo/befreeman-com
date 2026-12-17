@@ -24,7 +24,10 @@ const recent = computed(() => store.state.content.roles.slice(0, PREVIEW_COUNT))
       class="relative space-y-8 before:absolute before:top-2 before:bottom-2 before:left-2.5 before:w-0.5 before:bg-linear-to-b before:from-accent before:to-accent-2"
     >
       <li v-for="role in recent" :key="role.id" class="relative pl-10" :data-entity-id="role.id">
-        <span class="absolute top-1.5 left-0 size-5 rounded-pill bg-accent ring-4 ring-surface" aria-hidden="true" />
+        <span
+          class="absolute top-1.5 left-0 size-5 rounded-pill bg-accent ring-4 ring-surface"
+          aria-hidden="true"
+        />
         <p class="font-mono text-sm text-ink-muted">{{ formatRange(role.start, role.end) }}</p>
         <h3 class="mt-1 font-display text-xl font-bold">
           <a :href="`/timeline#${role.id}`">{{ role.title }}</a>

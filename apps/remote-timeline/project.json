@@ -3,23 +3,15 @@
   "name": "remote-timeline",
   "projectType": "application",
   "sourceRoot": "apps/remote-timeline/src",
-  "tags": [
-    "type:remote",
-    "framework:vue"
-  ],
+  "tags": ["type:remote", "framework:vue"],
   "targets": {
     "build": {
       "command": "vite build && vite build -c vite.ssr.config.ts",
       "options": {
         "cwd": "{projectRoot}"
       },
-      "inputs": [
-        "production",
-        "^production"
-      ],
-      "outputs": [
-        "{workspaceRoot}/dist/apps/remote-timeline"
-      ]
+      "inputs": ["production", "^production"],
+      "outputs": ["{workspaceRoot}/dist/apps/remote-timeline"]
     },
     "typecheck": {
       "command": "vue-tsc -p tsconfig.json --noEmit",
@@ -32,10 +24,7 @@
       "options": {
         "cwd": "{projectRoot}"
       },
-      "dependsOn": [
-        "^build",
-        "build"
-      ]
+      "dependsOn": ["^build", "build"]
     }
   }
 }

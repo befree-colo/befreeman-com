@@ -105,7 +105,11 @@ export function Panel({ store, bus, initialPath }: PanelProps) {
             <h2 id={ids.title} className="font-display text-lg font-bold">
               {LAUNCHER_LABEL}
             </h2>
-            <button type="button" className="rounded-pill px-3 py-1 text-sm ring-1 ring-border hover:ring-accent" onClick={close}>
+            <button
+              type="button"
+              className="rounded-pill px-3 py-1 text-sm ring-1 ring-border hover:ring-accent"
+              onClick={close}
+            >
               Close<span className="sr-only"> the career agent</span>
             </button>
           </div>

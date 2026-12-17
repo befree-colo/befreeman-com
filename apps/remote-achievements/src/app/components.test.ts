@@ -8,10 +8,16 @@ import type { ChipPickerGroup, ChipPickerOption } from '@befreeman/ui-components
 beforeEach(() => vi.mocked(Element.prototype.scrollIntoView).mockClear());
 afterEach(() => document.body.replaceChildren());
 
-const cards = (el: HTMLElement) => [...el.querySelectorAll('[data-testid="achievement-list"] > li[data-entity-id]')];
+const cards = (el: HTMLElement) => [
+  ...el.querySelectorAll('[data-testid="achievement-list"] > li[data-entity-id]'),
+];
 const toggleChip = async (el: HTMLElement, value: string, selected = true) => {
-  const chip = [...el.querySelectorAll<HTMLElement>('bf-chip[interactive]')].find((c) => (c as unknown as { value: string }).value === value)!;
-  chip.dispatchEvent(new CustomEvent('bf-toggle', { detail: { selected, value }, bubbles: true, composed: true }));
+  const chip = [...el.querySelectorAll<HTMLElement>('bf-chip[interactive]')].find(
+    (c) => (c as unknown as { value: string }).value === value,
+  )!;
+  chip.dispatchEvent(
+    new CustomEvent('bf-toggle', { detail: { selected, value }, bubbles: true, composed: true }),
+  );
   await settle();
 };
 /** The Technology picker, with the properties the template binds (the element itself isn't defined in jsdom). */
@@ -24,10 +30,13 @@ const picker = (el: HTMLElement) =>
   };
 /** Act as the picker does when the visitor changes the selection. */
 const pick = async (el: HTMLElement, selected: string[]) => {
-  picker(el).dispatchEvent(new CustomEvent('bf-change', { detail: { selected }, bubbles: true, composed: true }));
+  picker(el).dispatchEvent(
+    new CustomEvent('bf-change', { detail: { selected }, bubbles: true, composed: true }),
+  );
   await settle();
 };
-const lastNav = (m: { bus: { published: { payload?: unknown }[] } }) => (m.bus.published.at(-1)?.payload as { path: string }).path;
+const lastNav = (m: { bus: { published: { payload?: unknown }[] } }) =>
+  (m.bus.published.at(-1)?.payload as { path: string }).path;
 
 /** Used technologies, ordered as the filter's short list orders them (count descending, ties in skills order). */
 function rankedIds(b: CareerContentBundle): string[] {
@@ -43,7 +52,8 @@ const topIds = (b: CareerContentBundle) => rankedIds(b).slice(0, TOP_TECH_LIMIT)
 function disjoint(b: CareerContentBundle): { tech: string; role: string } {
   for (const role of b.roles)
     for (const tech of rankedIds(b))
-      if (!b.achievements.some((a) => a.role === role.id && a.skills.includes(tech))) return { tech, role: role.id };
+      if (!b.achievements.some((a) => a.role === role.id && a.skills.includes(tech)))
+        return { tech, role: role.id };
   throw new Error('no disjoint technology and role in the content');
 }
 
@@ -66,7 +76,8 @@ describe('achievement list', () => {
     const many = b.achievements.find((a) => a.skills.length > CARD_CHIP_LIMIT + 1)!;
     // At most one over the limit shows them all ("+1 more" would take the chip's room). Prefer the exact edge case.
     const few =
-      b.achievements.find((a) => a.skills.length === CARD_CHIP_LIMIT + 1) ?? b.achievements.find((a) => a.skills.length <= CARD_CHIP_LIMIT)!;
+      b.achievements.find((a) => a.skills.length === CARD_CHIP_LIMIT + 1) ??
+      b.achievements.find((a) => a.skills.length <= CARD_CHIP_LIMIT)!;
     const card = (id: string) => m.el.querySelector(`li[data-entity-id="${id}"]`)!;
     expect(chipTexts(card(many.id))).toEqual([
       ...many.skills.slice(0, CARD_CHIP_LIMIT).map(name),
@@ -85,7 +96,7 @@ describe('achievement list', () => {
     expect(shown).toHaveLength(CARD_CHIP_LIMIT + 1);
   });
 
-  it('every selected technology a card has comes first, in the card\'s own order', async () => {
+  it("every selected technology a card has comes first, in the card's own order", async () => {
     const b = await content();
     const many = b.achievements.find((a) => a.skills.length > CARD_CHIP_LIMIT + 2)!;
     const [first, second] = [many.skills.at(-1)!, many.skills.at(-2)!];
@@ -108,7 +119,9 @@ describe('achievement list', () => {
     const m = await mountAt('/achievements');
     expect(cards(m.el)).toHaveLength(b.achievements.length);
     expect(m.el.querySelector('[aria-label="Filter achievements"]')).not.toBeNull();
-    expect(text(m.el.querySelector('[data-testid="result-count"]')!)).toBe(`Showing ${b.achievements.length} of ${b.achievements.length} achievements`);
+    expect(text(m.el.querySelector('[data-testid="result-count"]')!)).toBe(
+      `Showing ${b.achievements.length} of ${b.achievements.length} achievements`,
+    );
   });
 
   it('filters by technology and reflects it in the URL via nav:request (replace)', async () => {
@@ -118,7 +131,10 @@ describe('achievement list', () => {
     await pick(m.el, [tech]);
     const expected = b.achievements.filter((a) => a.skills.includes(tech));
     expect(cards(m.el).map((c) => c.getAttribute('data-entity-id'))).toEqual(expected.map((a) => a.id));
-    expect(m.bus.published.at(-1)).toEqual({ name: 'nav:request', payload: { path: `/achievements?tech=${tech}`, replace: true } });
+    expect(m.bus.published.at(-1)).toEqual({
+      name: 'nav:request',
+      payload: { path: `/achievements?tech=${tech}`, replace: true },
+    });
   });
 
   it('filters by role, combines with technology, and clears', async () => {
@@ -128,7 +144,10 @@ describe('achievement list', () => {
     await toggleChip(m.el, role.id);
     const expected = b.achievements.filter((a) => a.role === role.id && a.skills.includes('typescript'));
     expect(cards(m.el)).toHaveLength(expected.length);
-    expect(m.bus.published.at(-1)?.payload).toEqual({ path: `/achievements?tech=typescript&role=${role.id}`, replace: true });
+    expect(m.bus.published.at(-1)?.payload).toEqual({
+      path: `/achievements?tech=typescript&role=${role.id}`,
+      replace: true,
+    });
     await toggleChip(m.el, role.id, false);
     expect(cards(m.el)).toHaveLength(b.achievements.filter((a) => a.skills.includes('typescript')).length);
   });
@@ -160,7 +179,10 @@ describe('achievement list', () => {
     const click = new MouseEvent('click', { bubbles: true, cancelable: true });
     card.dispatchEvent(click);
     expect(click.defaultPrevented).toBe(true);
-    expect(m.bus.published.at(-1)).toEqual({ name: 'nav:request', payload: { path: `/achievements/${b.achievements[0]!.id}` } });
+    expect(m.bus.published.at(-1)).toEqual({
+      name: 'nav:request',
+      payload: { path: `/achievements/${b.achievements[0]!.id}` },
+    });
   });
 });
 
@@ -172,12 +194,16 @@ describe('technology filter', () => {
     const used = rankedIds(b);
     const count = (id: string) => b.achievements.filter((a) => a.skills.includes(id)).length;
     expect(p.options).toEqual(
-      b.skills.filter((s) => used.includes(s.id)).map((s) => ({ value: s.id, label: s.name, count: count(s.id), group: s.category })),
+      b.skills
+        .filter((s) => used.includes(s.id))
+        .map((s) => ({ value: s.id, label: s.name, count: count(s.id), group: s.category })),
     );
     expect(p.inline).toEqual(topIds(b));
     expect(p.inline).toHaveLength(TOP_TECH_LIMIT);
     expect(p.groups).toEqual(
-      b.skillCategories.filter((c) => c.skills.some((id) => used.includes(id))).map((c) => ({ id: c.id, label: c.name })),
+      b.skillCategories
+        .filter((c) => c.skills.some((id) => used.includes(id)))
+        .map((c) => ({ id: c.id, label: c.name })),
     );
     expect(p.selected).toEqual([]);
     expect(p.getAttribute('label')).toBe('Technology');
@@ -205,7 +231,10 @@ describe('technology filter', () => {
     await pick(m.el, [x, y]);
     const either = b.achievements.filter((a) => a.skills.includes(x) || a.skills.includes(y));
     expect(cards(m.el).map((c) => c.getAttribute('data-entity-id'))).toEqual(either.map((a) => a.id));
-    expect(m.bus.published.at(-1)).toEqual({ name: 'nav:request', payload: { path: `/achievements?tech=${x},${y}`, replace: true } });
+    expect(m.bus.published.at(-1)).toEqual({
+      name: 'nav:request',
+      payload: { path: `/achievements?tech=${x},${y}`, replace: true },
+    });
     expect(picker(m.el).selected).toEqual([x, y]);
     const role = b.roles.find((r) => either.some((a) => a.role === r.id))!;
     await toggleChip(m.el, role.id);
@@ -225,7 +254,9 @@ describe('technology filter', () => {
   it('leaves the panel, search and focus to the shared picker', async () => {
     const m = await mountAt('/achievements');
     expect(m.el.querySelectorAll('bf-chip-picker')).toHaveLength(1);
-    expect(m.el.querySelector('[data-testid="tech-panel"], input[type="search"], [data-testid="more-techs"]')).toBeNull();
+    expect(
+      m.el.querySelector('[data-testid="tech-panel"], input[type="search"], [data-testid="more-techs"]'),
+    ).toBeNull();
   });
 });
 
@@ -237,7 +268,8 @@ describe('achievement detail', () => {
     const detail = m.el.querySelector('[data-testid="achievement-detail"]')!;
     expect(detail.querySelector('h1')?.textContent).toBe(a.title);
     for (const i of a.impact) expect(text(detail.querySelector('[data-testid="impact"]')!)).toContain(i);
-    for (const metric of a.metrics!) expect(text(detail.querySelector('[data-testid="metrics"]')!)).toContain(metric.value);
+    for (const metric of a.metrics!)
+      expect(text(detail.querySelector('[data-testid="metrics"]')!)).toContain(metric.value);
     const tech = text(detail.querySelector('[data-testid="technologies"]')!);
     for (const id of a.skills) expect(tech).toContain(b.skills.find((s) => s.id === id)!.name);
     const caseStudy = b.caseStudies.find((c) => c.id === a.caseStudy)!;
@@ -256,7 +288,9 @@ describe('achievement detail', () => {
 
   it('renders a not-found state for an unknown id', async () => {
     const m = await mountAt('/achievements/ghost', 'ghost');
-    expect(text(m.el.querySelector('[data-testid="not-found"]')!)).toContain('There is no achievement called “ghost”');
+    expect(text(m.el.querySelector('[data-testid="not-found"]')!)).toContain(
+      'There is no achievement called “ghost”',
+    );
   });
 });
 
@@ -280,7 +314,9 @@ describe('entity:focus', () => {
     const m = await mountAt('/achievements');
     getBus('timeline').publish('entity:focus', { type: 'role', id: role.id });
     await settle();
-    const focused = [...m.el.querySelectorAll('li[data-focused="true"]')].map((li) => li.getAttribute('data-entity-id'));
+    const focused = [...m.el.querySelectorAll('li[data-focused="true"]')].map((li) =>
+      li.getAttribute('data-entity-id'),
+    );
     expect(focused).toEqual(b.achievements.filter((a) => a.role === role.id).map((a) => a.id));
   });
 
@@ -301,12 +337,18 @@ describe('home page summary', () => {
     const featured = b.achievements.filter((a) => a.featured);
     expect(m.el.querySelector('h1')).toBeNull();
     const section = m.el.querySelector('section')!;
-    expect(m.el.querySelector(`h2#${section.getAttribute('aria-labelledby')}`)?.textContent).toBe('Achievements');
+    expect(m.el.querySelector(`h2#${section.getAttribute('aria-labelledby')}`)?.textContent).toBe(
+      'Achievements',
+    );
     const items = [...m.el.querySelectorAll('li[data-entity-id]')];
-    expect(items.map((li) => li.querySelector('a')!.getAttribute('href'))).toEqual(featured.map((a) => `/achievements/${a.id}`));
+    expect(items.map((li) => li.querySelector('a')!.getAttribute('href'))).toEqual(
+      featured.map((a) => `/achievements/${a.id}`),
+    );
     expect(items.map((li) => li.querySelector('h3')!.textContent)).toEqual(featured.map((a) => a.title));
     expect(m.el.querySelector('[role="group"]')).toBeNull();
-    const shared = [...m.el.querySelectorAll('*')].map((e) => e.localName).filter((n) => n.startsWith('bf-') && !n.startsWith('bf-achievement'));
+    const shared = [...m.el.querySelectorAll('*')]
+      .map((e) => e.localName)
+      .filter((n) => n.startsWith('bf-') && !n.startsWith('bf-achievement'));
     expect(shared).toEqual([]);
     expect([...m.el.querySelectorAll('a')].at(-1)?.getAttribute('href')).toBe('/achievements');
     expect(text([...m.el.querySelectorAll('a')].at(-1)!)).toBe('See all achievements →');
@@ -316,7 +358,9 @@ describe('home page summary', () => {
     const b = await content();
     const m = await mountSummary();
     const many = b.achievements.find((a) => a.featured && a.skills.length > CARD_CHIP_LIMIT + 1)!;
-    const chips = [...m.el.querySelectorAll(`li[data-entity-id="${many.id}"] ul[aria-label="Technologies"] > li`)].map(text);
+    const chips = [
+      ...m.el.querySelectorAll(`li[data-entity-id="${many.id}"] ul[aria-label="Technologies"] > li`),
+    ].map(text);
     expect(chips).toHaveLength(CARD_CHIP_LIMIT + 1);
     expect(chips.at(-1)).toBe(`+${many.skills.length - CARD_CHIP_LIMIT} more`);
   });

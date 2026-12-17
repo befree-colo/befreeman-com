@@ -28,7 +28,8 @@ const TYPES: Record<string, string> = {
   woff2: 'font/woff2',
   woff: 'font/woff',
 };
-export const contentType = (file: string) => TYPES[file.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream';
+export const contentType = (file: string) =>
+  TYPES[file.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream';
 
 export function prefixFor(name: ArtifactName, version: string): string {
   return name === 'ui' ? `ui/${version}/` : `remotes/${name}/${version}/`;
@@ -56,16 +57,28 @@ export interface PublishResult {
  * anything) if that version was already published. The marker is written last,
  * so a half-finished upload never counts as published.
  */
-export async function publish(stores: Stores, name: ArtifactName, version: string, distDir: string, meta: Record<string, string> = {}): Promise<PublishResult> {
-  if (name !== 'ui' && !isRegisteredRemote(name)) throw new ReleaseError(`unknown artifact "${name}"`, 'invalid');
-  if (!/^[0-9A-Za-z.+_-]{1,64}$/.test(version)) throw new ReleaseError(`invalid version "${version}"`, 'invalid');
+export async function publish(
+  stores: Stores,
+  name: ArtifactName,
+  version: string,
+  distDir: string,
+  meta: Record<string, string> = {},
+): Promise<PublishResult> {
+  if (name !== 'ui' && !isRegisteredRemote(name))
+    throw new ReleaseError(`unknown artifact "${name}"`, 'invalid');
+  if (!/^[0-9A-Za-z.+_-]{1,64}$/.test(version))
+    throw new ReleaseError(`invalid version "${version}"`, 'invalid');
   const marker = markerFor(name, version);
   if (await stores.artifacts.exists(marker)) {
-    throw new ReleaseError(`${name}@${version} is already published; versions are immutable`, 'duplicate-version');
+    throw new ReleaseError(
+      `${name}@${version} is already published; versions are immutable`,
+      'duplicate-version',
+    );
   }
   const files = await walk(distDir);
   const entry = name === 'ui' ? 'ui.js' : 'remoteEntry.js';
-  if (!files.some((f) => relative(distDir, f) === entry)) throw new ReleaseError(`${distDir} has no ${entry}; build ${name} first`, 'invalid');
+  if (!files.some((f) => relative(distDir, f) === entry))
+    throw new ReleaseError(`${distDir} has no ${entry}; build ${name} first`, 'invalid');
   const prefix = prefixFor(name, version);
   for (const file of files) {
     const key = prefix + relative(distDir, file).split(sep).join('/');
@@ -77,17 +90,30 @@ export async function publish(stores: Stores, name: ArtifactName, version: strin
     const live = await readLive(stores);
     if (live) await ensureFragments(stores, withVersion(live, name, version), { only: [name] });
   }
-  const body = new TextEncoder().encode(JSON.stringify({ name, version, publishedAt: new Date().toISOString(), ...meta }));
+  const body = new TextEncoder().encode(
+    JSON.stringify({ name, version, publishedAt: new Date().toISOString(), ...meta }),
+  );
   await stores.artifacts.put(marker, body, 'application/json');
   return { name, version, files: files.length };
 }
 
 /** Upload a content bundle (content-addressed: `content.<hash>.json`). */
-export async function publishContent(stores: Stores, contentDir: string): Promise<{ version: string; url: string }> {
-  const latest = JSON.parse(await readFile(join(contentDir, 'content.latest.json'), 'utf8')) as { version: string; file: string };
+export async function publishContent(
+  stores: Stores,
+  contentDir: string,
+): Promise<{ version: string; url: string }> {
+  const latest = JSON.parse(await readFile(join(contentDir, 'content.latest.json'), 'utf8')) as {
+    version: string;
+    file: string;
+  };
   const key = `content/${latest.file}`;
-  if (await stores.artifacts.exists(key)) throw new ReleaseError(`content ${latest.version} is already published`, 'duplicate-version');
-  await stores.artifacts.put(key, await readFile(join(contentDir, latest.file)), 'application/json; charset=utf-8');
+  if (await stores.artifacts.exists(key))
+    throw new ReleaseError(`content ${latest.version} is already published`, 'duplicate-version');
+  await stores.artifacts.put(
+    key,
+    await readFile(join(contentDir, latest.file)),
+    'application/json; charset=utf-8',
+  );
   return { version: latest.version, url: `/${key}` };
 }
 
@@ -97,13 +123,23 @@ export async function readLive(stores: Stores): Promise<DeploymentManifest | nul
 }
 
 /** Return `manifest` with `name` pointed at `version`. */
-export function withVersion(manifest: DeploymentManifest, name: ArtifactName, version: string): DeploymentManifest {
+export function withVersion(
+  manifest: DeploymentManifest,
+  name: ArtifactName,
+  version: string,
+): DeploymentManifest {
   const next = structuredClone(manifest);
   if (name === 'ui') {
     next.ui = { version, entry: `/${prefixFor('ui', version)}ui.js` };
   } else {
     const r = REMOTE_REGISTRY[name];
-    next.remotes[name] = { version, entry: `/${prefixFor(name, version)}remoteEntry.js`, type: r.type, scope: r.scope, framework: r.framework };
+    next.remotes[name] = {
+      version,
+      entry: `/${prefixFor(name, version)}remoteEntry.js`,
+      type: r.type,
+      scope: r.scope,
+      framework: r.framework,
+    };
   }
   return manifestSchema.parse(next);
 }
@@ -146,7 +182,12 @@ export async function readLiveUntil(
  * change goes through here, so every one first makes sure each live remote has fragments for
  * `next`'s content; if any cannot be rendered, nothing changes.
  */
-async function writeLive(stores: Stores, previous: DeploymentManifest | null, next: DeploymentManifest, opts: WriteOptions): Promise<void> {
+async function writeLive(
+  stores: Stores,
+  previous: DeploymentManifest | null,
+  next: DeploymentManifest,
+  opts: WriteOptions,
+): Promise<void> {
   await ensureFragments(stores, next);
   const now = opts.now ?? new Date();
   if (previous) await stores.manifests.put(`${HISTORY}${now.toISOString()}`, JSON.stringify(previous));
@@ -168,7 +209,11 @@ async function writeLive(stores: Stores, previous: DeploymentManifest | null, ne
  * immediately before writing keeps any change someone else made while this command ran (a rollback during a
  * smoke check, say): only the entries `change` touches are replaced.
  */
-export async function updateLive(stores: Stores, change: (live: DeploymentManifest) => DeploymentManifest, opts: WriteOptions = {}): Promise<PromoteResult> {
+export async function updateLive(
+  stores: Stores,
+  change: (live: DeploymentManifest) => DeploymentManifest,
+  opts: WriteOptions = {},
+): Promise<PromoteResult> {
   const live = await readLive(stores);
   if (!live) throw new ReleaseError('no live manifest; run `release init` first', 'no-live-manifest');
   const next = change(live);
@@ -177,7 +222,10 @@ export async function updateLive(stores: Stores, change: (live: DeploymentManife
 }
 
 /** Smoke-check `candidate` with `overrides` applied; resolves to a list of failures (empty = pass). */
-export type SmokeCheck = (overrides: { name: string; version: string }[], remotesToCheck: string[]) => Promise<string[]>;
+export type SmokeCheck = (
+  overrides: { name: string; version: string }[],
+  remotesToCheck: string[],
+) => Promise<string[]>;
 
 export interface PromoteResult {
   previous: DeploymentManifest;
@@ -197,14 +245,19 @@ export async function promote(
   now = new Date(),
   opts: Omit<WriteOptions, 'now'> = {},
 ): Promise<PromoteResult> {
-  if (!(await stores.artifacts.exists(markerFor(name, version)))) throw new ReleaseError(`${name}@${version} has not been published`, 'not-published');
+  if (!(await stores.artifacts.exists(markerFor(name, version))))
+    throw new ReleaseError(`${name}@${version} has not been published`, 'not-published');
   const live = await readLive(stores);
   if (!live) throw new ReleaseError('no live manifest; run `release init` first', 'no-live-manifest');
   // Render before the smoke check, so it sees the fragments the promoted page will be served with.
   await ensureFragments(stores, withVersion(live, name, version));
   const toCheck = name === 'ui' ? Object.keys(live.remotes) : [name];
   const failures = await smoke([{ name, version }], toCheck);
-  if (failures.length) throw new ReleaseError(`smoke check failed for ${name}@${version}:\n  - ${failures.join('\n  - ')}`, 'smoke-failed');
+  if (failures.length)
+    throw new ReleaseError(
+      `smoke check failed for ${name}@${version}:\n  - ${failures.join('\n  - ')}`,
+      'smoke-failed',
+    );
   // The smoke check took a while: apply this one change to the manifest as it is now, not as it was.
   return updateLive(stores, (current) => withVersion(current, name, version), { ...opts, now });
 }
@@ -216,7 +269,8 @@ export async function promoteContent(
   now = new Date(),
   opts: Omit<WriteOptions, 'now'> = {},
 ): Promise<PromoteResult> {
-  if (!(await stores.artifacts.exists(content.url.replace(/^\//, '')))) throw new ReleaseError(`content ${content.version} has not been published`, 'not-published');
+  if (!(await stores.artifacts.exists(content.url.replace(/^\//, ''))))
+    throw new ReleaseError(`content ${content.version} has not been published`, 'not-published');
   return updateLive(stores, (current) => manifestSchema.parse({ ...current, content }), { ...opts, now });
 }
 
@@ -249,8 +303,10 @@ export async function rollback(
       }
     }
   }
-  if (!target) throw new ReleaseError(`no earlier version of ${name} to roll back to`, 'nothing-to-roll-back');
-  if (!(await stores.artifacts.exists(markerFor(name, target)))) throw new ReleaseError(`${name}@${target} has not been published`, 'not-published');
+  if (!target)
+    throw new ReleaseError(`no earlier version of ${name} to roll back to`, 'nothing-to-roll-back');
+  if (!(await stores.artifacts.exists(markerFor(name, target))))
+    throw new ReleaseError(`${name}@${target} has not been published`, 'not-published');
   const to = target;
   return updateLive(stores, (current) => withVersion(current, name, to), { ...opts, now });
 }
@@ -258,7 +314,12 @@ export async function rollback(
 /** Create the first live manifest from published versions. */
 export async function init(
   stores: Stores,
-  versions: { ui: string; content: { version: string; url: string }; remotes: Partial<Record<keyof typeof REMOTE_REGISTRY, string>>; shell?: string },
+  versions: {
+    ui: string;
+    content: { version: string; url: string };
+    remotes: Partial<Record<keyof typeof REMOTE_REGISTRY, string>>;
+    shell?: string;
+  },
   now = new Date(),
   opts: Omit<WriteOptions, 'now'> = {},
 ): Promise<DeploymentManifest> {
@@ -271,10 +332,12 @@ export async function init(
   });
   for (const [name, v] of Object.entries(versions.remotes)) {
     if (!v || !isRegisteredRemote(name)) continue;
-    if (!(await stores.artifacts.exists(markerFor(name, v)))) throw new ReleaseError(`${name}@${v} has not been published`, 'not-published');
+    if (!(await stores.artifacts.exists(markerFor(name, v))))
+      throw new ReleaseError(`${name}@${v} has not been published`, 'not-published');
     manifest = withVersion(manifest, name, v);
   }
-  if (!(await stores.artifacts.exists(markerFor('ui', versions.ui)))) throw new ReleaseError(`ui@${versions.ui} has not been published`, 'not-published');
+  if (!(await stores.artifacts.exists(markerFor('ui', versions.ui))))
+    throw new ReleaseError(`ui@${versions.ui} has not been published`, 'not-published');
   await writeLive(stores, await readLive(stores), manifest, { ...opts, now });
   return manifest;
 }

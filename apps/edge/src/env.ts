@@ -24,7 +24,9 @@ export interface Env {
   AGENT_SESSION?: DurableObjectNamespace<AgentSession>;
   AGENT_BUDGET?: DurableObjectNamespace<AgentBudget>;
   /** Workers AI, for the `workers-ai` provider. */
-  AI?: { run(model: string, inputs: Record<string, unknown>, options?: Record<string, unknown>): Promise<unknown> };
+  AI?: {
+    run(model: string, inputs: Record<string, unknown>, options?: Record<string, unknown>): Promise<unknown>;
+  };
   /** `anthropic` (default), `workers-ai` or `fake` (wrangler var). */
   AGENT_PROVIDER?: string;
   /** Overrides the provider's default model (wrangler var). */

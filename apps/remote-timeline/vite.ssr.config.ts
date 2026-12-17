@@ -16,7 +16,9 @@ function writeStyles(): Plugin {
     name: 'bf-ssr-styles',
     apply: 'build',
     async closeBundle() {
-      const mod = (await import(`${pathToFileURL(`${outDir}/ssr/render.mjs`).href}?t=${Date.now()}`)) as { css: string };
+      const mod = (await import(`${pathToFileURL(`${outDir}/ssr/render.mjs`).href}?t=${Date.now()}`)) as {
+        css: string;
+      };
       await writeFile(`${outDir}/styles.css`, mod.css);
     },
   };

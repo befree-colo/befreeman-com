@@ -33,7 +33,11 @@ describe('shell router', () => {
     const e = click(document.querySelector('a')!);
     expect(e.defaultPrevented).toBe(true);
     expect(location.pathname).toBe('/achievements/cloud-migration');
-    expect(routes[0]![0]).toMatchObject({ kind: 'achievements', owner: 'achievements', subPath: 'cloud-migration' });
+    expect(routes[0]![0]).toMatchObject({
+      kind: 'achievements',
+      owner: 'achievements',
+      subPath: 'cloud-migration',
+    });
     expect(routes[0]![1]?.kind).toBe('home');
   });
 
@@ -42,7 +46,15 @@ describe('shell router', () => {
     const e = click(document.querySelector('a')!);
     expect(e.defaultPrevented).toBe(true);
     expect(location.pathname).toBe('/patents');
-    expect(routes[0]![0]).toMatchObject({ kind: 'patents', owner: 'patents', subPath: '', slots: [{ name: 'patents', view: 'page' }, { name: 'agent', view: 'panel' }] });
+    expect(routes[0]![0]).toMatchObject({
+      kind: 'patents',
+      owner: 'patents',
+      subPath: '',
+      slots: [
+        { name: 'patents', view: 'page' },
+        { name: 'agent', view: 'panel' },
+      ],
+    });
   });
 
   it('intercepts links inside a remote shadow root (composed path)', () => {

@@ -9,6 +9,7 @@ impact:
   - A CDN inventory process lets micro-frontend owners find and clean up old, unused artifacts
   - GitLab jobs automatically bump the UI component library's version and publish it to the internal Artifactory
 ---
+
 I did a lot of build and release work at LivePerson. With the release engineering team, I helped design GitLab
 components that micro-frontend teams include in their pipelines, so every team builds the same way. The components
 promote each build's static artifacts through dev, QA, staging and the production CDN buckets in GCP, and a stage only

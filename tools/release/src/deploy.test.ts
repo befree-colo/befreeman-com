@@ -3,7 +3,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Miniflare } from 'miniflare';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ALL_PARTS, DEPLOY_COMMIT, VERIFIED_PREFIX, assertVerifiedOnStaging, deploy, markVerified, planDeploy } from './deploy';
+import {
+  ALL_PARTS,
+  DEPLOY_COMMIT,
+  VERIFIED_PREFIX,
+  assertVerifiedOnStaging,
+  deploy,
+  markVerified,
+  planDeploy,
+} from './deploy';
 import type { DeployDeps, DeployPart } from './deploy';
 import { laggingManifests } from './lagging';
 import { HISTORY, LIVE, ReleaseError, readLive } from './release';
@@ -13,7 +21,15 @@ import type { Stores } from './stores';
 
 describe('planDeploy', () => {
   it('first deploy / --all / unknown base: everything, in promotion order', () => {
-    expect(planDeploy(null)).toEqual(['ui', 'achievements', 'timeline', 'skills', 'patents', 'agent', 'content']);
+    expect(planDeploy(null)).toEqual([
+      'ui',
+      'achievements',
+      'timeline',
+      'skills',
+      'patents',
+      'agent',
+      'content',
+    ]);
   });
 
   it('timeline-only change: only the timeline', () => {
@@ -24,11 +40,17 @@ describe('planDeploy', () => {
 
   it('shared library change: every dependent part Nx reports, nothing else', () => {
     // Nx's graph expands a change to mfe-contract into its dependents.
-    expect(planDeploy(['mfe-contract', 'remote-skills', 'remote-timeline', 'ui-components', 'shell', 'edge', 'release'])).toEqual([
-      'ui',
-      'timeline',
-      'skills',
-    ]);
+    expect(
+      planDeploy([
+        'mfe-contract',
+        'remote-skills',
+        'remote-timeline',
+        'ui-components',
+        'shell',
+        'edge',
+        'release',
+      ]),
+    ).toEqual(['ui', 'timeline', 'skills']);
   });
 
   it('content-only change: content (the shell and pages ship with the Worker)', () => {
@@ -46,7 +68,14 @@ let production: Stores;
 let tmp: string;
 
 const memStores = () =>
-  miniflareStores(new Miniflare({ modules: true, script: 'export default { fetch: () => new Response("") }', r2Buckets: ['ARTIFACTS'], kvNamespaces: ['MANIFESTS'] }));
+  miniflareStores(
+    new Miniflare({
+      modules: true,
+      script: 'export default { fetch: () => new Response("") }',
+      r2Buckets: ['ARTIFACTS'],
+      kvNamespaces: ['MANIFESTS'],
+    }),
+  );
 
 beforeEach(async () => {
   tmp = await mkdtemp(join(tmpdir(), 'bf-deploy-'));
@@ -74,7 +103,10 @@ async function fakeDists(sha: string, contentVersion: string) {
     }
   }
   await mkdir(join(root, 'content'), { recursive: true });
-  await writeFile(join(root, 'content', 'content.latest.json'), JSON.stringify({ version: contentVersion, file: `content.${contentVersion}.json` }));
+  await writeFile(
+    join(root, 'content', 'content.latest.json'),
+    JSON.stringify({ version: contentVersion, file: `content.${contentVersion}.json` }),
+  );
   await writeFile(join(root, 'content', `content.${contentVersion}.json`), `{"version":"${contentVersion}"}`);
   return root;
 }
@@ -178,7 +210,12 @@ describe('deploy', () => {
   it('a failed smoke check fails the run and leaves the recorded commit and live manifest unchanged', async () => {
     await firstDeploy(staging);
     const before = await staging.manifests.get(LIVE);
-    const h = await harness({ stores: staging, head: SHA_B, affected: ['remote-timeline'], smoke: async () => ['timeline: remote state is "failed"'] });
+    const h = await harness({
+      stores: staging,
+      head: SHA_B,
+      affected: ['remote-timeline'],
+      smoke: async () => ['timeline: remote state is "failed"'],
+    });
     await expect(deploy(h.deps)).rejects.toMatchObject({ code: 'smoke-failed' });
     expect(h.workerDeploys).toBe(0);
     expect(await staging.manifests.get(LIVE)).toBe(before);
@@ -187,7 +224,12 @@ describe('deploy', () => {
 
   it('the next run after a failure retries the same parts (re-publish is skipped, not refused)', async () => {
     await firstDeploy(staging);
-    const failing = await harness({ stores: staging, head: SHA_B, affected: ['remote-timeline'], smoke: async () => ['boom'] });
+    const failing = await harness({
+      stores: staging,
+      head: SHA_B,
+      affected: ['remote-timeline'],
+      smoke: async () => ['boom'],
+    });
     await expect(deploy(failing.deps)).rejects.toBeInstanceOf(ReleaseError);
     const retry = await harness({ stores: staging, head: SHA_B, affected: ['remote-timeline'] });
     const res = await deploy(retry.deps);
@@ -221,14 +263,25 @@ describe('deploy', () => {
     const res = await deploy(h.deps);
     expect(order).toEqual(['smoke timeline', 'worker', 'smoke patents']);
     expect(res.promoted).toEqual(['timeline@1.0.0-bbbbbbb', 'patents@1.0.0-bbbbbbb']);
-    expect((await readLive(staging))?.remotes.patents).toMatchObject({ version: '1.0.0-bbbbbbb', scope: 'bf_patents', framework: 'svelte' });
-    expect(h.logs).toContain('patents is a new remote: promoting it after the Worker deploy, which ships its page');
+    expect((await readLive(staging))?.remotes.patents).toMatchObject({
+      version: '1.0.0-bbbbbbb',
+      scope: 'bf_patents',
+      framework: 'svelte',
+    });
+    expect(h.logs).toContain(
+      'patents is a new remote: promoting it after the Worker deploy, which ships its page',
+    );
     expect(await staging.manifests.get(DEPLOY_COMMIT)).toBe(SHA_B);
   });
 
   it('a new remote failing its smoke check after the Worker deploy leaves it unpromoted and the commit unrecorded', async () => {
     await withoutRemote('patents');
-    const failing = await harness({ stores: staging, head: SHA_B, affected: ['remote-patents'], smoke: async () => ['patents: remote state is "failed"'] });
+    const failing = await harness({
+      stores: staging,
+      head: SHA_B,
+      affected: ['remote-patents'],
+      smoke: async () => ['patents: remote state is "failed"'],
+    });
     await expect(deploy(failing.deps)).rejects.toThrow(/smoke check failed for patents/);
     expect(failing.workerDeploys).toBe(1);
     expect((await readLive(staging))?.remotes.patents).toBeUndefined();
@@ -243,19 +296,35 @@ describe('deploy', () => {
   it("a new remote's smoke check is retried while the new Worker rolls out", async () => {
     await withoutRemote('patents');
     let calls = 0;
-    const smoke = vi.fn<SmokeCheck>(async () => (++calls < 3 ? ['patents: console error: Refused to apply style'] : []));
-    const h = await harness({ stores: staging, head: SHA_B, affected: ['remote-patents'], smoke, workerSettle: { attempts: 3, delayMs: 0 } });
+    const smoke = vi.fn<SmokeCheck>(async () =>
+      ++calls < 3 ? ['patents: console error: Refused to apply style'] : [],
+    );
+    const h = await harness({
+      stores: staging,
+      head: SHA_B,
+      affected: ['remote-patents'],
+      smoke,
+      workerSettle: { attempts: 3, delayMs: 0 },
+    });
     const res = await deploy(h.deps);
     expect(smoke).toHaveBeenCalledTimes(3);
     expect(res.promoted).toEqual(['patents@1.0.0-bbbbbbb']);
-    expect(h.logs).toContain('patents@1.0.0-bbbbbbb failed its smoke check while the new Worker rolls out; re-checking in 0s (1/3)');
+    expect(h.logs).toContain(
+      'patents@1.0.0-bbbbbbb failed its smoke check while the new Worker rolls out; re-checking in 0s (1/3)',
+    );
     expect(await staging.manifests.get(DEPLOY_COMMIT)).toBe(SHA_B);
   });
 
   it('a new remote that keeps failing after every retry fails the deploy', async () => {
     await withoutRemote('patents');
     const smoke = vi.fn<SmokeCheck>(async () => ['patents: remote state is "failed"']);
-    const h = await harness({ stores: staging, head: SHA_B, affected: ['remote-patents'], smoke, workerSettle: { attempts: 2, delayMs: 0 } });
+    const h = await harness({
+      stores: staging,
+      head: SHA_B,
+      affected: ['remote-patents'],
+      smoke,
+      workerSettle: { attempts: 2, delayMs: 0 },
+    });
     await expect(deploy(h.deps)).rejects.toThrow(/smoke check failed for patents/);
     expect(smoke).toHaveBeenCalledTimes(2);
     expect((await readLive(staging))?.remotes.patents).toBeUndefined();
@@ -308,7 +377,13 @@ describe('deploy makes one confirmed manifest update', () => {
     const historyBefore = (await staging.manifests.list(HISTORY)).length;
     const put = vi.spyOn(staging.manifests, 'put');
     const smoke = vi.fn<SmokeCheck>(async () => []);
-    const h = await harness({ stores: staging, head: SHA_B, affected: ALL_CHANGED, smoke, contentVersion: 'c2' });
+    const h = await harness({
+      stores: staging,
+      head: SHA_B,
+      affected: ALL_CHANGED,
+      smoke,
+      contentVersion: 'c2',
+    });
     const res = await deploy(h.deps);
     expect(smoke).toHaveBeenCalledTimes(1);
     expect(smoke).toHaveBeenCalledWith(
@@ -321,14 +396,19 @@ describe('deploy makes one confirmed manifest update', () => {
     );
     expect(put.mock.calls.filter(([key]) => key === LIVE)).toHaveLength(1);
     expect((await staging.manifests.list(HISTORY)).length).toBe(historyBefore + 1);
-    expect(res.promoted).toEqual(['ui@1.0.0-bbbbbbb', 'achievements@1.0.0-bbbbbbb', 'timeline@1.0.0-bbbbbbb', 'content@c2']);
-    const live = await readLive(staging);
-    expect([live?.ui.version, live?.remotes.achievements?.version, live?.remotes.timeline?.version, live?.content.version]).toEqual([
-      '1.0.0-bbbbbbb',
-      '1.0.0-bbbbbbb',
-      '1.0.0-bbbbbbb',
-      'c2',
+    expect(res.promoted).toEqual([
+      'ui@1.0.0-bbbbbbb',
+      'achievements@1.0.0-bbbbbbb',
+      'timeline@1.0.0-bbbbbbb',
+      'content@c2',
     ]);
+    const live = await readLive(staging);
+    expect([
+      live?.ui.version,
+      live?.remotes.achievements?.version,
+      live?.remotes.timeline?.version,
+      live?.content.version,
+    ]).toEqual(['1.0.0-bbbbbbb', '1.0.0-bbbbbbb', '1.0.0-bbbbbbb', 'c2']);
     expect(live?.remotes.skills?.version).toBe('1.0.0-aaaaaaa');
     expect(h.logs.some((l) => l.startsWith('live: ui@1.0.0-bbbbbbb'))).toBe(true);
     expect(await staging.manifests.get(DEPLOY_COMMIT)).toBe(SHA_B);
@@ -338,8 +418,15 @@ describe('deploy makes one confirmed manifest update', () => {
     await firstDeploy(staging);
     const before = await staging.manifests.get(LIVE);
     const smoke: SmokeCheck = async () => ['achievements: remote state is "failed"'];
-    const h = await harness({ stores: staging, head: SHA_B, affected: ['remote-achievements', 'remote-timeline'], smoke });
-    await expect(deploy(h.deps)).rejects.toThrow(/smoke check failed for achievements@1.0.0-bbbbbbb, timeline@1.0.0-bbbbbbb; nothing was promoted/);
+    const h = await harness({
+      stores: staging,
+      head: SHA_B,
+      affected: ['remote-achievements', 'remote-timeline'],
+      smoke,
+    });
+    await expect(deploy(h.deps)).rejects.toThrow(
+      /smoke check failed for achievements@1.0.0-bbbbbbb, timeline@1.0.0-bbbbbbb; nothing was promoted/,
+    );
     expect(await staging.manifests.get(LIVE)).toBe(before);
     expect(await staging.manifests.get(DEPLOY_COMMIT)).toBe(SHA_A);
   });
@@ -353,14 +440,23 @@ describe('deploy makes one confirmed manifest update', () => {
       live.remotes.achievements = original.remotes.achievements!;
       await staging.manifests.put(LIVE, JSON.stringify(live));
     };
-    const h = await harness({ stores: staging, head: SHA_B, affected: ['remote-achievements', 'remote-timeline'], deployWorker: clobber });
+    const h = await harness({
+      stores: staging,
+      head: SHA_B,
+      affected: ['remote-achievements', 'remote-timeline'],
+      deployWorker: clobber,
+    });
     await expect(deploy(h.deps)).rejects.toMatchObject({
       code: 'promotion-lost',
       message: expect.stringContaining('achievements: expected 1.0.0-bbbbbbb, live 1.0.0-aaaaaaa'),
     });
     expect(await staging.manifests.get(DEPLOY_COMMIT)).toBe(SHA_A);
 
-    const retry = await harness({ stores: staging, head: SHA_B, affected: ['remote-achievements', 'remote-timeline'] });
+    const retry = await harness({
+      stores: staging,
+      head: SHA_B,
+      affected: ['remote-achievements', 'remote-timeline'],
+    });
     const res = await deploy(retry.deps);
     expect(res.promoted).toEqual(['achievements@1.0.0-bbbbbbb']);
     expect(retry.logs).toContain('timeline@1.0.0-bbbbbbb is already live');
@@ -371,23 +467,34 @@ describe('deploy makes one confirmed manifest update', () => {
   it('waits out a lagging store and ends with every part live (the 4e74a55 failure)', async () => {
     await firstDeploy(staging);
     const lagging = laggingManifests(staging, 2);
-    const h = await harness({ stores: lagging, head: SHA_B, affected: ALL_CHANGED, contentVersion: 'c2', confirm: { attempts: 4, delayMs: 0 } });
+    const h = await harness({
+      stores: lagging,
+      head: SHA_B,
+      affected: ALL_CHANGED,
+      contentVersion: 'c2',
+      confirm: { attempts: 4, delayMs: 0 },
+    });
     await deploy(h.deps);
     lagging.lag = 0;
     const live = await readLive(staging);
-    expect([live?.ui.version, live?.remotes.achievements?.version, live?.remotes.timeline?.version, live?.content.version]).toEqual([
-      '1.0.0-bbbbbbb',
-      '1.0.0-bbbbbbb',
-      '1.0.0-bbbbbbb',
-      'c2',
-    ]);
+    expect([
+      live?.ui.version,
+      live?.remotes.achievements?.version,
+      live?.remotes.timeline?.version,
+      live?.content.version,
+    ]).toEqual(['1.0.0-bbbbbbb', '1.0.0-bbbbbbb', '1.0.0-bbbbbbb', 'c2']);
     expect(await staging.manifests.get(DEPLOY_COMMIT)).toBe(SHA_B);
   });
 
   it('an update that never reads back fails as not confirmed and leaves the commit unrecorded', async () => {
     await firstDeploy(staging);
     const lagging = laggingManifests(staging, 10);
-    const h = await harness({ stores: lagging, head: SHA_B, affected: ['remote-timeline'], confirm: { attempts: 3, delayMs: 0 } });
+    const h = await harness({
+      stores: lagging,
+      head: SHA_B,
+      affected: ['remote-timeline'],
+      confirm: { attempts: 3, delayMs: 0 },
+    });
     await expect(deploy(h.deps)).rejects.toMatchObject({ code: 'update-not-confirmed' });
     expect(h.workerDeploys).toBe(0);
     expect(await staging.manifests.get(DEPLOY_COMMIT)).toBe(SHA_A);
@@ -398,7 +505,9 @@ describe('production receives what staging verified', () => {
   it('an unverified commit stops before any build or publish, with an explanation', async () => {
     await firstDeploy(staging);
     const h = await harness({ stores: production, env: 'production', head: SHA_B });
-    await expect(deploy(h.deps)).rejects.toThrow(/has not been verified on staging\. Deploy it to staging first/);
+    await expect(deploy(h.deps)).rejects.toThrow(
+      /has not been verified on staging\. Deploy it to staging first/,
+    );
     expect(h.built).toEqual([]);
     expect(await readLive(production)).toBeNull();
     expect(await production.manifests.get(DEPLOY_COMMIT)).toBeNull();
@@ -415,7 +524,10 @@ describe('production receives what staging verified', () => {
     let reads = 0;
     const lagging: Stores = {
       ...staging,
-      manifests: { ...staging.manifests, get: async (key) => (++reads < 3 ? null : staging.manifests.get(key)) },
+      manifests: {
+        ...staging.manifests,
+        get: async (key) => (++reads < 3 ? null : staging.manifests.get(key)),
+      },
     };
     const logs: string[] = [];
     await assertVerifiedOnStaging(lagging, SHA_A, { attempts: 5, delayMs: 1 }, (l) => logs.push(l));
@@ -425,11 +537,15 @@ describe('production receives what staging verified', () => {
 
   it('still refuses once the wait runs out', async () => {
     await firstDeploy(staging);
-    await expect(assertVerifiedOnStaging(staging, SHA_B, { attempts: 3, delayMs: 1 })).rejects.toThrow(/has not been verified on staging/);
+    await expect(assertVerifiedOnStaging(staging, SHA_B, { attempts: 3, delayMs: 1 })).rejects.toThrow(
+      /has not been verified on staging/,
+    );
   });
 
   it('says when the staging namespace looks unreachable rather than unverified', async () => {
-    await expect(assertVerifiedOnStaging(staging, SHA_A)).rejects.toThrow(/cannot see staging's deploy state/);
+    await expect(assertVerifiedOnStaging(staging, SHA_A)).rejects.toThrow(
+      /cannot see staging's deploy state/,
+    );
   });
 
   it('a verified commit deploys to production without changing staging', async () => {
@@ -464,7 +580,13 @@ describe('deploy with fragments', () => {
       seen.push(await staging.artifacts.exists(`fragments/patents/${v}/c1/page.html`));
       return [];
     };
-    const second = await harness({ stores: staging, head: 'bbbbbbb2222', affected: ['remote-patents', 'content'], contentVersion: 'c2', smoke });
+    const second = await harness({
+      stores: staging,
+      head: 'bbbbbbb2222',
+      affected: ['remote-patents', 'content'],
+      contentVersion: 'c2',
+      smoke,
+    });
     await withSsr('bbbbbbb2222');
     await deploy(second.deps);
     expect(seen).toEqual([true]);

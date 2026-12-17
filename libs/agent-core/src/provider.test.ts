@@ -26,14 +26,35 @@ async function collect(events: AsyncIterable<ProviderEvent>): Promise<ProviderEv
 describe('prices', () => {
   it('cost a Haiku 5.5 usage record', () => {
     // 2,000 uncached + 9,000 cache reads + 300 output: 2000×0.10 + 9000×0.01 + 300×0.50 = 440 micro-dollars.
-    expect(costMicroUsd('claude-haiku-5-5', { inputTokens: 2000, cacheReadTokens: 9000, cacheWriteTokens: 0, outputTokens: 300 })).toBe(440);
+    expect(
+      costMicroUsd('claude-haiku-5-5', {
+        inputTokens: 2000,
+        cacheReadTokens: 9000,
+        cacheWriteTokens: 0,
+        outputTokens: 300,
+      }),
+    ).toBe(440);
     // A cold cache: 10,000 written at 0.125 = 1,250, plus 300 output = 150.
-    expect(costMicroUsd('claude-haiku-5-5', { inputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 10000, outputTokens: 300 })).toBe(1400);
+    expect(
+      costMicroUsd('claude-haiku-5-5', {
+        inputTokens: 0,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 10000,
+        outputTokens: 300,
+      }),
+    ).toBe(1400);
   });
 
   it('cost a Gemma 4 usage record', () => {
     // 11,000 input × 0.10 + 300 output × 0.30 = 1,190 micro-dollars.
-    expect(costMicroUsd('@cf/google/gemma-4-26b-a4b-it', { inputTokens: 11000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 300 })).toBe(1190);
+    expect(
+      costMicroUsd('@cf/google/gemma-4-26b-a4b-it', {
+        inputTokens: 11000,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        outputTokens: 300,
+      }),
+    ).toBe(1190);
   });
 
   it('reserve the worst case: every input token at the dearest input rate, and all of max_tokens', () => {
@@ -50,16 +71,25 @@ describe('fake provider', () => {
   it('streams its script, then usage, with a warm cache after the first call', async () => {
     const fake = createFakeProvider(() => ({ deltas: ['Hello ', 'there.'] }));
     const first = await collect(fake.stream(request));
-    expect(first.filter((e) => e.type === 'text').map((e) => (e as { text: string }).text)).toEqual(['Hello ', 'there.']);
+    expect(first.filter((e) => e.type === 'text').map((e) => (e as { text: string }).text)).toEqual([
+      'Hello ',
+      'there.',
+    ]);
     const usage = first.at(-1);
     expect(usage).toMatchObject({ type: 'usage', usage: { cacheReadTokens: 0 } });
     const second = await collect(fake.stream(request));
-    expect((second.at(-1) as { usage: { cacheReadTokens: number } }).usage.cacheReadTokens).toBeGreaterThan(0);
+    expect((second.at(-1) as { usage: { cacheReadTokens: number } }).usage.cacheReadTokens).toBeGreaterThan(
+      0,
+    );
   });
 
   it('can refuse or fail', async () => {
-    expect(await collect(createFakeProvider(() => ({ deltas: [], refusal: true })).stream(request))).toContainEqual({ type: 'refusal' });
-    await expect(collect(createFakeProvider(() => ({ deltas: ['x'], fail: new Error('dropped') })).stream(request))).rejects.toThrow('dropped');
+    expect(
+      await collect(createFakeProvider(() => ({ deltas: [], refusal: true })).stream(request)),
+    ).toContainEqual({ type: 'refusal' });
+    await expect(
+      collect(createFakeProvider(() => ({ deltas: ['x'], fail: new Error('dropped') })).stream(request)),
+    ).rejects.toThrow('dropped');
   });
 });
 
@@ -71,9 +101,24 @@ function stubClient(texts: string[], stop: Anthropic.StopReason = 'end_turn') {
       stream(params, options) {
         calls.push({ params, options });
         const events: Anthropic.MessageStreamEvent[] = [
-          { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } } as unknown as Anthropic.MessageStreamEvent,
-          { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'hidden' } } as unknown as Anthropic.MessageStreamEvent,
-          ...texts.map((text) => ({ type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text } }) as unknown as Anthropic.MessageStreamEvent),
+          {
+            type: 'content_block_start',
+            index: 0,
+            content_block: { type: 'thinking', thinking: '', signature: '' },
+          } as unknown as Anthropic.MessageStreamEvent,
+          {
+            type: 'content_block_delta',
+            index: 0,
+            delta: { type: 'thinking_delta', thinking: 'hidden' },
+          } as unknown as Anthropic.MessageStreamEvent,
+          ...texts.map(
+            (text) =>
+              ({
+                type: 'content_block_delta',
+                index: 1,
+                delta: { type: 'text_delta', text },
+              }) as unknown as Anthropic.MessageStreamEvent,
+          ),
         ];
         return {
           async *[Symbol.asyncIterator]() {
@@ -82,7 +127,12 @@ function stubClient(texts: string[], stop: Anthropic.StopReason = 'end_turn') {
           finalMessage: async () =>
             ({
               stop_reason: stop,
-              usage: { input_tokens: 120, output_tokens: 80, cache_read_input_tokens: 9000, cache_creation_input_tokens: null },
+              usage: {
+                input_tokens: 120,
+                output_tokens: 80,
+                cache_read_input_tokens: 9000,
+                cache_creation_input_tokens: null,
+              },
             }) as unknown as Anthropic.Message,
         };
       },
@@ -116,7 +166,10 @@ describe('anthropic provider', () => {
     expect(events).toEqual([
       { type: 'text', text: 'Vue ' },
       { type: 'text', text: '3.' },
-      { type: 'usage', usage: { inputTokens: 120, outputTokens: 80, cacheReadTokens: 9000, cacheWriteTokens: 0 } },
+      {
+        type: 'usage',
+        usage: { inputTokens: 120, outputTokens: 80, cacheReadTokens: 9000, cacheWriteTokens: 0 },
+      },
     ]);
   });
 
@@ -176,7 +229,10 @@ describe('workers-ai provider', () => {
     expect(events).toEqual([
       { type: 'text', text: 'Vue ' },
       { type: 'text', text: '3.' },
-      { type: 'usage', usage: { inputTokens: 11000, outputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0 } },
+      {
+        type: 'usage',
+        usage: { inputTokens: 11000, outputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0 },
+      },
     ]);
   });
 

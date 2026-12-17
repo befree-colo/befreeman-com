@@ -3,23 +3,15 @@
   "name": "remote-patents",
   "projectType": "application",
   "sourceRoot": "apps/remote-patents/src",
-  "tags": [
-    "type:remote",
-    "framework:svelte"
-  ],
+  "tags": ["type:remote", "framework:svelte"],
   "targets": {
     "build": {
       "command": "vite build && vite build -c vite.ssr.config.ts",
       "options": {
         "cwd": "{projectRoot}"
       },
-      "inputs": [
-        "production",
-        "^production"
-      ],
-      "outputs": [
-        "{workspaceRoot}/dist/apps/remote-patents"
-      ]
+      "inputs": ["production", "^production"],
+      "outputs": ["{workspaceRoot}/dist/apps/remote-patents"]
     },
     "typecheck": {
       "command": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
@@ -32,10 +24,7 @@
       "options": {
         "cwd": "{projectRoot}"
       },
-      "dependsOn": [
-        "^build",
-        "build"
-      ]
+      "dependsOn": ["^build", "build"]
     }
   }
 }

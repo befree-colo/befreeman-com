@@ -121,9 +121,12 @@ describe('page event bus', () => {
     const { getBus } = await freshCopy();
     const handler = vi.fn();
     getBus().subscribe('entity:focus', handler);
-    const target = (globalThis as unknown as { __befreemanBus__: { target: EventTarget } }).__befreemanBus__.target;
+    const target = (globalThis as unknown as { __befreemanBus__: { target: EventTarget } }).__befreemanBus__
+      .target;
     target.dispatchEvent(
-      new CustomEvent('bf:entity:focus', { detail: { v: 99, name: 'entity:focus', payload: { type: 'role', id: 'x' } } }),
+      new CustomEvent('bf:entity:focus', {
+        detail: { v: 99, name: 'entity:focus', payload: { type: 'role', id: 'x' } },
+      }),
     );
     expect(handler).not.toHaveBeenCalled();
   });

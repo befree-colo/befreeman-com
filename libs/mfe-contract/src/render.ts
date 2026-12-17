@@ -78,8 +78,15 @@ export function isJsPolicy(value: string | null | undefined): value is JsPolicy 
 }
 
 /** Storage key of a fragment, independent of any manifest. */
-export function fragmentKeyFor(name: string, version: string, contentVersion: string, view: ViewName, subPath = ''): string {
-  if (subPath && (view !== 'page' || !isSubPath(subPath))) throw new Error(`"${subPath}" is not a valid sub-page of a ${view} view`);
+export function fragmentKeyFor(
+  name: string,
+  version: string,
+  contentVersion: string,
+  view: ViewName,
+  subPath = '',
+): string {
+  if (subPath && (view !== 'page' || !isSubPath(subPath)))
+    throw new Error(`"${subPath}" is not a valid sub-page of a ${view} view`);
   return `fragments/${name}/${version}/${contentVersion}/${view}${subPath && `/${subPath}`}.html`;
 }
 
@@ -88,14 +95,24 @@ export function fragmentKeyFor(name: string, version: string, contentVersion: st
  * or null when the manifest does not reference that remote or the sub-path can't
  * name a sub-page. Keys come from the manifest, so a page can never pair a fragment with other versions than its manifest.
  */
-export function fragmentKey(manifest: DeploymentManifest, name: string, view: ViewName, subPath = ''): string | null {
+export function fragmentKey(
+  manifest: DeploymentManifest,
+  name: string,
+  view: ViewName,
+  subPath = '',
+): string | null {
   const remote = manifest.remotes[name];
   if (!remote || (subPath && !isSubPath(subPath))) return null;
   return fragmentKeyFor(name, remote.version, manifest.content.version, view, subPath);
 }
 
 /** Same-origin URL the shell fetches a fragment from on in-app navigation. */
-export function fragmentUrl(manifest: DeploymentManifest, name: string, view: ViewName, subPath = ''): string | null {
+export function fragmentUrl(
+  manifest: DeploymentManifest,
+  name: string,
+  view: ViewName,
+  subPath = '',
+): string | null {
   const key = fragmentKey(manifest, name, view, subPath);
   return key ? `/${key}` : null;
 }
@@ -173,9 +190,12 @@ export function stylesheetPreloads(fragments: Iterable<string>): string {
 export function fillSlotsText(html: string, fragments: Map<string, string>): string {
   const preloads = stylesheetPreloads(fragments.values());
   let out = preloads ? html.replace('</head>', `${preloads}</head>`) : html;
-  out = out.replace(/(<(\w+)\b[^>]*\bdata-slot="([a-z][a-z0-9-]*)"[^>]*\bdata-view="(summary|page|panel)"[^>]*>)(<\/\2>)/g, (whole, open: string, _tag, name: string, view: string, close: string) => {
-    const fragment = fragments.get(`${name}/${view}`);
-    return fragment ? `${open}${fragment}${close}` : whole;
-  });
+  out = out.replace(
+    /(<(\w+)\b[^>]*\bdata-slot="([a-z][a-z0-9-]*)"[^>]*\bdata-view="(summary|page|panel)"[^>]*>)(<\/\2>)/g,
+    (whole, open: string, _tag, name: string, view: string, close: string) => {
+      const fragment = fragments.get(`${name}/${view}`);
+      return fragment ? `${open}${fragment}${close}` : whole;
+    },
+  );
   return out;
 }

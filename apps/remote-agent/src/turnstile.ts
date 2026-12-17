@@ -32,7 +32,8 @@ function load(): Promise<TurnstileApi> {
     const script = document.createElement('script');
     script.src = TURNSTILE_SCRIPT;
     script.async = true;
-    script.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error('Turnstile did not load')));
+    script.onload = () =>
+      window.turnstile ? resolve(window.turnstile) : reject(new Error('Turnstile did not load'));
     script.onerror = () => {
       loading = null;
       reject(new Error('Turnstile did not load'));
@@ -50,7 +51,11 @@ export const HUMAN_CHECK_DEADLINE_MS = 120_000;
  * wants the visitor to interact with it. It settles once, whatever happens: a token, an error, an expired token, a
  * challenge left unsolved, a browser Turnstile doesn't support, or the deadline.
  */
-export function runHumanCheck(container: HTMLElement, sitekey: string, deadlineMs = HUMAN_CHECK_DEADLINE_MS): Promise<string> {
+export function runHumanCheck(
+  container: HTMLElement,
+  sitekey: string,
+  deadlineMs = HUMAN_CHECK_DEADLINE_MS,
+): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     let id: string | null = null;
     let settled = false;

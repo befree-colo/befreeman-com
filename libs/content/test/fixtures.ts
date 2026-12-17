@@ -90,7 +90,9 @@ summary: Tailors alerts.
 `,
 });
 
-export async function writeFixture(files: FixtureFiles): Promise<{ dir: string; cleanup: () => Promise<void> }> {
+export async function writeFixture(
+  files: FixtureFiles,
+): Promise<{ dir: string; cleanup: () => Promise<void> }> {
   const dir = await mkdtemp(join(tmpdir(), 'bf-content-'));
   for (const [path, body] of Object.entries(files)) {
     await mkdir(dirname(join(dir, path)), { recursive: true });

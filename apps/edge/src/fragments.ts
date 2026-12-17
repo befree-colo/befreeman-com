@@ -14,7 +14,10 @@ async function readFragment(env: Env, key: string): Promise<string | null> {
   const object = await env.ARTIFACTS.get(key);
   if (!object) return null;
   const html = await object.text();
-  await cache?.put(cacheKey, new Response(html, { headers: { 'cache-control': 'public, max-age=31536000, immutable' } }));
+  await cache?.put(
+    cacheKey,
+    new Response(html, { headers: { 'cache-control': 'public, max-age=31536000, immutable' } }),
+  );
   return html;
 }
 
@@ -101,7 +104,12 @@ export async function servePage(request: Request, env: Env, res: Response): Prom
   const html = await res.text();
   const filled = await fillSlots(request, env, html);
   const headers = new Headers(res.headers);
-  if (!filled) return new Response(request.method === 'HEAD' ? null : html, { status: res.status, statusText: res.statusText, headers });
+  if (!filled)
+    return new Response(request.method === 'HEAD' ? null : html, {
+      status: res.status,
+      statusText: res.statusText,
+      headers,
+    });
 
   const etag = await etagFor(filled.html);
   headers.delete('content-length');
@@ -111,5 +119,9 @@ export async function servePage(request: Request, env: Env, res: Response): Prom
   if (!filled.preview && res.status === 200 && request.headers.get('if-none-match') === etag) {
     return new Response(null, { status: 304, headers });
   }
-  return new Response(request.method === 'HEAD' ? null : filled.html, { status: res.status, statusText: res.statusText, headers });
+  return new Response(request.method === 'HEAD' ? null : filled.html, {
+    status: res.status,
+    statusText: res.statusText,
+    headers,
+  });
 }

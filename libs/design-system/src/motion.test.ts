@@ -8,7 +8,8 @@ const fakeWindow = (matches: boolean) => {
     matchMedia: vi.fn(() => ({
       matches,
       addEventListener: (_: string, l: (e: { matches: boolean }) => void) => listeners.push(l),
-      removeEventListener: (_: string, l: (e: { matches: boolean }) => void) => listeners.splice(listeners.indexOf(l), 1),
+      removeEventListener: (_: string, l: (e: { matches: boolean }) => void) =>
+        listeners.splice(listeners.indexOf(l), 1),
     })),
     fire: (m: boolean) => listeners.forEach((l) => l({ matches: m })),
     listeners,

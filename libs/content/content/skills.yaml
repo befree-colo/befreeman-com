@@ -29,21 +29,25 @@ categories:
     skills:
       - { id: actor-model, name: Actor Model, proficiency: 3 }
       - { id: agile, name: Agile, proficiency: 4 }
-      - { id: agent-evaluation, name: "AI Agent Evaluation & Simulation", proficiency: 4 }
-      - { id: api-versioning, name: "API Versioning, Deprecation & Backward Compatibility", proficiency: 4 }
+      - { id: agent-evaluation, name: 'AI Agent Evaluation & Simulation', proficiency: 4 }
+      - { id: api-versioning, name: 'API Versioning, Deprecation & Backward Compatibility', proficiency: 4 }
       - { id: auth, name: Auth & AuthZ, proficiency: 4 }
       - { id: build-vs-buy, name: Build-vs-Buy Evaluation, proficiency: 4 }
       - { id: ci-cd, name: CI/CD, proficiency: 5 }
       - { id: concurrency, name: Concurrency, proficiency: 4 }
-      - { id: containerization, name: "Containerization (Docker, Kubernetes)", proficiency: 3 }
+      - { id: containerization, name: 'Containerization (Docker, Kubernetes)', proficiency: 3 }
       - { id: data-modeling, name: Data Modeling, proficiency: 4 }
       - { id: dependency-injection, name: Dependency Injection, proficiency: 4 }
-      - { id: design-systems, name: "Design Systems & Component Libraries", proficiency: 5 }
+      - { id: design-systems, name: 'Design Systems & Component Libraries', proficiency: 5 }
       - { id: functional-programming, name: Functional Programming, proficiency: 4 }
       - { id: high-availability, name: High Availability, proficiency: 4 }
       - { id: i18n, name: i18n, proficiency: 4 }
-      - { id: java-concurrency, name: "Java Concurrency (CompletableFuture, Atomics, Concurrent Collections)", proficiency: 4 }
-      - { id: llm-integration, name: "LLM Integration (Claude, Gemini)", proficiency: 3 }
+      - {
+          id: java-concurrency,
+          name: 'Java Concurrency (CompletableFuture, Atomics, Concurrent Collections)',
+          proficiency: 4,
+        }
+      - { id: llm-integration, name: 'LLM Integration (Claude, Gemini)', proficiency: 3 }
       - { id: micro-frontends, name: Micro Frontends, proficiency: 5 }
       - { id: microservices, name: Microservices, proficiency: 4 }
       - { id: monitoring, name: Monitoring, proficiency: 4 }
@@ -61,7 +65,7 @@ categories:
   - id: tools-platforms
     name: Tools & Platforms
     skills:
-      - { id: adobe-target, name: "Adobe Test&Target", proficiency: 2 }
+      - { id: adobe-target, name: 'Adobe Test&Target', proficiency: 2 }
       - { id: artifactory, name: Artifactory, proficiency: 3 }
       - { id: atlassian, name: Atlassian Suite, proficiency: 4 }
       - { id: auth0, name: Auth0, proficiency: 4 }
@@ -72,10 +76,10 @@ categories:
       - { id: docker, name: Docker, proficiency: 3 }
       - { id: elastic, name: Elastic, proficiency: 3 }
       - { id: git, name: Git, proficiency: 5 }
-      - { id: github, name: "GitHub (incl. Actions)", proficiency: 4 }
-      - { id: gitlab, name: "GitLab (incl. CI/CD)", proficiency: 4 }
+      - { id: github, name: 'GitHub (incl. Actions)', proficiency: 4 }
+      - { id: gitlab, name: 'GitLab (incl. CI/CD)', proficiency: 4 }
       - { id: gcp, name: Google Cloud Platform (GCP), proficiency: 3 }
-      - { id: gke, name: "Google Kubernetes Engine (GKE)", proficiency: 3 }
+      - { id: gke, name: 'Google Kubernetes Engine (GKE)', proficiency: 3 }
       - { id: gradle, name: Gradle, proficiency: 3 }
       - { id: grafana, name: Grafana, proficiency: 3 }
       - { id: helm, name: Helm, proficiency: 3 }
@@ -85,7 +89,7 @@ categories:
       - { id: linux, name: Linux, proficiency: 4 }
       - { id: macos, name: macOS, proficiency: 4 }
       - { id: mockito, name: Mockito, proficiency: 3 }
-      - { id: mcp, name: "Model Context Protocol (MCP)", proficiency: 3 }
+      - { id: mcp, name: 'Model Context Protocol (MCP)', proficiency: 3 }
       - { id: mongodb, name: MongoDB, proficiency: 3 }
       - { id: node-js, name: NodeJS/NPM, proficiency: 4 }
       - { id: openspec, name: OpenSpec, proficiency: 4 }

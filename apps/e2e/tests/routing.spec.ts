@@ -6,18 +6,27 @@ const achievement = bundle.achievements.find((a) => a.caseStudy) ?? bundle.achie
 /** Pre-create the page bus so we can record every event the shell publishes from the start. */
 const recordBus = () => {
   const target = new EventTarget();
-  const w = window as unknown as { __befreemanBus__: unknown; __events: { name: string; payload: unknown }[] };
+  const w = window as unknown as {
+    __befreemanBus__: unknown;
+    __events: { name: string; payload: unknown }[];
+  };
   w.__events = [];
   w.__befreemanBus__ = { target, diagnostics: true };
   for (const name of ['route:changed', 'remote:error', 'nav:request']) {
-    target.addEventListener(`bf:${name}`, (e) => w.__events.push({ name, payload: (e as CustomEvent).detail.payload }));
+    target.addEventListener(`bf:${name}`, (e) =>
+      w.__events.push({ name, payload: (e as CustomEvent).detail.payload }),
+    );
   }
 };
 const events = (page: import('@playwright/test').Page) =>
   page.evaluate(() => (window as unknown as { __events: { name: string; payload: unknown }[] }).__events);
 
 test.describe('shell routing', () => {
-  test('deep link to an achievement hands the sub-path to the achievements remote', async ({ page, request, consoleErrors }) => {
+  test('deep link to an achievement hands the sub-path to the achievements remote', async ({
+    page,
+    request,
+    consoleErrors,
+  }) => {
     // The page arrives with the remote's own render of this achievement, not the list.
     const html = await (await request.get(`/achievements/${achievement.id}`)).text();
     expect(html).toContain(`data-entity-id="${achievement.id}"`);
@@ -35,7 +44,10 @@ test.describe('shell routing', () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test('the Patents nav link mounts the Svelte patents remote client-side', async ({ page, consoleErrors }) => {
+  test('the Patents nav link mounts the Svelte patents remote client-side', async ({
+    page,
+    consoleErrors,
+  }) => {
     await page.addInitScript(recordBus);
     await page.goto('/');
     await waitForShell(page);
@@ -51,7 +63,10 @@ test.describe('shell routing', () => {
     // The live list (inside the remote's shadow root) shows every patent.
     await expect(slot.locator('[data-testid="patents"] > li')).toHaveCount(bundle.patents.length);
     expect(await page.evaluate(() => performance.getEntriesByType('navigation').length)).toBe(before); // no reload
-    expect(await events(page)).toContainEqual({ name: 'route:changed', payload: { path: '/patents', subPath: '', owner: 'patents' } });
+    expect(await events(page)).toContainEqual({
+      name: 'route:changed',
+      payload: { path: '/patents', subPath: '', owner: 'patents' },
+    });
     expect(consoleErrors).toEqual([]);
   });
 
@@ -90,7 +105,9 @@ test.describe('shell routing', () => {
         await page.evaluate(() => ({
           defined: !!customElements.get('bf-button'),
           // The server root ([data-ssr]) arrives with the page; a client root appears only once the remote mounts.
-          hosts: [...document.querySelectorAll('main .bf-remote-host')].filter((h) => h.shadowRoot?.querySelector('.bf-remote-root:not([data-ssr])')).length,
+          hosts: [...document.querySelectorAll('main .bf-remote-host')].filter((h) =>
+            h.shadowRoot?.querySelector('.bf-remote-root:not([data-ssr])'),
+          ).length,
         })),
       );
       if (samples.at(-1)!.hosts > 0) break;
@@ -101,7 +118,10 @@ test.describe('shell routing', () => {
     await expect(page.locator('[data-slot="skills"]')).toHaveAttribute('data-remote-state', 'mounted');
   });
 
-  test('navigating before the first page finished mounting mounts each remote once', async ({ page, consoleErrors }) => {
+  test('navigating before the first page finished mounting mounts each remote once', async ({
+    page,
+    consoleErrors,
+  }) => {
     await page.addInitScript(recordBus);
     await page.route('**/ui/**', async (route) => {
       await new Promise((r) => setTimeout(r, 1500));
@@ -131,7 +151,10 @@ test.describe('shell routing', () => {
     await expect(page).toHaveTitle(/Career timeline/);
     await expect(page.locator('[data-slot="timeline"]')).toHaveAttribute('data-remote-state', 'mounted');
     expect(await page.evaluate(() => performance.getEntriesByType('navigation').length)).toBe(before); // no reload
-    expect(await events(page)).toContainEqual({ name: 'route:changed', payload: { path: '/timeline', subPath: '', owner: 'timeline' } });
+    expect(await events(page)).toContainEqual({
+      name: 'route:changed',
+      payload: { path: '/timeline', subPath: '', owner: 'timeline' },
+    });
 
     await page.goBack();
     await expect(page).toHaveURL('/');
@@ -143,7 +166,11 @@ test.describe('shell routing', () => {
     await waitForShell(page);
     await page.evaluate(() => {
       const t = (window as unknown as { __befreemanBus__: { target: EventTarget } }).__befreemanBus__.target;
-      t.dispatchEvent(new CustomEvent('bf:nav:request', { detail: { v: 1, name: 'nav:request', payload: { path: '/skills' } } }));
+      t.dispatchEvent(
+        new CustomEvent('bf:nav:request', {
+          detail: { v: 1, name: 'nav:request', payload: { path: '/skills' } },
+        }),
+      );
     });
     await expect(page).toHaveURL('/skills');
     await expect(page.locator('[data-slot="skills"]')).toHaveAttribute('data-remote-state', 'mounted');
@@ -151,14 +178,19 @@ test.describe('shell routing', () => {
 });
 
 test.describe('achievements remote (Angular) in the composed site', () => {
-  test('a deep link renders the achievement in the live remote, styled inside its shadow root', async ({ page, consoleErrors }) => {
+  test('a deep link renders the achievement in the live remote, styled inside its shadow root', async ({
+    page,
+    consoleErrors,
+  }) => {
     await page.goto(`/achievements/${achievement.id}`);
     await waitForShell(page);
     const live = page.locator('.bf-remote-host[data-remote="achievements"]');
     await expect(live.getByRole('heading', { level: 1, name: achievement.title })).toBeVisible();
     await expect(live.getByTestId('impact')).toContainText(achievement.impact[0]!);
     // Tailwind utility from the adopted sheet applies inside the shadow root.
-    const h1Font = await live.getByRole('heading', { level: 1 }).evaluate((el) => getComputedStyle(el).fontFamily);
+    const h1Font = await live
+      .getByRole('heading', { level: 1 })
+      .evaluate((el) => getComputedStyle(el).fontFamily);
     expect(h1Font).toContain('Space Grotesk');
     expect(consoleErrors).toEqual([]);
   });
@@ -174,14 +206,20 @@ test.describe('achievements remote (Angular) in the composed site', () => {
     await chip.click();
     await expect(page).toHaveURL(`/achievements?tech=${tech.id}`);
     const count = bundle.achievements.filter((a) => a.skills.includes(tech.id)).length;
-    await expect(live.getByTestId('result-count')).toHaveText(`Showing ${count} of ${bundle.achievements.length} achievements`);
+    await expect(live.getByTestId('result-count')).toHaveText(
+      `Showing ${count} of ${bundle.achievements.length} achievements`,
+    );
     await expect(chip).toHaveAttribute('aria-pressed', 'true');
 
     // A second technology widens the list to achievements with either, kept in the URL with a literal comma.
     await live.getByRole('button', { name: other.label, exact: true }).click();
     await expect(page).toHaveURL(`/achievements?tech=${tech.id},${other.id}`);
-    const either = bundle.achievements.filter((a) => a.skills.includes(tech.id) || a.skills.includes(other.id)).length;
-    await expect(live.getByTestId('result-count')).toHaveText(`Showing ${either} of ${bundle.achievements.length} achievements`);
+    const either = bundle.achievements.filter(
+      (a) => a.skills.includes(tech.id) || a.skills.includes(other.id),
+    ).length;
+    await expect(live.getByTestId('result-count')).toHaveText(
+      `Showing ${either} of ${bundle.achievements.length} achievements`,
+    );
   });
 
   test('the More technologies panel opens, searches, and closes with Escape', async ({ page }) => {
@@ -194,13 +232,18 @@ test.describe('achievements remote (Angular) in the composed site', () => {
     const search = live.getByRole('searchbox', { name: 'Search technologies' });
     await expect(search).toBeFocused();
     const top = new Set(topTechs(bundle).map((t) => t.id));
-    const used = bundle.skills.filter((s) => !top.has(s.id) && bundle.achievements.some((a) => a.skills.includes(s.id)));
+    const used = bundle.skills.filter(
+      (s) => !top.has(s.id) && bundle.achievements.some((a) => a.skills.includes(s.id)),
+    );
     const outside = used[0]!;
     await search.fill(outside.name);
     const outsideCount = bundle.achievements.filter((a) => a.skills.includes(outside.id)).length;
     const outsideLabel = `${outside.name}, ${outsideCount} ${outsideCount === 1 ? 'achievement' : 'achievements'}`;
     // The picker's panel is in its shadow root; Playwright's locators pierce it.
-    await live.locator('bf-chip-picker #panel').getByRole('button', { name: outsideLabel, exact: true }).click();
+    await live
+      .locator('bf-chip-picker #panel')
+      .getByRole('button', { name: outsideLabel, exact: true })
+      .click();
     await expect(page).toHaveURL(`/achievements?tech=${outside.id}`);
     await page.keyboard.press('Escape');
     await expect(more).toHaveAttribute('aria-expanded', 'false');

@@ -45,7 +45,18 @@ export class AgentError extends Error {
   }
 }
 
-const KNOWN = new Set<string>(['off', 'resting', 'rate-limited', 'conversation-full', 'too-long', 'session-expired', 'invalid-session', 'human-check-failed', 'provider-error', 'unavailable']);
+const KNOWN = new Set<string>([
+  'off',
+  'resting',
+  'rate-limited',
+  'conversation-full',
+  'too-long',
+  'session-expired',
+  'invalid-session',
+  'human-check-failed',
+  'provider-error',
+  'unavailable',
+]);
 
 async function errorFrom(res: Response): Promise<AgentError> {
   let body: { error?: string; retryAfter?: number; until?: string } = {};
@@ -74,7 +85,12 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
 }
 
 const post = (path: string, body: unknown, signal?: AbortSignal) =>
-  send(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), ...(signal ? { signal } : {}) });
+  send(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+    ...(signal ? { signal } : {}),
+  });
 
 export async function getStatus(): Promise<AgentStatus> {
   return (await (await send('status')).json()) as AgentStatus;
@@ -82,7 +98,10 @@ export async function getStatus(): Promise<AgentStatus> {
 
 /** Start a session after the human check. Returns the session token and when it expires (ms since the epoch). */
 export async function createSession(turnstileToken: string): Promise<{ token: string; expiresAt: number }> {
-  const body = (await (await post('session', { turnstileToken })).json()) as { token: string; expiresAt: string };
+  const body = (await (await post('session', { turnstileToken })).json()) as {
+    token: string;
+    expiresAt: string;
+  };
   return { token: body.token, expiresAt: Date.parse(body.expiresAt) };
 }
 
@@ -98,7 +117,12 @@ export interface ChatResult {
 }
 
 /** Ask a question; streams the answer through `handlers` and resolves when it is complete. */
-export async function chat(token: string, messages: ChatMessage[], handlers: ChatHandlers, signal?: AbortSignal): Promise<ChatResult> {
+export async function chat(
+  token: string,
+  messages: ChatMessage[],
+  handlers: ChatHandlers,
+  signal?: AbortSignal,
+): Promise<ChatResult> {
   const res = await post('chat', { token, messages }, signal);
   if (!res.body) throw new AgentError('unavailable');
   const reader = res.body.getReader();

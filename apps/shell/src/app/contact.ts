@@ -7,7 +7,8 @@ import type { ContentLoader } from './content-loader';
  * into the DOM.
  */
 export function initContact(doc: Document, content: ContentLoader): void {
-  const dialog = doc.getElementById('contact-dialog') as (HTMLElement & { show(): void; close(): void }) | null;
+  const dialog = doc.getElementById('contact-dialog') as
+    (HTMLElement & { show(): void; close(): void }) | null;
   if (!dialog) return;
 
   let wired = false;
@@ -24,7 +25,9 @@ export function initContact(doc: Document, content: ContentLoader): void {
   };
 
   doc.addEventListener('click', (e) => {
-    const trigger = e.composedPath().find((n): n is HTMLElement => n instanceof HTMLElement && n.hasAttribute('data-contact-trigger'));
+    const trigger = e
+      .composedPath()
+      .find((n): n is HTMLElement => n instanceof HTMLElement && n.hasAttribute('data-contact-trigger'));
     if (!trigger) return;
     e.preventDefault();
     // The shared components may still be loading: open as soon as the dialog is defined.

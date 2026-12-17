@@ -35,7 +35,8 @@ function ensureSiteWideSlots(doc: Document) {
 
 /** Site-wide slots step aside on their own remote's page (the agent's panel on `/ask`, which is the conversation). */
 function placeSiteWideSlots(doc: Document, route: RouteMatch) {
-  for (const slot of doc.querySelectorAll<HTMLElement>('[data-slot][data-view="panel"]')) slot.hidden = route.owner === slot.dataset['slot'];
+  for (const slot of doc.querySelectorAll<HTMLElement>('[data-slot][data-view="panel"]'))
+    slot.hidden = route.owner === slot.dataset['slot'];
 }
 
 async function bootstrap(doc: Document = document): Promise<void> {
@@ -58,7 +59,12 @@ async function bootstrap(doc: Document = document): Promise<void> {
   const ui = loadUi(manifest.ui.entry, UI_TIMEOUT_MS);
   ui.catch((error: unknown) => {
     console.error('[shell] shared ui components failed to load', error);
-    bus.publish('remote:error', { name: 'ui', version: manifest.ui.version, phase: 'load', message: String(error) });
+    bus.publish('remote:error', {
+      name: 'ui',
+      version: manifest.ui.version,
+      phase: 'load',
+      message: String(error),
+    });
   });
 
   mounts = new MountManager({

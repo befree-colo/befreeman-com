@@ -10,6 +10,7 @@ impact:
   - Released with canary deployments
 caseStudy: syntrix-concept-to-production
 ---
+
 I designed the tenant-based authentication with Auth0, covering both users and machine-to-machine access over OAuth2 and
 OIDC. I wrote the Helm charts that deploy Syntrix to multiple GKE regions with high availability, set up Couchbase
 persistence, served the UI through GCP Cloud CDN, and hardened the NestJS API with Helmet security headers.

@@ -12,7 +12,8 @@ function serverRenderedHost() {
   document.body.append(host);
   // jsdom does not parse declarative shadow roots; build the equivalent by hand.
   const shadow = host.attachShadow({ mode: 'open' });
-  shadow.innerHTML = '<link rel="stylesheet" href="/remotes/achievements/x/styles.css"><div class="bf-remote-root" data-ssr><p>server</p></div>';
+  shadow.innerHTML =
+    '<link rel="stylesheet" href="/remotes/achievements/x/styles.css"><div class="bf-remote-root" data-ssr><p>server</p></div>';
   const el = document.createElement('div');
   el.className = 'bf-remote-root';
   el.hidden = true;
@@ -21,7 +22,11 @@ function serverRenderedHost() {
 }
 
 const ctx = (b: CareerContentBundle, subPath = '') => ({
-  route: { path: subPath ? `/achievements/${subPath}` : '/achievements', subPath, query: new URLSearchParams() },
+  route: {
+    path: subPath ? `/achievements/${subPath}` : '/achievements',
+    subPath,
+    query: new URLSearchParams(),
+  },
   view: 'page' as const,
   content: b,
   bus: countingBus(),
@@ -69,6 +74,8 @@ describe('mounting over server-rendered markup', () => {
     host.attachShadow({ mode: 'open' }).append(el);
     await mount(el, ctx(b, a.id));
     await settle();
-    expect(el.querySelector('[data-testid="metrics"] > div')?.className).toContain('motion-safe:animate-rise');
+    expect(el.querySelector('[data-testid="metrics"] > div')?.className).toContain(
+      'motion-safe:animate-rise',
+    );
   });
 });

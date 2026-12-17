@@ -3,7 +3,10 @@ import { expect, loadBundle, test, waitForMounted, waitForShell } from './fixtur
 const bundle = loadBundle();
 
 test.describe('timeline remote (Vue) in the composed site', () => {
-  test('renders roles; expanding one reveals responsibilities and achievement links', async ({ page, consoleErrors }) => {
+  test('renders roles; expanding one reveals responsibilities and achievement links', async ({
+    page,
+    consoleErrors,
+  }) => {
     await page.goto('/timeline');
     await waitForShell(page);
     await waitForMounted(page, 'timeline');
@@ -26,7 +29,9 @@ test.describe('timeline remote (Vue) in the composed site', () => {
     await page.locator('.bf-remote-host[data-remote="achievements"]').getByTestId('role-link').click();
     await expect(page).toHaveURL(`/timeline#${a.role}`);
     await waitForMounted(page, 'timeline');
-    await expect(page.locator(`.bf-remote-host[data-remote="timeline"] li[data-entity-id="${a.role}"]`)).toHaveAttribute('data-focused', 'true');
+    await expect(
+      page.locator(`.bf-remote-host[data-remote="timeline"] li[data-entity-id="${a.role}"]`),
+    ).toHaveAttribute('data-focused', 'true');
   });
 
   test('the list view is a usable text alternative', async ({ page }) => {
@@ -35,12 +40,16 @@ test.describe('timeline remote (Vue) in the composed site', () => {
     await waitForMounted(page, 'timeline');
     const live = page.locator('.bf-remote-host[data-remote="timeline"]');
     await live.getByRole('button', { name: 'List view' }).click();
-    for (const r of bundle.roles) await expect(live.getByRole('heading', { name: `${r.title}, ${r.company}` })).toBeVisible();
+    for (const r of bundle.roles)
+      await expect(live.getByRole('heading', { name: `${r.title}, ${r.company}` })).toBeVisible();
   });
 });
 
 test.describe('skills remote (React) in the composed site', () => {
-  test('keyboard-only: tab into the radar, arrow between skills, select, reach an achievement', async ({ page, consoleErrors }) => {
+  test('keyboard-only: tab into the radar, arrow between skills, select, reach an achievement', async ({
+    page,
+    consoleErrors,
+  }) => {
     await page.goto('/skills');
     await waitForShell(page);
     await waitForMounted(page, 'skills');
@@ -56,7 +65,11 @@ test.describe('skills remote (React) in the composed site', () => {
     const firstLink = live.getByTestId('skill-detail').getByRole('link', { name: expected[0]!.title });
     await page.keyboard.press('Tab');
     // focus leaves the roving group to the next control, eventually reaching the detail links
-    for (let i = 0; i < 20 && !(await firstLink.evaluate((el) => el === (el.getRootNode() as ShadowRoot).activeElement)); i++) {
+    for (
+      let i = 0;
+      i < 20 && !(await firstLink.evaluate((el) => el === (el.getRootNode() as ShadowRoot).activeElement));
+      i++
+    ) {
       await page.keyboard.press('Tab');
     }
     await expect(firstLink).toBeFocused();

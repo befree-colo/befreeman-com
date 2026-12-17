@@ -78,13 +78,15 @@ describe('toCorpus', () => {
     const bundle = await fixtureBundle();
     const chunks = toCorpus(bundle);
     const covered = new Set(chunks.map((c) => `${c.entity.type}:${c.entity.id}`));
-    const total = Object.entries(entityIds(bundle)).flatMap(([type, set]) => [...set].map((id) => `${type}:${id}`));
+    const total = Object.entries(entityIds(bundle)).flatMap(([type, set]) =>
+      [...set].map((id) => `${type}:${id}`),
+    );
     expect([...covered].sort()).toEqual(total.sort());
     expect(new Set(chunks.map((c) => c.id)).size).toBe(chunks.length);
     expect(chunks.every((c) => c.url.startsWith('/'))).toBe(true);
-    expect(chunks.find((c) => c.entity.type === 'achievement' && c.entity.id === 'cloud-migration')?.url).toBe(
-      '/achievements/cloud-migration',
-    );
+    expect(
+      chunks.find((c) => c.entity.type === 'achievement' && c.entity.id === 'cloud-migration')?.url,
+    ).toBe('/achievements/cloud-migration');
   });
 
   it('includes impact, metrics, resolved technology names, and plain text bodies', async () => {
@@ -111,7 +113,9 @@ describe('toCorpus', () => {
     const roleChunks = toCorpus(bundle, 200).filter((c) => c.entity.id === bundle.roles[0]!.id);
     expect(roleChunks.length).toBeGreaterThan(1);
     expect(roleChunks.every((c) => c.text.length <= 200)).toBe(true);
-    expect(roleChunks.map((c) => c.id)).toEqual(roleChunks.map((_, i) => `role:${bundle.roles[0]!.id}#${i + 1}`));
+    expect(roleChunks.map((c) => c.id)).toEqual(
+      roleChunks.map((_, i) => `role:${bundle.roles[0]!.id}#${i + 1}`),
+    );
   });
 });
 

@@ -15,7 +15,10 @@ export function parseAgentConfig(raw: string | null): AgentConfig {
     const v = JSON.parse(raw) as Partial<AgentConfig>;
     return {
       enabled: typeof v.enabled === 'boolean' ? v.enabled : DEFAULT_AGENT_CONFIG.enabled,
-      dailyBudgetUsd: typeof v.dailyBudgetUsd === 'number' && v.dailyBudgetUsd >= 0 ? v.dailyBudgetUsd : DEFAULT_AGENT_CONFIG.dailyBudgetUsd,
+      dailyBudgetUsd:
+        typeof v.dailyBudgetUsd === 'number' && v.dailyBudgetUsd >= 0
+          ? v.dailyBudgetUsd
+          : DEFAULT_AGENT_CONFIG.dailyBudgetUsd,
     };
   } catch {
     // Spending under unknown settings is worse than being off.

@@ -1,4 +1,11 @@
-import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, ElementRef, effect, inject } from '@angular/core';
+import {
+  CUSTOM_ELEMENTS_SCHEMA,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  effect,
+  inject,
+} from '@angular/core';
 import type { ChipPickerChangeDetail, ChipToggleDetail } from '@befreeman/ui-components/types';
 import { STORE } from './store';
 

@@ -14,7 +14,10 @@ let template: string;
 
 beforeAll(async () => {
   b = await buildBundle(fileURLToPath(new URL('../../../libs/content/content', import.meta.url)));
-  template = await readFile(fileURLToPath(new URL('../../../apps/shell/src/index.html', import.meta.url)), 'utf8');
+  template = await readFile(
+    fileURLToPath(new URL('../../../apps/shell/src/index.html', import.meta.url)),
+    'utf8',
+  );
 });
 
 const head = (html: string) => html.slice(html.indexOf('<head>'), html.indexOf('</head>'));
@@ -66,27 +69,41 @@ describe('renderPage', () => {
     expect(meta.imagePath).toBe('/og/patents.png');
   });
 
-  it('declares each page\'s remote-rendered slots, ending with the site-wide agent panel', () => {
+  it("declares each page's remote-rendered slots, ending with the site-wide agent panel", () => {
     const slots = (path: string) => head(renderPage(template, path, b, SITE).html);
-    expect(slots('/')).toContain('<meta name="bf-slots" content="achievements:summary,timeline:summary,skills:summary,patents:summary,agent:panel">');
+    expect(slots('/')).toContain(
+      '<meta name="bf-slots" content="achievements:summary,timeline:summary,skills:summary,patents:summary,agent:panel">',
+    );
     expect(slots('/timeline')).toContain('<meta name="bf-slots" content="timeline:page,agent:panel">');
     expect(slots('/skills')).toContain('<meta name="bf-slots" content="skills:page,agent:panel">');
-    expect(slots('/achievements')).toContain('<meta name="bf-slots" content="achievements:page,agent:panel">');
+    expect(slots('/achievements')).toContain(
+      '<meta name="bf-slots" content="achievements:page,agent:panel">',
+    );
     expect(slots('/ask')).toContain('<meta name="bf-slots" content="agent:page,agent:panel">');
     expect(slots('/404')).toContain('<meta name="bf-slots" content="agent:panel">');
   });
 
-  it.each(['/', 'an achievement', '/skills', '/ask', '/404'])('%s has exactly one agent panel slot, after <main>', (path) => {
-    const { html } = renderPage(template, path === 'an achievement' ? `/achievements/${b.achievements[0]!.id}` : path, b, SITE);
-    // Hidden on /ask, the agent's own page.
-    const panel = `<div class="bf-slot" data-slot="agent" data-view="panel"${path === '/ask' ? ' hidden' : ''}></div>`;
-    expect(html.split(panel)).toHaveLength(2);
-    expect(html.indexOf(panel)).toBeGreaterThan(html.indexOf('</main>'));
-  });
+  it.each(['/', 'an achievement', '/skills', '/ask', '/404'])(
+    '%s has exactly one agent panel slot, after <main>',
+    (path) => {
+      const { html } = renderPage(
+        template,
+        path === 'an achievement' ? `/achievements/${b.achievements[0]!.id}` : path,
+        b,
+        SITE,
+      );
+      // Hidden on /ask, the agent's own page.
+      const panel = `<div class="bf-slot" data-slot="agent" data-view="panel"${path === '/ask' ? ' hidden' : ''}></div>`;
+      expect(html.split(panel)).toHaveLength(2);
+      expect(html.indexOf(panel)).toBeGreaterThan(html.indexOf('</main>'));
+    },
+  );
 
   it('the /ask page is an empty agent page slot with its own metadata', () => {
     const { html, meta } = renderPage(template, '/ask', b, SITE);
-    expect(html.slice(html.indexOf('<main'), html.indexOf('</main>'))).toContain('data-slot="agent" data-view="page"></div>');
+    expect(html.slice(html.indexOf('<main'), html.indexOf('</main>'))).toContain(
+      'data-slot="agent" data-view="page"></div>',
+    );
     expect(html).toContain(`<title>Ask about my career · ${esc(b.profile.name)}</title>`);
     expect(meta.imagePath).toBe('/og/ask.png');
   });
@@ -110,7 +127,8 @@ describe('renderPage', () => {
   });
 
   it('never contains the raw contact email', () => {
-    for (const p of prerenderPaths(b.achievements.map((a) => a.id))) expect(renderPage(template, p, b, SITE).html).not.toContain('@example.com');
+    for (const p of prerenderPaths(b.achievements.map((a) => a.id)))
+      expect(renderPage(template, p, b, SITE).html).not.toContain('@example.com');
   });
 
   it('refuses an already pre-rendered template', () => {
@@ -127,7 +145,15 @@ describe('metadata', () => {
       expect(title, p).toBeTruthy();
       titles.add(title!);
       expect(h).toContain(`<link rel="canonical" href="${SITE}${p}" />`);
-      for (const tag of ['name="description"', 'property="og:title"', 'property="og:description"', 'property="og:image"', 'property="og:url"', 'name="twitter:card"', 'name="twitter:image"']) {
+      for (const tag of [
+        'name="description"',
+        'property="og:title"',
+        'property="og:description"',
+        'property="og:image"',
+        'property="og:url"',
+        'name="twitter:card"',
+        'name="twitter:image"',
+      ]) {
         expect(h, `${p} ${tag}`).toContain(tag);
       }
     }
@@ -145,11 +171,15 @@ describe('metadata', () => {
 
   it('head tags snapshot (home and one achievement)', () => {
     expect(head(renderPage(template, '/', b, SITE).html)).toMatchSnapshot();
-    expect(head(renderPage(template, `/achievements/${b.achievements[0]!.id}`, b, SITE).html)).toMatchSnapshot();
+    expect(
+      head(renderPage(template, `/achievements/${b.achievements[0]!.id}`, b, SITE).html),
+    ).toMatchSnapshot();
   });
 
   it('the 404 page is not indexed', () => {
-    expect(head(renderPage(template, '/404', b, SITE).html)).toContain('<meta name="robots" content="noindex" />');
+    expect(head(renderPage(template, '/404', b, SITE).html)).toContain(
+      '<meta name="robots" content="noindex" />',
+    );
   });
 });
 
@@ -216,7 +246,9 @@ describe('font preloads', () => {
     ];
     const links = fontPreloads(files);
     expect(links.split('<link').length - 1).toBe(2);
-    expect(links).toContain('href="/assets/inter-latin-wght-normal.6c596dfc.woff2" as="font" type="font/woff2" crossorigin');
+    expect(links).toContain(
+      'href="/assets/inter-latin-wght-normal.6c596dfc.woff2" as="font" type="font/woff2" crossorigin',
+    );
     expect(links).toContain('href="/assets/space-grotesk-latin-wght-normal.5a0c43ff.woff2"');
     expect(links).not.toContain('latin-ext');
     expect(links).not.toContain('jetbrains');

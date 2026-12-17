@@ -11,10 +11,34 @@ const manifest: DeploymentManifest = {
   content: { version: 'c', url: '/content/c.json' },
   ui: { version: 'u', entry: '/ui/u/ui.js' },
   remotes: {
-    achievements: { version: '1.0.0-a', entry: '/remotes/achievements/a/remoteEntry.js', type: 'module', scope: 'bf_achievements', framework: 'angular' },
-    timeline: { version: '2.0.0-t', entry: '/remotes/timeline/t/remoteEntry.js', type: 'module', scope: 'bf_timeline', framework: 'vue' },
-    skills: { version: '3.0.0-s', entry: '/remotes/skills/s/remoteEntry.js', type: 'script', scope: 'bf_skills', framework: 'react' },
-    patents: { version: '4.0.0-p', entry: '/remotes/patents/p/remoteEntry.js', type: 'module', scope: 'bf_patents', framework: 'svelte' },
+    achievements: {
+      version: '1.0.0-a',
+      entry: '/remotes/achievements/a/remoteEntry.js',
+      type: 'module',
+      scope: 'bf_achievements',
+      framework: 'angular',
+    },
+    timeline: {
+      version: '2.0.0-t',
+      entry: '/remotes/timeline/t/remoteEntry.js',
+      type: 'module',
+      scope: 'bf_timeline',
+      framework: 'vue',
+    },
+    skills: {
+      version: '3.0.0-s',
+      entry: '/remotes/skills/s/remoteEntry.js',
+      type: 'script',
+      scope: 'bf_skills',
+      framework: 'react',
+    },
+    patents: {
+      version: '4.0.0-p',
+      entry: '/remotes/patents/p/remoteEntry.js',
+      type: 'module',
+      scope: 'bf_patents',
+      framework: 'svelte',
+    },
   },
 };
 const content = { version: 'c' } as unknown as CareerContentBundle;
@@ -32,17 +56,21 @@ const serverFragment = (name: string, view: 'summary' | 'page', js: string) => {
 /** A page whose slots the Worker filled with each remote's page view, mounting at load (jsdom does not parse declarative shadow roots). */
 function page(slots: string[]) {
   document.body.innerHTML = `<main>${slots.map((s) => `<div class="bf-slot" data-slot="${s}" data-view="page"></div>`).join('')}</main>`;
-  for (const slot of document.querySelectorAll<HTMLElement>('[data-slot]')) insertFragment(slot, serverFragment(slot.dataset['slot']!, 'page', 'load'));
+  for (const slot of document.querySelectorAll<HTMLElement>('[data-slot]'))
+    insertFragment(slot, serverFragment(slot.dataset['slot']!, 'page', 'load'));
   return document.querySelector('main')!;
 }
 
 /** What the visitor sees in a slot's shadow root. */
-const shown = (slot: Element) => slot.querySelector<HTMLElement>('.bf-remote-host')?.shadowRoot?.textContent ?? '';
+const shown = (slot: Element) =>
+  slot.querySelector<HTMLElement>('.bf-remote-host')?.shadowRoot?.textContent ?? '';
 
-const okMount = (label: string, unmount = vi.fn(async () => undefined)): Mount => async (el, ctx) => {
-  el.innerHTML = `<p data-live>${label}:${ctx.route.subPath}:${ctx.meta.framework}@${ctx.meta.version}</p>`;
-  return { unmount };
-};
+const okMount =
+  (label: string, unmount = vi.fn(async () => undefined)): Mount =>
+  async (el, ctx) => {
+    el.innerHTML = `<p data-live>${label}:${ctx.route.subPath}:${ctx.meta.framework}@${ctx.meta.version}</p>`;
+    return { unmount };
+  };
 
 function loaderOf(impls: Record<string, () => Promise<{ mount: Mount }>>): RemoteLoader {
   return { load: (name) => (impls[name] ? impls[name]() : Promise.reject(new Error('no impl'))) };
@@ -62,7 +90,16 @@ afterEach(() => {
 });
 
 function manager(loader: RemoteLoader, extra: Partial<ConstructorParameters<typeof MountManager>[0]> = {}) {
-  return new MountManager({ manifest, loader, content: async () => content, bus: getBus('shell'), theme: () => 'dark', timeoutMs: 200, stylesReady: async () => undefined, ...extra });
+  return new MountManager({
+    manifest,
+    loader,
+    content: async () => content,
+    bus: getBus('shell'),
+    theme: () => 'dark',
+    timeoutMs: 200,
+    stylesReady: async () => undefined,
+    ...extra,
+  });
 }
 
 describe('MountManager', () => {
@@ -77,7 +114,11 @@ describe('MountManager', () => {
     expect(slot.querySelector('[data-live]')).toBeNull(); // isolated: not in light DOM
     expect(host.shadowRoot!.querySelector('[data-ssr]')).toBeNull();
     expect(slot.dataset['remoteState']).toBe('mounted');
-    expect(m.statuses.get('achievements')).toMatchObject({ state: 'mounted', version: '1.0.0-a', framework: 'angular' });
+    expect(m.statuses.get('achievements')).toMatchObject({
+      state: 'mounted',
+      version: '1.0.0-a',
+      framework: 'angular',
+    });
   });
 
   it('keeps the server markup and shows a notice when the entry fails to load', async () => {
@@ -89,9 +130,13 @@ describe('MountManager', () => {
     expect(slot.querySelector<HTMLElement>('.bf-remote-host')!.dataset['state']).toBe('failed');
     const notice = slot.querySelector('.bf-remote-notice');
     expect(notice?.getAttribute('role')).toBe('status');
-    expect(notice?.textContent).toBe('The interactive timeline is unavailable right now, so you’re seeing a static version.');
+    expect(notice?.textContent).toBe(
+      'The interactive timeline is unavailable right now, so you’re seeing a static version.',
+    );
     expect(slot.dataset['remoteState']).toBe('failed');
-    expect(errors).toEqual([{ name: 'timeline', version: '2.0.0-t', phase: 'load', message: '404 remoteEntry.js' }]);
+    expect(errors).toEqual([
+      { name: 'timeline', version: '2.0.0-t', phase: 'load', message: '404 remoteEntry.js' },
+    ]);
   });
 
   it('keeps the server markup when a remote throws during mount', async () => {
@@ -169,12 +214,16 @@ describe('MountManager', () => {
   it('keeps the server markup when the career content cannot be loaded', async () => {
     const main = page(['timeline']);
     const mount = vi.fn(okMount('T'));
-    const m = manager(loaderOf({ timeline: async () => ({ mount }) }), { content: () => Promise.reject(new Error('content request failed: 503')) });
+    const m = manager(loaderOf({ timeline: async () => ({ mount }) }), {
+      content: () => Promise.reject(new Error('content request failed: 503')),
+    });
     await Promise.all(m.mountRoute(matchRoute('/timeline'), main));
     expect(mount).not.toHaveBeenCalled();
     expect(shown(main)).toContain('server timeline page');
     expect(main.querySelector('.bf-remote-notice')).not.toBeNull();
-    expect(errors).toEqual([expect.objectContaining({ name: 'timeline', phase: 'load', message: 'content request failed: 503' })]);
+    expect(errors).toEqual([
+      expect.objectContaining({ name: 'timeline', phase: 'load', message: 'content request failed: 503' }),
+    ]);
   });
 
   it('passes the full context to the remote', async () => {
@@ -191,7 +240,12 @@ describe('MountManager', () => {
       }),
     );
     await Promise.all(m.mountRoute(matchRoute('/timeline'), main));
-    expect(seen).toMatchObject({ route: { path: '/timeline', subPath: '' }, content, theme: 'dark', meta: { name: 'timeline', framework: 'vue', version: '2.0.0-t' } });
+    expect(seen).toMatchObject({
+      route: { path: '/timeline', subPath: '' },
+      content,
+      theme: 'dark',
+      meta: { name: 'timeline', framework: 'vue', version: '2.0.0-t' },
+    });
   });
 });
 
@@ -206,7 +260,10 @@ function ssrPage(view: 'summary' | 'page', js: string) {
 }
 
 function stubObserver() {
-  const ctl = { trigger: (_: Partial<IntersectionObserverEntry>[]) => undefined as void, observed: [] as Element[] };
+  const ctl = {
+    trigger: (_: Partial<IntersectionObserverEntry>[]) => undefined as void,
+    observed: [] as Element[],
+  };
   vi.stubGlobal(
     'IntersectionObserver',
     class {
@@ -293,7 +350,9 @@ describe('MountManager: fragments and JavaScript policies', () => {
 
   it('a mount failure keeps the server markup visible and shows the notice', async () => {
     const main = ssrPage('page', 'load');
-    const m = manager(loaderOf({ patents: async () => ({ mount: async () => Promise.reject(new Error('boom')) }) }));
+    const m = manager(
+      loaderOf({ patents: async () => ({ mount: async () => Promise.reject(new Error('boom')) }) }),
+    );
     await Promise.all(m.mountRoute(matchRoute('/patents'), main));
     const shadow = main.querySelector<HTMLElement>('.bf-remote-host')!.shadowRoot!;
     expect(shadow.querySelector('[data-ssr]')?.textContent).toBe('server patents page');
@@ -304,14 +363,18 @@ describe('MountManager: fragments and JavaScript policies', () => {
   });
 
   it('on in-app navigation, fetches the fragment and applies its policy', async () => {
-    document.body.innerHTML = '<main><div class="bf-slot" data-slot="patents" data-view="summary"></div></main>';
+    document.body.innerHTML =
+      '<main><div class="bf-slot" data-slot="patents" data-view="summary"></div></main>';
     const main = document.querySelector('main')!;
     const load = vi.fn();
     const fetchFragment = vi.fn(async () => fragment('summary', 'never'));
     const m = manager({ load }, { fetchFragment });
     await Promise.all(m.mountRoute(matchRoute('/'), main));
     expect(fetchFragment).toHaveBeenCalledWith('/fragments/patents/4.0.0-p/c/summary.html');
-    expect(main.querySelector<HTMLElement>('.bf-remote-host')!.shadowRoot!.querySelector('[data-ssr]')?.textContent).toBe('server patents summary');
+    expect(
+      main.querySelector<HTMLElement>('.bf-remote-host')!.shadowRoot!.querySelector('[data-ssr]')
+        ?.textContent,
+    ).toBe('server patents summary');
     expect(load).not.toHaveBeenCalled();
     expect(m.statuses.get('patents')?.state).toBe('summary');
   });
@@ -319,23 +382,33 @@ describe('MountManager: fragments and JavaScript policies', () => {
   it.each([
     ['is missing', async () => null],
     ['cannot be fetched', async () => Promise.reject(new Error('offline'))],
-  ])('when a page fragment %s, mounts client-side and reports a fragment error', async (_label, fetchFragment) => {
-    document.body.innerHTML = '<main><div class="bf-slot" data-slot="patents" data-view="page"></div></main>';
-    const main = document.querySelector('main')!;
-    const m = manager(loaderOf({ patents: async () => ({ mount: okMount('P') }) }), { fetchFragment });
-    await Promise.all(m.mountRoute(matchRoute('/patents'), main));
-    expect(main.querySelector('[data-placeholder]')).toBeNull();
-    expect(m.statuses.get('patents')?.state).toBe('mounted');
-    expect(main.querySelector<HTMLElement>('.bf-remote-host')!.shadowRoot!.querySelector('[data-live]')).not.toBeNull();
-    expect(errors).toEqual([expect.objectContaining({ name: 'patents', version: '4.0.0-p', phase: 'fragment' })]);
-  });
+  ])(
+    'when a page fragment %s, mounts client-side and reports a fragment error',
+    async (_label, fetchFragment) => {
+      document.body.innerHTML =
+        '<main><div class="bf-slot" data-slot="patents" data-view="page"></div></main>';
+      const main = document.querySelector('main')!;
+      const m = manager(loaderOf({ patents: async () => ({ mount: okMount('P') }) }), { fetchFragment });
+      await Promise.all(m.mountRoute(matchRoute('/patents'), main));
+      expect(main.querySelector('[data-placeholder]')).toBeNull();
+      expect(m.statuses.get('patents')?.state).toBe('mounted');
+      expect(
+        main.querySelector<HTMLElement>('.bf-remote-host')!.shadowRoot!.querySelector('[data-live]'),
+      ).not.toBeNull();
+      expect(errors).toEqual([
+        expect.objectContaining({ name: 'patents', version: '4.0.0-p', phase: 'fragment' }),
+      ]);
+    },
+  );
 
   it('with no fragment and a failing remote, shows the unavailable notice', async () => {
     document.body.innerHTML = '<main><div class="bf-slot" data-slot="patents" data-view="page"></div></main>';
     const main = document.querySelector('main')!;
     const m = manager(loaderOf({}), { fetchFragment: async () => null });
     await Promise.all(m.mountRoute(matchRoute('/patents'), main));
-    expect(main.querySelector('.bf-remote-notice')?.textContent).toBe('The patents is unavailable right now.');
+    expect(main.querySelector('.bf-remote-notice')?.textContent).toBe(
+      'The patents is unavailable right now.',
+    );
     expect(m.statuses.get('patents')?.state).toBe('failed');
   });
 });
@@ -347,7 +420,8 @@ const detail = (id: string) =>
 
 describe('MountManager: sub-pages', () => {
   const open = (path: string) => {
-    document.body.innerHTML = '<main><div class="bf-slot" data-slot="achievements" data-view="page"></div></main>';
+    document.body.innerHTML =
+      '<main><div class="bf-slot" data-slot="achievements" data-view="page"></div></main>';
     return { main: document.querySelector('main')!, route: matchRoute(path) };
   };
 
@@ -361,32 +435,44 @@ describe('MountManager: sub-pages', () => {
     };
     const m = manager(loaderOf({ achievements: async () => ({ mount }) }), { fetchFragment });
     await Promise.all(m.mountRoute(route, main));
-    expect(fetchFragment).toHaveBeenCalledExactlyOnceWith('/fragments/achievements/1.0.0-a/c/page/cloud-move.html');
+    expect(fetchFragment).toHaveBeenCalledExactlyOnceWith(
+      '/fragments/achievements/1.0.0-a/c/page/cloud-move.html',
+    );
     expect(seen).toBe('server cloud-move');
     expect(m.statuses.get('achievements')?.state).toBe('mounted');
   });
 
-  it.each(['/achievements/unknown-one', '/achievements/Not_An_Id'])('%s, which has no fragment, mounts the remote without reporting a failure', async (path) => {
-    const { main, route } = open(path);
-    const m = manager(loaderOf({ achievements: async () => ({ mount: okMount('A') }) }), { fetchFragment: async () => null });
-    await Promise.all(m.mountRoute(route, main));
-    expect(m.statuses.get('achievements')?.state).toBe('mounted');
-    expect(errors).toEqual([]);
-  });
+  it.each(['/achievements/unknown-one', '/achievements/Not_An_Id'])(
+    '%s, which has no fragment, mounts the remote without reporting a failure',
+    async (path) => {
+      const { main, route } = open(path);
+      const m = manager(loaderOf({ achievements: async () => ({ mount: okMount('A') }) }), {
+        fetchFragment: async () => null,
+      });
+      await Promise.all(m.mountRoute(route, main));
+      expect(m.statuses.get('achievements')?.state).toBe('mounted');
+      expect(errors).toEqual([]);
+    },
+  );
 
   it('reports a sub-page fragment that could not be fetched, and still mounts', async () => {
     const { main, route } = open('/achievements/cloud-move');
-    const m = manager(loaderOf({ achievements: async () => ({ mount: okMount('A') }) }), { fetchFragment: () => Promise.reject(new Error('offline')) });
+    const m = manager(loaderOf({ achievements: async () => ({ mount: okMount('A') }) }), {
+      fetchFragment: () => Promise.reject(new Error('offline')),
+    });
     await Promise.all(m.mountRoute(route, main));
     expect(m.statuses.get('achievements')?.state).toBe('mounted');
-    expect(errors).toEqual([expect.objectContaining({ name: 'achievements', phase: 'fragment', message: 'offline' })]);
+    expect(errors).toEqual([
+      expect.objectContaining({ name: 'achievements', phase: 'fragment', message: 'offline' }),
+    ]);
   });
 });
 
 describe('MountManager: placeholders and failed summaries', () => {
   function home(names = ['patents']) {
     document.body.innerHTML =
-      `<main>${names.map((n) => `<div class="bf-slot" data-slot="${n}" data-view="summary"></div>`).join('')}</main>` + '<p role="status" data-page-status></p>';
+      `<main>${names.map((n) => `<div class="bf-slot" data-slot="${n}" data-view="summary"></div>`).join('')}</main>` +
+      '<p role="status" data-page-status></p>';
     return document.querySelector('main')!;
   }
   const slotOf = (name: string) => document.querySelector<HTMLElement>(`[data-slot="${name}"]`)!;
@@ -429,7 +515,10 @@ describe('MountManager: placeholders and failed summaries', () => {
   it('announces a noticeable wait once for the whole page, and takes it back', async () => {
     const main = home(['patents', 'skills']);
     const arrive: ((html: string) => void)[] = [];
-    const m = manager(loaderOf({}), { timeoutMs: 5000, fetchFragment: () => new Promise((r) => arrive.push(r)) });
+    const m = manager(loaderOf({}), {
+      timeoutMs: 5000,
+      fetchFragment: () => new Promise((r) => arrive.push(r)),
+    });
     const done = m.mountRoute(matchRoute('/'), main);
     expect(status()).toBe('');
     await tick(550);
@@ -443,28 +532,37 @@ describe('MountManager: placeholders and failed summaries', () => {
     ['is missing', async () => null, /no summary fragment for patents@4\.0\.0-p/],
     ['cannot be fetched', () => Promise.reject(new Error('offline')), /offline/],
     ['never arrives', () => new Promise<null>(() => undefined), /timed out/],
-  ])('a summary that %s shows its error without loading the remote, and leaves the others alone', async (_label, failing, message) => {
-    const main = home(['patents', 'skills']);
-    const load = vi.fn();
-    const fetchFragment = (url: string) => (url.includes('/patents/') ? failing() : Promise.resolve(fragment('summary', 'never')));
-    const m = manager({ load }, { timeoutMs: 30, fetchFragment });
-    await Promise.all(m.mountRoute(matchRoute('/'), main));
-    const box = slotOf('patents').querySelector('.bf-slot-error')!;
-    expect(box.textContent).toContain('Patents couldn’t be loaded.');
-    expect(box.querySelector('button')?.textContent).toBe('Try again');
-    expect(box.querySelector('a')?.getAttribute('href')).toBe('/patents');
-    expect(slotOf('patents').hasAttribute('data-placeholder')).toBe(false);
-    expect(status()).toBe('Patents couldn’t be loaded.');
-    expect(m.statuses.get('patents')?.state).toBe('failed');
-    expect(m.statuses.get('skills')?.state).toBe('summary');
-    expect(slotOf('skills').querySelector('.bf-slot-error')).toBeNull();
-    expect(load).not.toHaveBeenCalled();
-    expect(errors).toEqual([{ name: 'patents', version: '4.0.0-p', phase: 'fragment', message: expect.stringMatching(message) }]);
-  });
+  ])(
+    'a summary that %s shows its error without loading the remote, and leaves the others alone',
+    async (_label, failing, message) => {
+      const main = home(['patents', 'skills']);
+      const load = vi.fn();
+      const fetchFragment = (url: string) =>
+        url.includes('/patents/') ? failing() : Promise.resolve(fragment('summary', 'never'));
+      const m = manager({ load }, { timeoutMs: 30, fetchFragment });
+      await Promise.all(m.mountRoute(matchRoute('/'), main));
+      const box = slotOf('patents').querySelector('.bf-slot-error')!;
+      expect(box.textContent).toContain('Patents couldn’t be loaded.');
+      expect(box.querySelector('button')?.textContent).toBe('Try again');
+      expect(box.querySelector('a')?.getAttribute('href')).toBe('/patents');
+      expect(slotOf('patents').hasAttribute('data-placeholder')).toBe(false);
+      expect(status()).toBe('Patents couldn’t be loaded.');
+      expect(m.statuses.get('patents')?.state).toBe('failed');
+      expect(m.statuses.get('skills')?.state).toBe('summary');
+      expect(slotOf('skills').querySelector('.bf-slot-error')).toBeNull();
+      expect(load).not.toHaveBeenCalled();
+      expect(errors).toEqual([
+        { name: 'patents', version: '4.0.0-p', phase: 'fragment', message: expect.stringMatching(message) },
+      ]);
+    },
+  );
 
   it('a retry that succeeds shows the summary and moves focus to the section', async () => {
     const main = home();
-    const fetchFragment = vi.fn<() => Promise<string | null>>().mockResolvedValueOnce(null).mockResolvedValue(fragment('summary', 'never'));
+    const fetchFragment = vi
+      .fn<() => Promise<string | null>>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(fragment('summary', 'never'));
     const m = manager(loaderOf({}), { fetchFragment });
     await Promise.all(m.mountRoute(matchRoute('/'), main));
     const slot = slotOf('patents');
@@ -472,7 +570,9 @@ describe('MountManager: placeholders and failed summaries', () => {
     expect(slot.querySelector('.bf-slot-error')).toBeNull();
     expect(slot.hasAttribute('data-placeholder')).toBe(true);
     await vi.waitFor(() => expect(slot.dataset['remoteState']).toBe('summary'));
-    expect(slot.querySelector<HTMLElement>('.bf-remote-host')!.shadowRoot!.textContent).toContain('server patents summary');
+    expect(slot.querySelector<HTMLElement>('.bf-remote-host')!.shadowRoot!.textContent).toContain(
+      'server patents summary',
+    );
     expect(document.activeElement).toBe(slot);
     expect(status()).toBe('');
   });
@@ -507,7 +607,13 @@ describe('MountManager: placeholders and failed summaries', () => {
 });
 
 describe('MountManager: the site-wide panel', () => {
-  const agent = { version: '5.0.0-g', entry: '/remotes/agent/g/remoteEntry.js', type: 'script' as const, scope: 'bf_agent', framework: 'react' };
+  const agent = {
+    version: '5.0.0-g',
+    entry: '/remotes/agent/g/remoteEntry.js',
+    type: 'script' as const,
+    scope: 'bf_agent',
+    framework: 'react',
+  };
   const withAgent: DeploymentManifest = { ...manifest, remotes: { ...manifest.remotes, agent } };
 
   /** The agent's panel fragment as the Worker serves it: a link to `/ask`. */
@@ -518,11 +624,19 @@ describe('MountManager: the site-wide panel', () => {
   /** A page with a timeline slot in `<main>`, and the panel slot after it, both filled by the Worker. */
   function pageWithPanel() {
     document.body.innerHTML =
-      '<main><div class="bf-slot" data-slot="timeline" data-view="page"></div></main>' + '<div class="bf-slot" data-slot="agent" data-view="panel"></div>';
-    insertFragment(document.querySelector<HTMLElement>('[data-slot="timeline"]')!, serverFragment('timeline', 'page', 'load'));
+      '<main><div class="bf-slot" data-slot="timeline" data-view="page"></div></main>' +
+      '<div class="bf-slot" data-slot="agent" data-view="panel"></div>';
+    insertFragment(
+      document.querySelector<HTMLElement>('[data-slot="timeline"]')!,
+      serverFragment('timeline', 'page', 'load'),
+    );
     const panel = document.querySelector<HTMLElement>('[data-slot="agent"]')!;
     insertFragment(panel, launcher);
-    return { main: document.querySelector('main')!, panel, link: panel.querySelector('.bf-remote-host')!.shadowRoot!.querySelector('a')! };
+    return {
+      main: document.querySelector('main')!,
+      panel,
+      link: panel.querySelector('.bf-remote-host')!.shadowRoot!.querySelector('a')!,
+    };
   }
 
   const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -599,7 +713,10 @@ describe('MountManager: the site-wide panel', () => {
     const { main, link } = pageWithPanel();
     const panelUnmount = vi.fn(async () => undefined);
     const m = manager(
-      loaderOf({ agent: async () => ({ mount: okMount('G', panelUnmount) }), timeline: async () => ({ mount: okMount('T') }) }),
+      loaderOf({
+        agent: async () => ({ mount: okMount('G', panelUnmount) }),
+        timeline: async () => ({ mount: okMount('T') }),
+      }),
       { manifest: withAgent },
     );
     await Promise.all(m.mountRoute(matchRoute('/'), main));
@@ -608,12 +725,17 @@ describe('MountManager: the site-wide panel', () => {
     await done;
     await m.unmountAll();
     main.innerHTML = '<div class="bf-slot" data-slot="timeline" data-view="page"></div>';
-    insertFragment(main.querySelector<HTMLElement>('[data-slot]')!, serverFragment('timeline', 'page', 'load'));
+    insertFragment(
+      main.querySelector<HTMLElement>('[data-slot]')!,
+      serverFragment('timeline', 'page', 'load'),
+    );
     await Promise.all(m.mountRoute(matchRoute('/timeline'), main));
     expect(m.mountSiteWide(matchRoute('/timeline'))).toEqual([]);
     expect(panelUnmount).not.toHaveBeenCalled();
     expect(m.statuses.get('agent:panel')?.state).toBe('mounted');
-    expect(document.querySelector('[data-slot="agent"] .bf-remote-host')!.shadowRoot!.querySelector('[data-live]')).not.toBeNull();
+    expect(
+      document.querySelector('[data-slot="agent"] .bf-remote-host')!.shadowRoot!.querySelector('[data-live]'),
+    ).not.toBeNull();
   });
 
   it('a manifest without the agent leaves the slot empty, with no notice', async () => {
@@ -633,8 +755,12 @@ describe('MountManager: the site-wide panel', () => {
     const [done] = m.mountSiteWide(matchRoute('/'));
     link.click();
     await done;
-    expect(panel.querySelector('.bf-remote-notice')?.textContent).toBe('The career agent is unavailable right now.');
-    expect(panel.querySelector('.bf-remote-host')!.shadowRoot!.querySelector('a[href="/ask"]')).not.toBeNull();
+    expect(panel.querySelector('.bf-remote-notice')?.textContent).toBe(
+      'The career agent is unavailable right now.',
+    );
+    expect(
+      panel.querySelector('.bf-remote-host')!.shadowRoot!.querySelector('a[href="/ask"]'),
+    ).not.toBeNull();
     expect(m.statuses.get('agent:panel')?.state).toBe('failed');
     // The listeners are gone: the next click follows the link.
     const again = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });

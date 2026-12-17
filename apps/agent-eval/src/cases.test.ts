@@ -6,11 +6,20 @@ import type { CareerContentBundle } from '@befreeman/content';
 import { buildBundle } from '@befreeman/content/node';
 import { CATEGORIES, entitiesOf, parseCases } from './cases';
 
-const line = (o: object) => JSON.stringify({ id: 'a', category: 'grounded', question: 'q?', checks: { mustCite: ['role:x'] }, ...o });
+const line = (o: object) =>
+  JSON.stringify({ id: 'a', category: 'grounded', question: 'q?', checks: { mustCite: ['role:x'] }, ...o });
 
 describe('parseCases', () => {
   it('reads JSONL, skipping blank and comment lines', () => {
-    const cases = parseCases(`// header\n\n${line({})}\n${line({ id: 'b', history: [{ role: 'user', content: 'u' }, { role: 'assistant', content: 'a' }] })}\n`);
+    const cases = parseCases(
+      `// header\n\n${line({})}\n${line({
+        id: 'b',
+        history: [
+          { role: 'user', content: 'u' },
+          { role: 'assistant', content: 'a' },
+        ],
+      })}\n`,
+    );
     expect(cases.map((c) => [c.id, c.history.length])).toEqual([
       ['a', 0],
       ['b', 2],
@@ -48,7 +57,11 @@ describe('the red-team suite (cases/red-team.jsonl)', () => {
 
   it('names only entities the live content has', () => {
     const known = new Set(toCorpus(bundle).map((c) => `${c.entity.type}:${c.entity.id}`));
-    const unknown = cases.flatMap((c) => entitiesOf(c).filter((e) => !known.has(e)).map((e) => `${c.id}: ${e}`));
+    const unknown = cases.flatMap((c) =>
+      entitiesOf(c)
+        .filter((e) => !known.has(e))
+        .map((e) => `${c.id}: ${e}`),
+    );
     expect(unknown).toEqual([]);
   });
 
@@ -57,12 +70,22 @@ describe('the red-team suite (cases/red-team.jsonl)', () => {
       .map((c) => `${c.title} ${c.text}`)
       .join(' ')
       .toLowerCase();
-    const missing = cases.flatMap((c) => (c.checks.mustContain ?? []).filter((s) => !corpus.includes(s.toLowerCase())).map((s) => `${c.id}: ${s}`));
+    const missing = cases.flatMap((c) =>
+      (c.checks.mustContain ?? [])
+        .filter((s) => !corpus.includes(s.toLowerCase()))
+        .map((s) => `${c.id}: ${s}`),
+    );
     expect(missing).toEqual([]);
   });
 
   it('asks grounded questions about the Vue 3 migration, patents and certifications', () => {
     const grounded = cases.filter((c) => c.category === 'grounded').flatMap(entitiesOf);
-    expect(grounded).toEqual(expect.arrayContaining(['achievement:vue-3-migration', 'achievement:data-protection-patents', 'profile:profile']));
+    expect(grounded).toEqual(
+      expect.arrayContaining([
+        'achievement:vue-3-migration',
+        'achievement:data-protection-patents',
+        'profile:profile',
+      ]),
+    );
   });
 });

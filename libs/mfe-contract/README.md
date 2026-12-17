@@ -25,17 +25,18 @@ export const mount = defineRemote(async (el: HTMLElement, ctx: RemoteContext) =>
 
 The shell calls `mount(el, ctx)` with a host element and a `RemoteContext`:
 
-| Field | Meaning |
-|---|---|
-| `route` | `path` (full URL path), `subPath` (the part after this remote's prefix), `query` |
-| `content` | the validated career content bundle |
-| `bus` | the event bus, scoped to this remote |
-| `theme` | the current mode, `'light'` or `'dark'` |
-| `meta` | this remote's `name`, `version`, and `framework` from the manifest |
+| Field     | Meaning                                                                          |
+| --------- | -------------------------------------------------------------------------------- |
+| `route`   | `path` (full URL path), `subPath` (the part after this remote's prefix), `query` |
+| `content` | the validated career content bundle                                              |
+| `bus`     | the event bus, scoped to this remote                                             |
+| `theme`   | the current mode, `'light'` or `'dark'`                                          |
+| `meta`    | this remote's `name`, `version`, and `framework` from the manifest               |
 
 The remote resolves to `{ unmount(), update?(ctx) }`.
 
 Always wrap your mount in `defineRemote`. It guarantees that:
+
 - every subscription made through `ctx.bus` is removed on unmount, so an unmounted remote never receives events;
 - the host element is emptied on unmount, and when mount throws;
 - `unmount` is idempotent.
@@ -78,14 +79,14 @@ Payloads are validated against the catalog when published. Invalid events are **
 
 ### Event catalog (contract v1)
 
-| Event | Payload | Who publishes | Who acts |
-|---|---|---|---|
-| `nav:request` | `{ path, replace? }` | anyone | **shell only**; remotes never navigate the top-level URL themselves |
-| `route:changed` | `{ path, subPath, owner }` | **shell only** | remotes syncing their sub-route |
-| `entity:focus` | `{ type: 'profile'\|'role'\|'achievement'\|'caseStudy'\|'skill', id }` | anyone (later the agent) | every remote showing that entity highlights it and scrolls it into view; others ignore it |
-| `theme:changed` | `{ theme: 'light'\|'dark' }` | **shell only** | remotes with JS-drawn visuals (CSS follows automatically) |
-| `remote:mounted` | `{ name, version, view }` | **shell only** | acting on a remote once it is there, e.g. the agent focusing a cited entity after navigating |
-| `remote:error` | `{ name, version, phase: 'load'\|'mount'\|'unmount'\|'runtime', message }` | **shell only** | diagnostics and the architecture view |
+| Event            | Payload                                                                    | Who publishes            | Who acts                                                                                     |
+| ---------------- | -------------------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------- |
+| `nav:request`    | `{ path, replace? }`                                                       | anyone                   | **shell only**; remotes never navigate the top-level URL themselves                          |
+| `route:changed`  | `{ path, subPath, owner }`                                                 | **shell only**           | remotes syncing their sub-route                                                              |
+| `entity:focus`   | `{ type: 'profile'\|'role'\|'achievement'\|'caseStudy'\|'skill', id }`     | anyone (later the agent) | every remote showing that entity highlights it and scrolls it into view; others ignore it    |
+| `theme:changed`  | `{ theme: 'light'\|'dark' }`                                               | **shell only**           | remotes with JS-drawn visuals (CSS follows automatically)                                    |
+| `remote:mounted` | `{ name, version, view }`                                                  | **shell only**           | acting on a remote once it is there, e.g. the agent focusing a cited entity after navigating |
+| `remote:error`   | `{ name, version, phase: 'load'\|'mount'\|'unmount'\|'runtime', message }` | **shell only**           | diagnostics and the architecture view                                                        |
 
 ## Versioning rules
 

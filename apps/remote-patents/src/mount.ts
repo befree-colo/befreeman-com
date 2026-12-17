@@ -20,7 +20,8 @@ export const mount = defineRemote<CareerContentBundle>(async (el, ctx) => {
   const app = mountSvelte(component, { target: el, props: { view } });
 
   // Deep links such as /patents#us12530268b2 scroll to that patent.
-  const find = (id: string) => [...el.querySelectorAll<HTMLElement>('[data-entity-id]')].find((n) => n.dataset['entityId'] === id);
+  const find = (id: string) =>
+    [...el.querySelectorAll<HTMLElement>('[data-entity-id]')].find((n) => n.dataset['entityId'] === id);
   const hash = ctx.view === 'summary' ? '' : decodeURIComponent(location.hash.slice(1));
   if (hash) find(hash)?.scrollIntoView({ block: 'start' });
 
@@ -31,7 +32,8 @@ export const mount = defineRemote<CareerContentBundle>(async (el, ctx) => {
       if (type !== 'patent' || !view.content.patents.some((p) => p.id === id)) return;
       view.focused = id;
       flushSync();
-      const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reduce =
+        typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
       find(id)?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
     });
   }

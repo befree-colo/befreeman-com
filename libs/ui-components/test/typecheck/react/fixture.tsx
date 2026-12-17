@@ -14,7 +14,14 @@ export function Fixture() {
       <bf-chip interactive selected value="aws" onbf-toggle={onToggle}>
         AWS
       </bf-chip>
-      <bf-chip-picker label="Technology" count-noun="achievements" options={options} inline={['vue']} selected={[]} onbf-change={onPick} />
+      <bf-chip-picker
+        label="Technology"
+        count-noun="achievements"
+        options={options}
+        inline={['vue']}
+        selected={[]}
+        onbf-change={onPick}
+      />
       <bf-card variant="glow" highlighted>
         <span slot="heading">Card</span>
       </bf-card>

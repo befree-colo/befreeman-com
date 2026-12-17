@@ -23,7 +23,15 @@ import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { REMOTE_REGISTRY } from '@befreeman/mfe-contract/registry';
-import { fillSlotsText, fragmentEnvelope, isViewName, parseSlotsMeta, remoteAssetUrl, viewRoute, viewStyles } from '@befreeman/mfe-contract/render';
+import {
+  fillSlotsText,
+  fragmentEnvelope,
+  isViewName,
+  parseSlotsMeta,
+  remoteAssetUrl,
+  viewRoute,
+  viewStyles,
+} from '@befreeman/mfe-contract/render';
 import type { RenderEntry, ViewName } from '@befreeman/mfe-contract/render';
 import type { CareerContentBundle } from '@befreeman/content';
 import { handleAgent } from './agent-standin';
@@ -64,7 +72,10 @@ const TYPES: Record<string, string> = {
 
 const REMOTES = Object.fromEntries(
   Object.entries(REMOTE_REGISTRY).map(([name, r]) => [name, { ...r, dir: r.dist.replace(/^dist\//, '') }]),
-) as Record<keyof typeof REMOTE_REGISTRY, (typeof REMOTE_REGISTRY)[keyof typeof REMOTE_REGISTRY] & { dir: string }>;
+) as Record<
+  keyof typeof REMOTE_REGISTRY,
+  (typeof REMOTE_REGISTRY)[keyof typeof REMOTE_REGISTRY] & { dir: string }
+>;
 
 function localManifest() {
   const latest = JSON.parse(readFileSync(join(DIST, 'libs/content/content.latest.json'), 'utf8')) as {
@@ -74,9 +85,17 @@ function localManifest() {
   const remotes: Record<string, unknown> = {};
   for (const [name, r] of Object.entries(REMOTES)) {
     if (!existsSync(join(DIST, r.dir, 'remoteEntry.js'))) continue;
-    remotes[name] = { version: 'local', entry: `/remotes/${name}/local/remoteEntry.js`, type: r.type, scope: r.scope, framework: r.framework };
+    remotes[name] = {
+      version: 'local',
+      entry: `/remotes/${name}/local/remoteEntry.js`,
+      type: r.type,
+      scope: r.scope,
+      framework: r.framework,
+    };
   }
-  const overrides = process.env['BF_REMOTE_OVERRIDES'] ? (JSON.parse(process.env['BF_REMOTE_OVERRIDES']) as object) : {};
+  const overrides = process.env['BF_REMOTE_OVERRIDES']
+    ? (JSON.parse(process.env['BF_REMOTE_OVERRIDES']) as object)
+    : {};
   return {
     v: 1,
     shell: { version: 'local' },
@@ -89,7 +108,9 @@ function localManifest() {
 /** The live content bundle, as the agent's corpus is built from it. */
 async function liveContent(): Promise<CareerContentBundle> {
   const manifest = localManifest();
-  return JSON.parse(await readFile(join(DIST, 'libs/content', manifest.content.url.replace(/^\/content\//, '')), 'utf8')) as CareerContentBundle;
+  return JSON.parse(
+    await readFile(join(DIST, 'libs/content', manifest.content.url.replace(/^\/content\//, '')), 'utf8'),
+  ) as CareerContentBundle;
 }
 
 const entries = new Map<string, Promise<RenderEntry | null>>();
@@ -111,7 +132,13 @@ function renderEntry(name: string): Promise<RenderEntry | null> {
 }
 
 /** Render a fragment exactly as the release tool stores it; only the `local` build of the live content exists. */
-function renderFragment(name: string, version: string, contentVersion: string, view: ViewName, subPath = ''): Promise<string | null> {
+function renderFragment(
+  name: string,
+  version: string,
+  contentVersion: string,
+  view: ViewName,
+  subPath = '',
+): Promise<string | null> {
   const key = `${name}/${version}/${contentVersion}/${view}/${subPath}`;
   let out = fragments.get(key);
   if (!out) {
@@ -121,11 +148,20 @@ function renderFragment(name: string, version: string, contentVersion: string, v
       const entry = await renderEntry(name);
       const spec = entry?.views[view];
       if (!entry || !spec) return null;
-      const content = JSON.parse(await readFile(join(DIST, 'libs/content', manifest.content.url.replace(/^\/content\//, '')), 'utf8')) as unknown;
+      const content = JSON.parse(
+        await readFile(join(DIST, 'libs/content', manifest.content.url.replace(/^\/content\//, '')), 'utf8'),
+      ) as unknown;
       if (subPath && !entry.subPaths?.(content).includes(subPath)) return null;
       const page = name in REMOTES ? REMOTES[name as keyof typeof REMOTES].page : '/';
       const html = await entry.render(view, { content, route: viewRoute(page, view, subPath) });
-      return fragmentEnvelope({ name, version, view, js: spec.js, styles: viewStyles(entry, view).map((s) => remoteAssetUrl(name, version, s)), html });
+      return fragmentEnvelope({
+        name,
+        version,
+        view,
+        js: spec.js,
+        styles: viewStyles(entry, view).map((s) => remoteAssetUrl(name, version, s)),
+        html,
+      });
     })();
     fragments.set(key, out);
   }
@@ -141,11 +177,21 @@ async function fillPage(html: string, path: string): Promise<{ html: string; mis
   const missing: string[] = [];
   for (const { name, view, subPath } of slots) {
     const remote = manifest.remotes[name] as { version?: string } | undefined;
-    const fragment = remote?.version ? await renderFragment(name, remote.version, manifest.content.version, view, subPath) : null;
+    const fragment = remote?.version
+      ? await renderFragment(name, remote.version, manifest.content.version, view, subPath)
+      : null;
     if (fragment) found.set(`${name}/${view}`, fragment);
     else {
       missing.push(`${name}/${view}${subPath && `/${subPath}`}`);
-      const miss = { event: 'fragment-missing', remote: name, version: remote?.version ?? null, content: manifest.content.version, view, ...(subPath ? { subPath } : {}), path };
+      const miss = {
+        event: 'fragment-missing',
+        remote: name,
+        version: remote?.version ?? null,
+        content: manifest.content.version,
+        view,
+        ...(subPath ? { subPath } : {}),
+        path,
+      };
       console.error(JSON.stringify(miss));
     }
   }
@@ -201,7 +247,11 @@ export async function handle(req: IncomingMessage, res: ServerResponse): Promise
   const path = decodeURIComponent(url.pathname);
   try {
     if (path === '/mfe-manifest.json') {
-      res.writeHead(200, { 'content-type': TYPES['.json'] ?? 'application/json', 'cache-control': 'no-cache', 'content-security-policy': CSP });
+      res.writeHead(200, {
+        'content-type': TYPES['.json'] ?? 'application/json',
+        'cache-control': 'no-cache',
+        'content-security-policy': CSP,
+      });
       return void res.end(JSON.stringify(localManifest()));
     }
     if (await handleAgent(req, res, path, liveContent)) return;
@@ -220,12 +270,21 @@ export async function handle(req: IncomingMessage, res: ServerResponse): Promise
       res.writeHead(404).end('ui asset not found');
       return;
     }
-    m = /^\/fragments\/([a-z][a-z0-9-]*)\/([^/]+)\/([^/]+)\/(summary|page|panel)(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?\.html$/.exec(path);
+    m =
+      /^\/fragments\/([a-z][a-z0-9-]*)\/([^/]+)\/([^/]+)\/(summary|page|panel)(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?\.html$/.exec(
+        path,
+      );
     if (m) {
       const view = m[4];
-      const html = isViewName(view) ? await renderFragment(m[1] ?? '', m[2] ?? '', m[3] ?? '', view, m[5]) : null;
+      const html = isViewName(view)
+        ? await renderFragment(m[1] ?? '', m[2] ?? '', m[3] ?? '', view, m[5])
+        : null;
       if (!html) return void res.writeHead(404, { 'cache-control': 'no-store' }).end('fragment not found');
-      res.writeHead(200, { 'content-type': TYPES['.html'] ?? 'text/html', 'cache-control': cacheFor(m[2]), 'content-security-policy': CSP });
+      res.writeHead(200, {
+        'content-type': TYPES['.html'] ?? 'text/html',
+        'cache-control': cacheFor(m[2]),
+        'content-security-policy': CSP,
+      });
       return void res.end(html);
     }
     m = /^\/content\/(.+)$/.exec(path);

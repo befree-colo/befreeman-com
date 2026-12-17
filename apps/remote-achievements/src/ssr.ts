@@ -19,22 +19,31 @@ export const css: string = cssText;
 const HOST = 'befreeman.internal';
 const ROOT = 'bf-achievements-root';
 
-async function renderView(view: ViewName, { content, route }: RenderInput<CareerContentBundle>): Promise<string> {
+async function renderView(
+  view: ViewName,
+  { content, route }: RenderInput<CareerContentBundle>,
+): Promise<string> {
   if (view === 'panel') throw new Error('the achievements remote has no panel view');
   // Angular reports a template error and still returns the half-rendered page. Collect errors and fail instead,
   // so a release never stores broken markup.
   const errors: unknown[] = [];
   const providers = [
-    { provide: ErrorHandler, useValue: { handleError: (error: unknown) => void errors.push(error) } satisfies ErrorHandler },
+    {
+      provide: ErrorHandler,
+      useValue: { handleError: (error: unknown) => void errors.push(error) } satisfies ErrorHandler,
+    },
     provideZonelessChangeDetection(),
     provideServerRendering(),
     { provide: STORE, useValue: createServerStore(content, view, route) },
   ];
-  const page = await renderApplication((context) => bootstrapApplication(AppComponent, { providers }, context), {
-    document: `<!doctype html><html><head></head><body><${ROOT}></${ROOT}></body></html>`,
-    url: `https://${HOST}${route.path}`,
-    allowedHosts: [HOST],
-  });
+  const page = await renderApplication(
+    (context) => bootstrapApplication(AppComponent, { providers }, context),
+    {
+      document: `<!doctype html><html><head></head><body><${ROOT}></${ROOT}></body></html>`,
+      url: `https://${HOST}${route.path}`,
+      allowedHosts: [HOST],
+    },
+  );
   if (errors.length) throw errors[0];
   // Angular returns a whole document; the fragment needs only the app's root element.
   const start = page.indexOf(`<${ROOT}`);

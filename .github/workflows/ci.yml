@@ -44,6 +44,7 @@ jobs:
         with:
           fetch-depth: 0 # nx affected compares against the base branch
       - uses: ./.github/actions/setup # browser-mode unit tests use the image's Chromium
+      - run: pnpm format:check # every file, not only affected projects: formatting is repo-wide
       - run: pnpm nx affected -t lint typecheck test build --base="origin/${{ github.base_ref }}" --head=HEAD
 
   checks:
@@ -56,6 +57,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
       # All projects, not `affected`: a push can carry several commits.
+      - run: pnpm format:check
       - run: pnpm nx run-many -t lint typecheck test build
       - run: pnpm nx run e2e:e2e
       - run: pnpm nx run e2e:lighthouse

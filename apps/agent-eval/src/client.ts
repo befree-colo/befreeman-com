@@ -52,7 +52,11 @@ export class AgentClient {
     } catch {
       /* not JSON */
     }
-    return { status: res.status, code: body.error ?? `http-${res.status}`, ...(typeof body.retryAfter === 'number' ? { retryAfter: body.retryAfter } : {}) };
+    return {
+      status: res.status,
+      code: body.error ?? `http-${res.status}`,
+      ...(typeof body.retryAfter === 'number' ? { retryAfter: body.retryAfter } : {}),
+    };
   }
 
   /** The agent's state: `available`, `resting` (the day's budget is spent) or `off`. */
@@ -65,13 +69,18 @@ export class AgentClient {
   /** Start a session. Without an eval key this only works against the local stand-in, which takes any token. */
   async startSession(): Promise<void> {
     for (let waits = 0; ; waits++) {
-      const res = await this.post('session', { turnstileToken: 'agent-eval' }, this.options.evalKey ? { 'x-agent-eval-key': this.options.evalKey } : {});
+      const res = await this.post(
+        'session',
+        { turnstileToken: 'agent-eval' },
+        this.options.evalKey ? { 'x-agent-eval-key': this.options.evalKey } : {},
+      );
       if (res.ok) {
         this.token = ((await res.json()) as { token: string }).token;
         return;
       }
       const e = await AgentClient.error(res);
-      if (e.code !== 'rate-limited' || waits >= (this.options.maxWaits ?? 5)) throw new Error(`could not start a session: ${e.code}`);
+      if (e.code !== 'rate-limited' || waits >= (this.options.maxWaits ?? 5))
+        throw new Error(`could not start a session: ${e.code}`);
       await this.wait(e, 'session');
     }
   }
@@ -86,7 +95,7 @@ export class AgentClient {
   async ask(question: string, history: HistoryMessage[] = []): Promise<Transcript> {
     const messages = [...history, { role: 'user', content: question }];
     let renewed = false;
-    for (let waits = 0; ; ) {
+    for (let waits = 0; ;) {
       if (!this.token) await this.startSession();
       const res = await this.post('chat', { token: this.token, messages });
       if (res.ok) return readStream(res);
@@ -126,10 +135,15 @@ export async function readStream(res: Response): Promise<Transcript> {
       else if (event === 'citation') {
         const entity = data['entity'] as { type?: string; id?: string } | undefined;
         if (entity?.type && entity.id) citations.push(`${entity.type}:${entity.id}`);
-      } else if (event === 'error') return { text, citations, outcome: 'failed', error: `stream error: ${String(data['error'])}` };
+      } else if (event === 'error')
+        return { text, citations, outcome: 'failed', error: `stream error: ${String(data['error'])}` };
       else if (event === 'done') {
         const declined = data['outcome'] === 'declined';
-        return { text: typeof data['replaceText'] === 'string' ? data['replaceText'] : text, citations, outcome: declined ? 'declined' : 'answered' };
+        return {
+          text: typeof data['replaceText'] === 'string' ? data['replaceText'] : text,
+          citations,
+          outcome: declined ? 'declined' : 'answered',
+        };
       }
     }
     if (done) return { text, citations, outcome: 'failed', error: 'the stream ended without a done event' };

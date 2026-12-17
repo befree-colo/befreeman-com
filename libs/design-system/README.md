@@ -9,12 +9,12 @@ pnpm nx test design-system           # CSS snapshots, AA contrast, motion, shado
 
 ## Generated files
 
-| File | Loaded by | Contents |
-|---|---|---|
-| `css/theme.css` | every Tailwind build (through `tailwind.css`) | Tailwind v4 `@theme`: utilities map to **semantic variables** (`bg-surface`, `text-ink`, `bg-accent`, `ring-focus`, ...); the default palette is removed |
-| `css/base.css` | every Tailwind build (through `tailwind.css`) | element defaults for `:host` and `html`, focus ring, reduced-motion overrides |
-| `css/modes.css` | page level only (through `document.css`) | `--bf-*` color values for `:root[data-theme='light'\|'dark']`, a system-preference fallback, duration variables |
-| `css/document.css` | **the shell, once, at page level** | self-hosted fonts, `modes.css`, and the `@property` registrations Tailwind utilities need |
+| File               | Loaded by                                     | Contents                                                                                                                                                 |
+| ------------------ | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `css/theme.css`    | every Tailwind build (through `tailwind.css`) | Tailwind v4 `@theme`: utilities map to **semantic variables** (`bg-surface`, `text-ink`, `bg-accent`, `ring-focus`, ...); the default palette is removed |
+| `css/base.css`     | every Tailwind build (through `tailwind.css`) | element defaults for `:host` and `html`, focus ring, reduced-motion overrides                                                                            |
+| `css/modes.css`    | page level only (through `document.css`)      | `--bf-*` color values for `:root[data-theme='light'\|'dark']`, a system-preference fallback, duration variables                                          |
+| `css/document.css` | **the shell, once, at page level**            | self-hosted fonts, `modes.css`, and the `@property` registrations Tailwind utilities need                                                                |
 
 ## Using Tailwind in a project
 
@@ -51,6 +51,7 @@ Remotes and components render inside shadow roots for isolation. Three rules mak
 ## Modes
 
 The shell owns the mode:
+
 1. An inline script sets `data-theme` before first paint, from the stored choice or the system preference.
 2. `<bf-theme-toggle>` reports changes.
 3. The shell persists the choice and publishes `theme:changed`.

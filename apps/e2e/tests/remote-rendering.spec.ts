@@ -3,18 +3,35 @@ import type { ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { patentNumber } from '@befreeman/content';
 import { formatYearMonth } from '@befreeman/page-templates';
-import { expect, layoutShift, loadBundle, test, trackLayoutShift, waitForMounted, waitForRemotes, waitForShell } from './fixtures';
+import {
+  expect,
+  layoutShift,
+  loadBundle,
+  test,
+  trackLayoutShift,
+  waitForMounted,
+  waitForRemotes,
+  waitForShell,
+} from './fixtures';
 
 const bundle = loadBundle();
 const newest = bundle.patents.slice(0, 3);
 const external = !!process.env['E2E_BASE_URL'];
 const newestRoles = bundle.roles.slice(0, 3);
-const dates = (r: { start: string; end: string | null }) => `${formatYearMonth(r.start)} – ${formatYearMonth(r.end)}`;
+const dates = (r: { start: string; end: string | null }) =>
+  `${formatYearMonth(r.start)} – ${formatYearMonth(r.end)}`;
 
 /** Each category's top six skills by achievement count, ties in list order: the skills preview's ranking. */
 const topSkills = bundle.skillCategories.map((c) => {
   const count = (id: string) => bundle.achievements.filter((a) => a.skills.includes(id)).length;
-  return { category: c, ids: c.skills.map((id, i) => ({ id, i, n: count(id) })).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 6).map((x) => x.id) };
+  return {
+    category: c,
+    ids: c.skills
+      .map((id, i) => ({ id, i, n: count(id) }))
+      .sort((a, b) => b.n - a.n || a.i - b.i)
+      .slice(0, 6)
+      .map((x) => x.id),
+  };
 });
 const skill = (id: string) => bundle.skills.find((s) => s.id === id)!;
 
@@ -52,10 +69,16 @@ test.describe('remote-rendered patents without JavaScript', () => {
     await expect(preview.getByRole('heading', { level: 2, name: 'Patents' })).toBeVisible();
     await expect(preview).toContainText(`${bundle.patents.length} issued U.S. patents`);
     for (const p of newest) {
-      await expect(preview.getByRole('link', { name: p.title, exact: true })).toHaveAttribute('href', `/patents#${p.id}`);
+      await expect(preview.getByRole('link', { name: p.title, exact: true })).toHaveAttribute(
+        'href',
+        `/patents#${p.id}`,
+      );
       await expect(preview).toContainText(patentNumber(p.number));
     }
-    await expect(preview.getByRole('link', { name: 'See all patents →' })).toHaveAttribute('href', '/patents');
+    await expect(preview.getByRole('link', { name: 'See all patents →' })).toHaveAttribute(
+      'href',
+      '/patents',
+    );
   });
 });
 
@@ -63,7 +86,8 @@ test.describe('remote-rendered patents with JavaScript', () => {
   test('the home page loads none of the patents remote’s scripts', async ({ page, consoleErrors }) => {
     const patentsScripts: string[] = [];
     page.on('request', (r) => {
-      if (r.url().includes('/remotes/patents/') && r.resourceType() === 'script') patentsScripts.push(r.url());
+      if (r.url().includes('/remotes/patents/') && r.resourceType() === 'script')
+        patentsScripts.push(r.url());
     });
     await page.goto('/');
     await waitForShell(page);
@@ -75,7 +99,11 @@ test.describe('remote-rendered patents with JavaScript', () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test('/patents takes over with the same facts the server rendered', async ({ page, request, consoleErrors }) => {
+  test('/patents takes over with the same facts the server rendered', async ({
+    page,
+    request,
+    consoleErrors,
+  }) => {
     const html = await (await request.get('/patents')).text();
     for (const p of bundle.patents) expect(html).toContain(`id="${p.id}"`);
     await page.goto('/patents');
@@ -85,22 +113,31 @@ test.describe('remote-rendered patents with JavaScript', () => {
     const host = slot.locator('.bf-remote-host');
     await expect(host).toHaveCount(1);
     expect(await host.evaluate((el) => !!el.shadowRoot?.querySelector('[data-ssr]'))).toBe(false);
-    const ids = await host.locator('[data-entity-id]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset['entityId']));
+    const ids = await host
+      .locator('[data-entity-id]')
+      .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset['entityId']));
     expect(ids).toEqual(bundle.patents.map((p) => p.id));
     expect(consoleErrors).toEqual([]);
   });
 
-  test('navigating /patents → / shows the server-rendered preview without mounting patents', async ({ page, consoleErrors }) => {
+  test('navigating /patents → / shows the server-rendered preview without mounting patents', async ({
+    page,
+    consoleErrors,
+  }) => {
     await page.goto('/patents');
     await waitForShell(page);
-    await expect(page.locator('[data-slot="patents"]')).toHaveAttribute('data-remote-state', 'mounted', { timeout: 15_000 });
+    await expect(page.locator('[data-slot="patents"]')).toHaveAttribute('data-remote-state', 'mounted', {
+      timeout: 15_000,
+    });
     const before = await page.evaluate(() => performance.getEntriesByType('navigation').length);
     await page.getByRole('navigation', { name: 'Primary' }).locator('a[href="/"]').first().click(); // the brand link
     await expect(page).toHaveURL('/');
     const slot = page.locator('[data-slot="patents"][data-view="summary"]');
     await slot.scrollIntoViewIfNeeded();
     await expect(slot).toHaveAttribute('data-remote-state', 'summary');
-    expect(await slot.locator('.bf-remote-host').evaluate((el) => !!el.shadowRoot?.querySelector('[data-ssr]'))).toBe(true);
+    expect(
+      await slot.locator('.bf-remote-host').evaluate((el) => !!el.shadowRoot?.querySelector('[data-ssr]')),
+    ).toBe(true);
     await expect(slot.getByRole('heading', { level: 2, name: 'Patents' })).toBeVisible();
     expect(await page.evaluate(() => performance.getEntriesByType('navigation').length)).toBe(before);
     expect(consoleErrors).toEqual([]);
@@ -116,17 +153,26 @@ test.describe('remote-rendered timeline and skills without JavaScript', () => {
     await expect(timeline.getByRole('heading', { level: 2, name: 'Timeline' })).toBeVisible();
     await expect(timeline.locator('[data-entity-id]')).toHaveCount(3);
     for (const r of newestRoles) {
-      await expect(timeline.getByRole('link', { name: r.title, exact: true })).toHaveAttribute('href', `/timeline#${r.id}`);
+      await expect(timeline.getByRole('link', { name: r.title, exact: true })).toHaveAttribute(
+        'href',
+        `/timeline#${r.id}`,
+      );
       await expect(timeline.locator(`[data-entity-id="${r.id}"]`)).toContainText(dates(r));
     }
-    await expect(timeline.getByRole('link', { name: 'See full timeline →' })).toHaveAttribute('href', '/timeline');
+    await expect(timeline.getByRole('link', { name: 'See full timeline →' })).toHaveAttribute(
+      'href',
+      '/timeline',
+    );
 
     const skills = page.locator('[data-slot="skills"][data-view="summary"]');
     await expect(skills.getByRole('heading', { level: 2, name: 'Skills' })).toBeVisible();
     for (const { category, ids } of topSkills) {
       const shown = skills.locator(`[data-category="${category.id}"] [data-entity-id]`);
       expect(await shown.evaluateAll((els) => els.map((e) => e.getAttribute('data-entity-id')))).toEqual(ids);
-      for (const id of ids) await expect(skills.locator(`[data-entity-id="${id}"]`)).toContainText(`${skill(id).name}${skill(id).proficiency}/5`);
+      for (const id of ids)
+        await expect(skills.locator(`[data-entity-id="${id}"]`)).toContainText(
+          `${skill(id).name}${skill(id).proficiency}/5`,
+        );
     }
     await expect(skills.getByRole('link', { name: 'Explore skills →' })).toHaveAttribute('href', '/skills');
   });
@@ -145,15 +191,20 @@ test.describe('remote-rendered timeline and skills without JavaScript', () => {
     await page.goto('/skills');
     const slot = page.locator('[data-slot="skills"][data-view="page"]');
     await expect(slot.getByRole('heading', { level: 1, name: 'Skills' })).toBeVisible();
-    for (const s of bundle.skills) await expect(slot.locator(`button[data-skill="${s.id}"]`)).toContainText(`${s.name}${s.proficiency}/5`);
+    for (const s of bundle.skills)
+      await expect(slot.locator(`button[data-skill="${s.id}"]`)).toContainText(`${s.name}${s.proficiency}/5`);
   });
 });
 
 test.describe('remote-rendered timeline and skills with JavaScript', () => {
-  test('the home page loads none of the timeline or skills remotes’ scripts', async ({ page, consoleErrors }) => {
+  test('the home page loads none of the timeline or skills remotes’ scripts', async ({
+    page,
+    consoleErrors,
+  }) => {
     const scripts: string[] = [];
     page.on('request', (r) => {
-      if (/\/remotes\/(timeline|skills)\//.test(r.url()) && r.resourceType() === 'script') scripts.push(r.url());
+      if (/\/remotes\/(timeline|skills)\//.test(r.url()) && r.resourceType() === 'script')
+        scripts.push(r.url());
     });
     await page.goto('/');
     await waitForShell(page);
@@ -167,7 +218,11 @@ test.describe('remote-rendered timeline and skills with JavaScript', () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test('/timeline takes over with the same roles the server rendered', async ({ page, request, consoleErrors }) => {
+  test('/timeline takes over with the same roles the server rendered', async ({
+    page,
+    request,
+    consoleErrors,
+  }) => {
     const html = await (await request.get('/timeline')).text();
     for (const r of bundle.roles) expect(html).toContain(`data-entity-id="${r.id}"`);
     await page.goto('/timeline');
@@ -176,11 +231,17 @@ test.describe('remote-rendered timeline and skills with JavaScript', () => {
     const host = page.locator('[data-slot="timeline"] .bf-remote-host');
     await expect(host).toHaveCount(1);
     expect(await host.evaluate((el) => !!el.shadowRoot?.querySelector('[data-ssr]'))).toBe(false);
-    expect(await liveIds(page, 'timeline', 'li[data-entity-id]', 'data-entity-id')).toEqual(bundle.roles.map((r) => r.id));
+    expect(await liveIds(page, 'timeline', 'li[data-entity-id]', 'data-entity-id')).toEqual(
+      bundle.roles.map((r) => r.id),
+    );
     expect(consoleErrors).toEqual([]);
   });
 
-  test('/skills takes over with the same skills the server rendered', async ({ page, request, consoleErrors }) => {
+  test('/skills takes over with the same skills the server rendered', async ({
+    page,
+    request,
+    consoleErrors,
+  }) => {
     const html = await (await request.get('/skills')).text();
     for (const s of bundle.skills) expect(html).toContain(`data-skill="${s.id}"`);
     await page.goto('/skills');
@@ -189,31 +250,44 @@ test.describe('remote-rendered timeline and skills with JavaScript', () => {
     const host = page.locator('[data-slot="skills"] .bf-remote-host');
     await expect(host).toHaveCount(1);
     expect(await host.evaluate((el) => !!el.shadowRoot?.querySelector('[data-ssr]'))).toBe(false);
-    expect(await liveIds(page, 'skills', 'button[data-skill]', 'data-skill')).toEqual(bundle.skillCategories.flatMap((c) => c.skills));
+    expect(await liveIds(page, 'skills', 'button[data-skill]', 'data-skill')).toEqual(
+      bundle.skillCategories.flatMap((c) => c.skills),
+    );
     expect(consoleErrors).toEqual([]);
   });
 
-  test('navigating /timeline → / shows the server-rendered previews without mounting timeline or skills', async ({ page, consoleErrors }) => {
+  test('navigating /timeline → / shows the server-rendered previews without mounting timeline or skills', async ({
+    page,
+    consoleErrors,
+  }) => {
     await page.goto('/timeline');
     await waitForShell(page);
     await waitForMounted(page, 'timeline');
     const before = await page.evaluate(() => performance.getEntriesByType('navigation').length);
     await page.getByRole('navigation', { name: 'Primary' }).locator('a[href="/"]').first().click(); // the brand link
     await expect(page).toHaveURL('/');
-    for (const [name, heading] of [['timeline', 'Timeline'], ['skills', 'Skills']] as const) {
+    for (const [name, heading] of [
+      ['timeline', 'Timeline'],
+      ['skills', 'Skills'],
+    ] as const) {
       const slot = page.locator(`[data-slot="${name}"][data-view="summary"]`);
       await slot.scrollIntoViewIfNeeded();
       await expect(slot).toHaveAttribute('data-remote-state', 'summary');
-      expect(await slot.locator('.bf-remote-host').evaluate((el) => !!el.shadowRoot?.querySelector('[data-ssr]'))).toBe(true);
+      expect(
+        await slot.locator('.bf-remote-host').evaluate((el) => !!el.shadowRoot?.querySelector('[data-ssr]')),
+      ).toBe(true);
       await expect(slot.getByRole('heading', { level: 2, name: heading })).toBeVisible();
     }
     expect(await page.evaluate(() => performance.getEntriesByType('navigation').length)).toBe(before);
     expect(consoleErrors).toEqual([]);
   });
 
-  test('a server-rendered card is the same height before and after the shared elements are defined', async ({ browser }) => {
+  test('a server-rendered card is the same height before and after the shared elements are defined', async ({
+    browser,
+  }) => {
     const role = bundle.roles[0]!;
-    const card = (page: import('@playwright/test').Page) => page.locator(`[data-slot="timeline"] li[data-entity-id="${role.id}"] bf-card`);
+    const card = (page: import('@playwright/test').Page) =>
+      page.locator(`[data-slot="timeline"] li[data-entity-id="${role.id}"] bf-card`);
     // Without ui.js, bf-card stays undefined and the remote's placeholder rule styles it.
     const plain = await browser.newPage();
     await plain.route('**/ui/**', (r) => r.abort());
@@ -247,16 +321,24 @@ test.describe('remote-rendered achievements without JavaScript', () => {
       await expect(card.getByRole('heading', { level: 3, name: a.title, exact: true })).toBeVisible();
       await expect(card).toContainText(a.summary);
     }
-    await expect(summary.getByRole('link', { name: 'See all achievements →' })).toHaveAttribute('href', '/achievements');
+    await expect(summary.getByRole('link', { name: 'See all achievements →' })).toHaveAttribute(
+      'href',
+      '/achievements',
+    );
   });
 
-  test('/achievements lists and links every achievement, with no filters that can’t work', async ({ page }) => {
+  test('/achievements lists and links every achievement, with no filters that can’t work', async ({
+    page,
+  }) => {
     await page.goto('/achievements');
     const slot = page.locator('[data-slot="achievements"][data-view="page"]');
     await expect(slot.getByRole('heading', { level: 1, name: 'Achievements' })).toBeVisible();
     await expect(slot.locator('li[data-entity-id]')).toHaveCount(bundle.achievements.length);
     for (const a of bundle.achievements) {
-      await expect(slot.getByRole('link', { name: a.title, exact: true })).toHaveAttribute('href', `/achievements/${a.id}`);
+      await expect(slot.getByRole('link', { name: a.title, exact: true })).toHaveAttribute(
+        'href',
+        `/achievements/${a.id}`,
+      );
     }
     await expect(slot.getByRole('group', { name: 'Filter achievements' })).toHaveCount(0);
     for (const held of await slot.getByTestId('filter-placeholder').all()) await expect(held).toBeHidden();
@@ -278,7 +360,10 @@ test.describe('remote-rendered achievements without JavaScript', () => {
       if (route.request().resourceType() !== 'document') return route.continue();
       const res = await route.fetch();
       // Drop the timeline's fragment from the response, as the Worker leaves it when storage has none.
-      const html = (await res.text()).replace(/(<div[^>]*data-slot="timeline"[^>]*>)[\s\S]*?<\/template>\s*<\/div>/, '$1');
+      const html = (await res.text()).replace(
+        /(<div[^>]*data-slot="timeline"[^>]*>)[\s\S]*?<\/template>\s*<\/div>/,
+        '$1',
+      );
       await route.fulfill({ response: res, body: html });
     });
     await page.goto('/');
@@ -311,7 +396,9 @@ test.describe('the home page is composed of published summaries', () => {
   });
 
   for (const width of [1280, 390]) {
-    test(`a slow summary shows its placeholder while the others appear, without moving the page (${width}px)`, async ({ page }) => {
+    test(`a slow summary shows its placeholder while the others appear, without moving the page (${width}px)`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width, height: 900 });
       await trackLayoutShift(page);
       let answer = () => {};
@@ -347,7 +434,9 @@ test.describe('the home page is composed of published summaries', () => {
     });
   }
 
-  test('a failed summary shows an error in its section only, and “Try again” brings it back', async ({ page }) => {
+  test('a failed summary shows an error in its section only, and “Try again” brings it back', async ({
+    page,
+  }) => {
     const blocked = '**/fragments/achievements/**/summary.html';
     await page.route(blocked, (route) => route.abort());
     await page.goto('/skills');
@@ -383,16 +472,25 @@ test.describe('the home page is composed of published summaries', () => {
     await page.goto('/skills');
     await waitForShell(page);
     await goHome(page);
-    await page.locator('[data-slot="achievements"]').getByRole('link', { name: 'Open the Achievements page' }).click();
+    await page
+      .locator('[data-slot="achievements"]')
+      .getByRole('link', { name: 'Open the Achievements page' })
+      .click();
     await expect(page).toHaveURL('/achievements');
     await waitForMounted(page, 'achievements');
-    await expect(page.locator('[data-slot="achievements"] li[data-entity-id]')).toHaveCount(bundle.achievements.length);
+    await expect(page.locator('[data-slot="achievements"] li[data-entity-id]')).toHaveCount(
+      bundle.achievements.length,
+    );
   });
 });
 
 test.describe('remote-rendered achievements with JavaScript', () => {
   for (const width of [1280, 390]) {
-    test(`the list and a detail page take over with the same facts and no visible jump (${width}px)`, async ({ page, request, consoleErrors }) => {
+    test(`the list and a detail page take over with the same facts and no visible jump (${width}px)`, async ({
+      page,
+      request,
+      consoleErrors,
+    }) => {
       await page.setViewportSize({ width, height: 900 });
       await trackLayoutShift(page);
       const html = await (await request.get('/achievements')).text();
@@ -407,9 +505,12 @@ test.describe('remote-rendered achievements with JavaScript', () => {
         await page.waitForTimeout(800); // let late shifts settle
         expect(await layoutShift(page), path).toBeLessThanOrEqual(0.1);
         if (path === '/achievements') {
-          expect(await liveIds(page, 'achievements', 'li[data-entity-id]', 'data-entity-id')).toEqual(bundle.achievements.map((a) => a.id));
+          expect(await liveIds(page, 'achievements', 'li[data-entity-id]', 'data-entity-id')).toEqual(
+            bundle.achievements.map((a) => a.id),
+          );
         } else {
-          for (const fact of [detailed.summary, ...detailed.impact]) await expect(host.getByText(fact, { exact: true })).toBeVisible();
+          for (const fact of [detailed.summary, ...detailed.impact])
+            await expect(host.getByText(fact, { exact: true })).toBeVisible();
         }
       }
       expect(consoleErrors).toEqual([]);
@@ -426,7 +527,10 @@ test.describe('remote-rendered achievements with JavaScript', () => {
     await waitForShell(page);
     await waitForMounted(page, 'achievements');
     const slot = page.locator('[data-slot="achievements"]');
-    await slot.locator(`li[data-entity-id="${detailed.id}"]`).getByRole('link', { name: detailed.title }).click();
+    await slot
+      .locator(`li[data-entity-id="${detailed.id}"]`)
+      .getByRole('link', { name: detailed.title })
+      .click();
     await expect(page).toHaveURL(`/achievements/${detailed.id}`);
     await waitForMounted(page, 'achievements');
     await expect(slot.getByRole('heading', { level: 1, name: detailed.title })).toBeVisible();
@@ -448,16 +552,26 @@ test.describe('remote-rendered achievements with JavaScript', () => {
     await waitForMounted(page, 'achievements');
     await page.evaluate(() => {
       const t = (window as unknown as { __befreemanBus__: { target: EventTarget } }).__befreemanBus__.target;
-      t.dispatchEvent(new CustomEvent('bf:nav:request', { detail: { v: 1, name: 'nav:request', payload: { path: '/achievements/no-such-thing' } } }));
+      t.dispatchEvent(
+        new CustomEvent('bf:nav:request', {
+          detail: { v: 1, name: 'nav:request', payload: { path: '/achievements/no-such-thing' } },
+        }),
+      );
     });
     await expect(page).toHaveURL('/achievements/no-such-thing');
     await waitForMounted(page, 'achievements');
-    await expect(page.locator('[data-slot="achievements"]').getByRole('heading', { level: 1, name: 'Achievement not found' })).toBeVisible();
+    await expect(
+      page
+        .locator('[data-slot="achievements"]')
+        .getByRole('heading', { level: 1, name: 'Achievement not found' }),
+    ).toBeVisible();
     expect(failures).toEqual([]);
   });
 
   for (const width of [1280, 390]) {
-    test(`cards and chips keep their size when the shared elements are defined (${width}px)`, async ({ browser }) => {
+    test(`cards and chips keep their size when the shared elements are defined (${width}px)`, async ({
+      browser,
+    }) => {
       const id = detailed.id;
       const measure = async (path: string, selector: string, ui: boolean) => {
         const page = await browser.newPage({ viewport: { width, height: 900 } });
@@ -501,10 +615,34 @@ test.describe('a missing fragment', () => {
 
   test.beforeAll(async () => {
     const overrides = {
-      achievements: { version: 'nofrag', entry: '/remotes/achievements/nofrag/remoteEntry.js', type: 'module', scope: 'bf_achievements', framework: 'angular' },
-      patents: { version: 'nofrag', entry: '/remotes/patents/nofrag/remoteEntry.js', type: 'module', scope: 'bf_patents', framework: 'svelte' },
-      timeline: { version: 'nofrag', entry: '/remotes/timeline/nofrag/remoteEntry.js', type: 'module', scope: 'bf_timeline', framework: 'vue' },
-      skills: { version: 'nofrag', entry: '/remotes/skills/nofrag/remoteEntry.js', type: 'script', scope: 'bf_skills', framework: 'react' },
+      achievements: {
+        version: 'nofrag',
+        entry: '/remotes/achievements/nofrag/remoteEntry.js',
+        type: 'module',
+        scope: 'bf_achievements',
+        framework: 'angular',
+      },
+      patents: {
+        version: 'nofrag',
+        entry: '/remotes/patents/nofrag/remoteEntry.js',
+        type: 'module',
+        scope: 'bf_patents',
+        framework: 'svelte',
+      },
+      timeline: {
+        version: 'nofrag',
+        entry: '/remotes/timeline/nofrag/remoteEntry.js',
+        type: 'module',
+        scope: 'bf_timeline',
+        framework: 'vue',
+      },
+      skills: {
+        version: 'nofrag',
+        entry: '/remotes/skills/nofrag/remoteEntry.js',
+        type: 'script',
+        scope: 'bf_skills',
+        framework: 'react',
+      },
     };
     server = spawn('pnpm', ['exec', 'tsx', 'src/compose-server.ts'], {
       cwd: fileURLToPath(new URL('..', import.meta.url)),
@@ -553,19 +691,28 @@ test.describe('a missing fragment', () => {
     expect(res?.headers()['x-bf-fragment-missing']).toBe(`achievements/page/${detailed.id}`);
     await waitForShell(page);
     await waitForMounted(page, 'achievements');
-    await expect(page.locator('[data-slot="achievements"]').getByRole('heading', { level: 1, name: detailed.title })).toBeVisible();
+    await expect(
+      page.locator('[data-slot="achievements"]').getByRole('heading', { level: 1, name: detailed.title }),
+    ).toBeVisible();
   });
 
-  test('a home page missing its summaries shows an error in each section and loads no remote', async ({ page }) => {
+  test('a home page missing its summaries shows an error in each section and loads no remote', async ({
+    page,
+  }) => {
     const scripts = remoteScripts(page);
     const res = await page.goto(`http://localhost:${PORT}/`);
-    expect(res?.headers()['x-bf-fragment-missing']).toBe('achievements/summary,timeline/summary,skills/summary,patents/summary');
+    expect(res?.headers()['x-bf-fragment-missing']).toBe(
+      'achievements/summary,timeline/summary,skills/summary,patents/summary',
+    );
     await waitForShell(page);
     for (const name of ['Achievements', 'Timeline', 'Skills', 'Patents']) {
       const slot = page.locator(`[data-slot="${name.toLowerCase()}"]`);
       await expect(slot).toHaveAttribute('data-remote-state', 'failed');
       await expect(slot.getByRole('button', { name: `Try again to load ${name}` })).toBeVisible();
-      await expect(slot.getByRole('link', { name: `Open the ${name} page` })).toHaveAttribute('href', `/${name.toLowerCase()}`);
+      await expect(slot.getByRole('link', { name: `Open the ${name} page` })).toHaveAttribute(
+        'href',
+        `/${name.toLowerCase()}`,
+      );
     }
     await page.waitForTimeout(500);
     expect(scripts).toEqual([]);

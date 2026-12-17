@@ -15,7 +15,10 @@ export async function content(): Promise<CareerContentBundle> {
   return cached;
 }
 
-export async function mountAt(path = '/timeline', opts: { view?: ViewName; activated?: boolean } = {}): Promise<MountedRemote<CareerContentBundle>> {
+export async function mountAt(
+  path = '/timeline',
+  opts: { view?: ViewName; activated?: boolean } = {},
+): Promise<MountedRemote<CareerContentBundle>> {
   const c = await content();
   let m!: MountedRemote<CareerContentBundle>;
   await act(async () => {
@@ -49,7 +52,12 @@ export interface FakeApi {
 
 /** Stub `fetch` for the agent API, and Turnstile, which passes at once. */
 export function fakeApi(): FakeApi {
-  const api: FakeApi = { status: { state: 'available', turnstileSiteKey: 'site-key' }, chats: [], requests: [], sessions: 0 };
+  const api: FakeApi = {
+    status: { state: 'available', turnstileSiteKey: 'site-key' },
+    chats: [],
+    requests: [],
+    sessions: 0,
+  };
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -59,11 +67,20 @@ export function fakeApi(): FakeApi {
       if (path === '/api/agent/status') return Response.json(api.status);
       if (path === '/api/agent/session') {
         api.sessions++;
-        return Response.json({ token: `token-${api.sessions}`, expiresAt: new Date(Date.now() + 7_200_000).toISOString() });
+        return Response.json({
+          token: `token-${api.sessions}`,
+          expiresAt: new Date(Date.now() + 7_200_000).toISOString(),
+        });
       }
       if (path === '/api/agent/chat') {
-        const next = api.chats.shift() ?? { sse: sseBody([['delta', { text: 'ok' }], ['done', { outcome: 'answered' }]]) };
-        if ('sse' in next) return new Response(next.sse, { headers: { 'content-type': 'text/event-stream' } });
+        const next = api.chats.shift() ?? {
+          sse: sseBody([
+            ['delta', { text: 'ok' }],
+            ['done', { outcome: 'answered' }],
+          ]),
+        };
+        if ('sse' in next)
+          return new Response(next.sse, { headers: { 'content-type': 'text/event-stream' } });
         return Response.json(next.error, { status: next.status });
       }
       return new Response('not found', { status: 404 });

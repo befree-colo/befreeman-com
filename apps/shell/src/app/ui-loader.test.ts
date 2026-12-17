@@ -6,7 +6,8 @@ describe('loadUi', () => {
     let defined = false;
     const importer = vi.fn(async () => {
       await new Promise((r) => setTimeout(r, 20));
-      for (const t of UI_TAGS) if (!customElements.get(t)) customElements.define(t, class extends HTMLElement {});
+      for (const t of UI_TAGS)
+        if (!customElements.get(t)) customElements.define(t, class extends HTMLElement {});
       defined = true;
     });
     await loadUi('/ui/1/ui.js', 1000, importer);

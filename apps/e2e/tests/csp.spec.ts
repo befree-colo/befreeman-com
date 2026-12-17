@@ -31,10 +31,7 @@ test.describe('content security policy', () => {
     }
   });
 
-  test('the composed site runs every remote without a single violation', async ({
-    page,
-    consoleErrors,
-  }) => {
+  test('the composed site runs every remote without a single violation', async ({ page, consoleErrors }) => {
     await page.addInitScript(recordViolations);
     for (const path of ['/', '/patents']) {
       await page.goto(path);

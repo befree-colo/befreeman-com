@@ -52,38 +52,68 @@ describe('routes', () => {
   });
 
   it('lists the remote-rendered slots of a route', () => {
-    expect(fragmentSlots(matchRoute('/'))).toEqual(['achievements:summary', 'timeline:summary', 'skills:summary', 'patents:summary', 'agent:panel']);
+    expect(fragmentSlots(matchRoute('/'))).toEqual([
+      'achievements:summary',
+      'timeline:summary',
+      'skills:summary',
+      'patents:summary',
+      'agent:panel',
+    ]);
     expect(fragmentSlots(matchRoute('/patents'))).toEqual(['patents:page', 'agent:panel']);
     expect(fragmentSlots(matchRoute('/timeline'))).toEqual(['timeline:page', 'agent:panel']);
     expect(fragmentSlots(matchRoute('/skills'))).toEqual(['skills:page', 'agent:panel']);
     expect(fragmentSlots(matchRoute('/achievements'))).toEqual(['achievements:page', 'agent:panel']);
-    expect(fragmentSlots(matchRoute('/achievements/cloud-move'))).toEqual(['achievements:page/cloud-move', 'agent:panel']);
+    expect(fragmentSlots(matchRoute('/achievements/cloud-move'))).toEqual([
+      'achievements:page/cloud-move',
+      'agent:panel',
+    ]);
     // An id that can't name a fragment is never declared as one.
-    expect(fragmentSlots(matchRoute('/achievements/Not_An_Id'))).toEqual(['achievements:page', 'agent:panel']);
+    expect(fragmentSlots(matchRoute('/achievements/Not_An_Id'))).toEqual([
+      'achievements:page',
+      'agent:panel',
+    ]);
     expect(fragmentSlots(matchRoute('/ask'))).toEqual(['agent:page', 'agent:panel']);
     expect(fragmentSlots(matchRoute('/nope'))).toEqual(['agent:panel']);
   });
 
-  it.each(['/', '/achievements/cloud-move', '/skills', '/ask', '/nope'])('%s has exactly one agent panel slot, outside <main>', (path) => {
-    const route = matchRoute(path);
-    expect(fragmentSlots(route).filter((s) => s === 'agent:panel')).toHaveLength(1);
-    expect(routeView(route, bundle).__html).not.toContain('data-view="panel"');
-    expect(panelSlot().__html).toBe('<div class="bf-slot" data-slot="agent" data-view="panel"></div>');
-    expect(panelSlot({ hidden: true }).__html).toBe('<div class="bf-slot" data-slot="agent" data-view="panel" hidden></div>');
-  });
+  it.each(['/', '/achievements/cloud-move', '/skills', '/ask', '/nope'])(
+    '%s has exactly one agent panel slot, outside <main>',
+    (path) => {
+      const route = matchRoute(path);
+      expect(fragmentSlots(route).filter((s) => s === 'agent:panel')).toHaveLength(1);
+      expect(routeView(route, bundle).__html).not.toContain('data-view="panel"');
+      expect(panelSlot().__html).toBe('<div class="bf-slot" data-slot="agent" data-view="panel"></div>');
+      expect(panelSlot({ hidden: true }).__html).toBe(
+        '<div class="bf-slot" data-slot="agent" data-view="panel" hidden></div>',
+      );
+    },
+  );
 
   it('normalizes paths and lists pre-render paths', () => {
     expect(normalizePath('/skills/')).toBe('/skills');
     expect(normalizePath('')).toBe('/');
-    expect(prerenderPaths(['a', 'b'])).toEqual(['/', '/achievements', '/achievements/a', '/achievements/b', '/timeline', '/skills', '/patents', '/ask']);
+    expect(prerenderPaths(['a', 'b'])).toEqual([
+      '/',
+      '/achievements',
+      '/achievements/a',
+      '/achievements/b',
+      '/timeline',
+      '/skills',
+      '/patents',
+      '/ask',
+    ]);
   });
 });
 
 describe('html helpers', () => {
   it('escapes interpolations unless raw', () => {
-    expect(html`<p>${'<script>"x"</script>'}</p>`.__html).toBe('<p>&lt;script&gt;&quot;x&quot;&lt;/script&gt;</p>');
+    expect(html`<p>${'<script>"x"</script>'}</p>`.__html).toBe(
+      '<p>&lt;script&gt;&quot;x&quot;&lt;/script&gt;</p>',
+    );
     expect(html`<p>${raw('<b>ok</b>')}</p>`.__html).toBe('<p><b>ok</b></p>');
-    expect(html`<ul>${['a', 'b'].map((x) => html`<li>${x}</li>`)}</ul>`.__html).toBe('<ul><li>a</li><li>b</li></ul>');
+    expect(html`<ul>${['a', 'b'].map((x) => html`<li>${x}</li>`)}</ul>`.__html).toBe(
+      '<ul><li>a</li><li>b</li></ul>',
+    );
     expect(esc("it's")).toBe('it&#39;s');
   });
   it('formats full dates', () => {
@@ -110,7 +140,11 @@ describe('views', () => {
     ]);
     // Each preview is an empty summary slot inside its own section, with no shell heading or copy.
     for (const name of ['achievements', 'timeline', 'skills', 'patents']) {
-      expect(out).toMatch(new RegExp(`<section id="${name}" class="py-10"><div class="bf-slot relative [^"]*min-h-[^"]+" data-slot="${name}" data-view="summary"></div></section>`));
+      expect(out).toMatch(
+        new RegExp(
+          `<section id="${name}" class="py-10"><div class="bf-slot relative [^"]*min-h-[^"]+" data-slot="${name}" data-view="summary"></div></section>`,
+        ),
+      );
       expect(out).not.toContain(`${name}-heading`);
     }
     for (const a of bundle.achievements) expect(out).not.toContain(esc(a.title));
@@ -127,7 +161,9 @@ describe('views', () => {
       '<div class="py-16"><div class="bf-slot relative min-h-[28rem]" data-slot="achievements" data-view="page"></div></div>',
     );
     expect(pageTitle(route, bundle)).toBe(`${a.title} · ${bundle.profile.name}`);
-    expect(pageTitle(matchRoute('/achievements/ghost'), bundle)).toBe(`Achievement not found · ${bundle.profile.name}`);
+    expect(pageTitle(matchRoute('/achievements/ghost'), bundle)).toBe(
+      `Achievement not found · ${bundle.profile.name}`,
+    );
   });
 
   it.each([
@@ -136,13 +172,18 @@ describe('views', () => {
     ['skills', '/skills', 'min-h-[30rem]', 'Skills'],
     ['achievements', '/achievements', 'min-h-[28rem]', 'Achievements'],
     ['agent', '/ask', 'min-h-[24rem]', 'Ask about my career'],
-  ])('%s page is an empty remote-rendered slot: the shell renders no section markup', (name, path, height, title) => {
-    const out = routeView(matchRoute(path), null).__html;
-    expect(out.match(/data-slot="[a-z]+"/g)).toEqual([`data-slot="${name}"`]);
-    expect(out).toBe(`<div class="py-16"><div class="bf-slot relative ${height}" data-slot="${name}" data-view="page"></div></div>`);
-    expect(pageTitle(matchRoute(path), bundle)).toBe(`${title} · ${bundle.profile.name}`);
-    expect(sectionTitle(name === 'agent' ? 'ask' : (name as 'skills'), 'X')).toBe(`${title} · X`);
-  });
+  ])(
+    '%s page is an empty remote-rendered slot: the shell renders no section markup',
+    (name, path, height, title) => {
+      const out = routeView(matchRoute(path), null).__html;
+      expect(out.match(/data-slot="[a-z]+"/g)).toEqual([`data-slot="${name}"`]);
+      expect(out).toBe(
+        `<div class="py-16"><div class="bf-slot relative ${height}" data-slot="${name}" data-view="page"></div></div>`,
+      );
+      expect(pageTitle(matchRoute(path), bundle)).toBe(`${title} · ${bundle.profile.name}`);
+      expect(sectionTitle(name === 'agent' ? 'ask' : (name as 'skills'), 'X')).toBe(`${title} · X`);
+    },
+  );
 
   it('the home page cannot be rendered without the profile', () => {
     expect(() => routeView(matchRoute('/'), null)).toThrow(/needs the profile/);

@@ -33,14 +33,17 @@ describe('runHumanCheck', () => {
     expect(remove).toHaveBeenCalledWith('widget-1');
   });
 
-  it.each(['error-callback', 'expired-callback', 'timeout-callback', 'unsupported-callback'])('rejects on %s and removes the widget', async (name) => {
-    const check = runHumanCheck(document.createElement('div'), 'k');
-    await flush();
-    widget[name]?.();
-    await expect(check).rejects.toThrow(/human check/);
-    await flush();
-    expect(remove).toHaveBeenCalledWith('widget-1');
-  });
+  it.each(['error-callback', 'expired-callback', 'timeout-callback', 'unsupported-callback'])(
+    'rejects on %s and removes the widget',
+    async (name) => {
+      const check = runHumanCheck(document.createElement('div'), 'k');
+      await flush();
+      widget[name]?.();
+      await expect(check).rejects.toThrow(/human check/);
+      await flush();
+      expect(remove).toHaveBeenCalledWith('widget-1');
+    },
+  );
 
   it('rejects at the deadline when nothing answers', async () => {
     vi.useFakeTimers();

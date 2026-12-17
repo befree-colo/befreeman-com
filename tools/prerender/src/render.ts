@@ -1,13 +1,31 @@
 import type { CareerContentBundle } from '@befreeman/content';
-import { contactLinks, esc, footer, fragmentSlots, matchRoute, panelSlot, routeView } from '@befreeman/page-templates';
+import {
+  contactLinks,
+  esc,
+  footer,
+  fragmentSlots,
+  matchRoute,
+  panelSlot,
+  routeView,
+} from '@befreeman/page-templates';
 import { jsonLdScript, pageMeta, personJsonLd, renderHead } from './meta';
 import type { PageMeta } from './meta';
 
-const MARKERS = ['<!--bf:head-->', '<!--bf:main-->', '<!--bf:footer-->', '<!--bf:brand-->', '<!--bf:contact-links-->', '<!--bf:panel-->'] as const;
+const MARKERS = [
+  '<!--bf:head-->',
+  '<!--bf:main-->',
+  '<!--bf:footer-->',
+  '<!--bf:brand-->',
+  '<!--bf:contact-links-->',
+  '<!--bf:panel-->',
+] as const;
 
 export function assertTemplate(template: string): void {
   const missing = MARKERS.filter((m) => !template.includes(m));
-  if (missing.length) throw new Error(`shell template is missing markers: ${missing.join(', ')} (was it already pre-rendered?)`);
+  if (missing.length)
+    throw new Error(
+      `shell template is missing markers: ${missing.join(', ')} (was it already pre-rendered?)`,
+    );
 }
 
 export interface RenderedPage {
@@ -27,7 +45,12 @@ export function fontPreloads(assetFiles: string[], base = '/assets/'): string {
 }
 
 /** Fill the built shell template with one route's crawlable content. */
-export function renderPage(template: string, path: string, b: CareerContentBundle, site: string): RenderedPage {
+export function renderPage(
+  template: string,
+  path: string,
+  b: CareerContentBundle,
+  site: string,
+): RenderedPage {
   assertTemplate(template);
   const route = matchRoute(path);
   const meta = pageMeta(route, b, site);
