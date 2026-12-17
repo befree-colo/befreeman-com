@@ -61,7 +61,7 @@
       "vars": {
         "CANONICAL_HOST": "befreeman.com",
         "AGENT_PROVIDER": "anthropic",
-        "TURNSTILE_SITE_KEY": "",
+        "TURNSTILE_SITE_KEY": "0x4AAAAAAG0qtfPSnOtNAggL",
       },
       // routes ARE inherited from the top level: staging must list its own, or a staging deploy would
       // take the befreeman.com custom domains away from production.
