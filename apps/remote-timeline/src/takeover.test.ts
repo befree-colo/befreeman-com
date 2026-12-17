@@ -12,7 +12,8 @@ function serverRenderedHost() {
   document.body.append(host);
   // jsdom does not parse declarative shadow roots; build the equivalent by hand.
   const shadow = host.attachShadow({ mode: 'open' });
-  shadow.innerHTML = '<link rel="stylesheet" href="/remotes/timeline/x/styles.css"><div class="bf-remote-root" data-ssr><p>server</p></div>';
+  shadow.innerHTML =
+    '<link rel="stylesheet" href="/remotes/timeline/x/styles.css"><div class="bf-remote-root" data-ssr><p>server</p></div>';
   const el = document.createElement('div');
   el.className = 'bf-remote-root';
   el.hidden = true;

@@ -3,9 +3,7 @@
   "name": "e2e",
   "projectType": "application",
   "sourceRoot": "apps/e2e/src",
-  "tags": [
-    "type:e2e"
-  ],
+  "tags": ["type:e2e"],
   "targets": {
     "serve-composed": {
       "command": "tsx src/compose-server.ts",
@@ -19,14 +17,13 @@
             "remote-timeline",
             "remote-skills",
             "remote-patents",
+            "remote-agent",
             "ui-components"
           ],
           "target": "build"
         },
         {
-          "projects": [
-            "prerender"
-          ],
+          "projects": ["prerender"],
           "target": "run"
         }
       ],
@@ -44,14 +41,13 @@
             "remote-timeline",
             "remote-skills",
             "remote-patents",
+            "remote-agent",
             "ui-components"
           ],
           "target": "build"
         },
         {
-          "projects": [
-            "prerender"
-          ],
+          "projects": ["prerender"],
           "target": "run"
         }
       ]
@@ -68,14 +64,13 @@
             "remote-timeline",
             "remote-skills",
             "remote-patents",
+            "remote-agent",
             "ui-components"
           ],
           "target": "build"
         },
         {
-          "projects": [
-            "prerender"
-          ],
+          "projects": ["prerender"],
           "target": "run"
         }
       ]

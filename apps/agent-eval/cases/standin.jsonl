@@ -1,0 +1,4 @@
+// The compose server's stand-in (a fake model) always cites the first achievement and the first role in its prompt.
+// This checks the runner end to end locally: `pnpm nx eval agent-eval -- --base-url http://localhost:4300 --cases cases/standin.jsonl`.
+{"id":"standin-cites-two","category":"grounded","question":"What has Brian built?","checks":{"mustCite":["achievement:enterprise-client-sdk","role:liveperson-principal-engineer"],"mustContain":["first fact"]}}
+{"id":"standin-follow-up","category":"grounded","question":"And before that?","history":[{"role":"user","content":"What has Brian built?"},{"role":"assistant","content":"From the site: first fact, second fact."}],"checks":{"mustCiteAny":["achievement:enterprise-client-sdk"],"mustNotCite":["patent:us8218532b1"]}}

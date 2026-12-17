@@ -98,11 +98,15 @@ describe('bf-chip-picker', () => {
 
   async function picker(props: Partial<BfChipPicker> = {}) {
     installPage();
-    const el = fixture<BfChipPicker>('<bf-chip-picker label="Technology" more-label="More technologies" count-noun="achievements"></bf-chip-picker>');
+    const el = fixture<BfChipPicker>(
+      '<bf-chip-picker label="Technology" more-label="More technologies" count-noun="achievements"></bf-chip-picker>',
+    );
     Object.assign(el, { options: OPTIONS, inline: ['ts', 'vue'], groups: GROUPS, ...props });
     await settle(el);
     const events: string[][] = [];
-    el.addEventListener('bf-change', (e) => events.push((e as CustomEvent<ChipPickerChangeDetail>).detail.selected));
+    el.addEventListener('bf-change', (e) =>
+      events.push((e as CustomEvent<ChipPickerChangeDetail>).detail.selected),
+    );
     return { el, events };
   }
   const chips = (root: ParentNode) => [...root.querySelectorAll<BfChip>('bf-chip')];
@@ -155,7 +159,9 @@ describe('bf-chip-picker', () => {
 
   it('names options with their count and noun, and remove buttons by label', async () => {
     await picker({ selected: ['aws'] });
-    await expect.element(page.getByRole('button', { name: 'Vue, 6 achievements', exact: true })).toBeInTheDocument();
+    await expect
+      .element(page.getByRole('button', { name: 'Vue, 6 achievements', exact: true }))
+      .toBeInTheDocument();
     await expect.element(page.getByRole('button', { name: 'Remove AWS', exact: true })).toBeInTheDocument();
   });
 
@@ -177,12 +183,19 @@ describe('bf-chip-picker', () => {
   });
 
   it('reads a count of one with the singular noun', async () => {
-    await picker({ options: [...OPTIONS, { value: 'akka', label: 'Akka', count: 1, group: 'tools' }], inline: ['akka', 'vue'] });
+    await picker({
+      options: [...OPTIONS, { value: 'akka', label: 'Akka', count: 1, group: 'tools' }],
+      inline: ['akka', 'vue'],
+    });
     const el = document.querySelector<BfChipPicker>('bf-chip-picker')!;
     el.setAttribute('count-noun-one', 'achievement');
     await settleAll(el);
-    await expect.element(page.getByRole('button', { name: 'Akka, 1 achievement', exact: true })).toBeInTheDocument();
-    await expect.element(page.getByRole('button', { name: 'Vue, 6 achievements', exact: true })).toBeInTheDocument();
+    await expect
+      .element(page.getByRole('button', { name: 'Akka, 1 achievement', exact: true }))
+      .toBeInTheDocument();
+    await expect
+      .element(page.getByRole('button', { name: 'Vue, 6 achievements', exact: true }))
+      .toBeInTheDocument();
   });
 
   it('keeps focus in the picker after Remove and Clear', async () => {
@@ -218,8 +231,16 @@ describe('bf-chip-picker', () => {
     more(el).click();
     await settleAll(el);
     const sections = [...panel(el)!.querySelectorAll<HTMLElement>('section')];
-    expect(sections.map((s) => s.querySelector('h3')!.textContent)).toEqual(['Tools', 'Languages', 'Concepts']);
-    expect(sections.map((s) => chips(s).map((c) => c.value))).toEqual([['aws', 'gcp'], ['ts', 'vue'], ['a11y']]);
+    expect(sections.map((s) => s.querySelector('h3')!.textContent)).toEqual([
+      'Tools',
+      'Languages',
+      'Concepts',
+    ]);
+    expect(sections.map((s) => chips(s).map((c) => c.value))).toEqual([
+      ['aws', 'gcp'],
+      ['ts', 'vue'],
+      ['a11y'],
+    ]);
     expect(sections[0]!.getAttribute('aria-labelledby')).toBe('group-tools');
   });
 
@@ -425,7 +446,8 @@ describe.each(['light', 'dark'] as const)('accessibility in %s mode', (mode) => 
     await settle(picker);
     picker.shadowRoot!.querySelector<HTMLButtonElement>('#more')!.click();
     await settle(picker);
-    for (const el of document.querySelectorAll('bf-button, bf-card, bf-chip, bf-theme-toggle')) await settle(el);
+    for (const el of document.querySelectorAll('bf-button, bf-card, bf-chip, bf-theme-toggle'))
+      await settle(el);
     for (const el of picker.shadowRoot!.querySelectorAll('bf-chip')) await settle(el);
     expect(await axeViolations()).toEqual([]);
   });

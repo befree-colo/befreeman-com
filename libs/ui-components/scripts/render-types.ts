@@ -35,7 +35,14 @@ function eventType(e: CemEvent): string {
 }
 
 export function renderTypes(manifest: CemManifest, typesSource: string): Record<string, string> {
-  const exported = new Set([...typesSource.matchAll(/export type \{([^}]+)\}/g)].flatMap((m) => (m[1] ?? '').split(',').map((s) => s.trim()).filter(Boolean)));
+  const exported = new Set(
+    [...typesSource.matchAll(/export type \{([^}]+)\}/g)].flatMap((m) =>
+      (m[1] ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  );
   const elements = manifest.modules
     .flatMap((m) => m.declarations ?? [])
     .filter((d): d is CemDeclaration & { tagName: string } => d.kind === 'class' && !!d.tagName)
@@ -51,20 +58,29 @@ export function renderTypes(manifest: CemManifest, typesSource: string): Record<
   for (const el of elements) {
     const name = pascal(el.tagName);
     const fields = (el.members ?? []).filter(
-      (m) => m.kind === 'field' && !m.static && m.privacy !== 'private' && m.privacy !== 'protected' && !m.readonly,
+      (m) =>
+        m.kind === 'field' &&
+        !m.static &&
+        m.privacy !== 'private' &&
+        m.privacy !== 'protected' &&
+        !m.readonly,
     );
     const props = fields.map((f) => {
       const type = (f.type?.text ?? 'unknown').replace(/\s*\|\s*undefined$/, '');
       noteTypes(type);
       return `  ${f.name}?: ${type};`;
     });
-    propBlocks.push(`/** <${el.tagName}> properties. */\nexport interface ${name}Props {\n${props.join('\n')}\n}`);
+    propBlocks.push(
+      `/** <${el.tagName}> properties. */\nexport interface ${name}Props {\n${props.join('\n')}\n}`,
+    );
     const events = (el.events ?? []).map((e) => {
       const t = eventType(e);
       noteTypes(t);
       return `  '${e.name}': ${t};`;
     });
-    eventBlocks.push(`/** <${el.tagName}> events. */\nexport interface ${name}Events {\n${events.join('\n')}\n}`);
+    eventBlocks.push(
+      `/** <${el.tagName}> events. */\nexport interface ${name}Events {\n${events.join('\n')}\n}`,
+    );
   }
 
   const imports = used.size ? `import type { ${[...used].sort().join(', ')} } from '../src/types';\n\n` : '';
@@ -109,7 +125,9 @@ export function renderTypes(manifest: CemManifest, typesSource: string): Record<
     `type El<T extends keyof BfElementProps> = DefineComponent<BfElementProps[T] & VueEvents<BfElementEvents[T]> & { class?: unknown; slot?: string }>;\n\n` +
     `declare module 'vue' {\n  interface GlobalComponents {\n${elements
       .map((e) => `    '${e.tagName}': El<'${e.tagName}'>;`)
-      .join('\n')}\n  }\n  /** Native \`slot\` attribute, needed to place content into bf-* (web component) slots. */\n  interface HTMLAttributes {\n    slot?: string;\n  }\n}\n\nexport {};\n`;
+      .join(
+        '\n',
+      )}\n  }\n  /** Native \`slot\` attribute, needed to place content into bf-* (web component) slots. */\n  interface HTMLAttributes {\n    slot?: string;\n  }\n}\n\nexport {};\n`;
 
   return { 'elements.d.ts': elementsDts, 'dom.d.ts': domDts, 'react.d.ts': reactDts, 'vue.d.ts': vueDts };
 }

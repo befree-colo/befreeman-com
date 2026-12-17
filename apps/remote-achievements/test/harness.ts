@@ -16,7 +16,12 @@ export async function content(): Promise<CareerContentBundle> {
 
 export type Mounted = MountedRemote<CareerContentBundle>;
 
-export async function mountAt(path: string, subPath = '', query = '', view: ViewName = 'page'): Promise<Mounted> {
+export async function mountAt(
+  path: string,
+  subPath = '',
+  query = '',
+  view: ViewName = 'page',
+): Promise<Mounted> {
   const m = await mountInShadow(mount, {
     route: { path, subPath, query: new URLSearchParams(query) },
     view,

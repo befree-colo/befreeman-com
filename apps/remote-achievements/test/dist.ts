@@ -24,7 +24,12 @@ export const route = (path: string, subPath = '') => ({ path, subPath, query: ne
  * Render a view with the built entry in its own Node process, as the release tool does. Angular keeps its
  * platform and DOM adapter in globals, so a server render can't share a process with a client mount.
  */
-export async function renderBuilt(view: ViewName, content: CareerContentBundle, path: string, subPath = ''): Promise<string> {
+export async function renderBuilt(
+  view: ViewName,
+  content: CareerContentBundle,
+  path: string,
+  subPath = '',
+): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'bf-ach-render-'));
   try {
     await writeFile(join(dir, 'content.json'), JSON.stringify(content));

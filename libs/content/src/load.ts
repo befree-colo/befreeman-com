@@ -35,7 +35,10 @@ export function renderMarkdown(body: string): string {
 
 async function listMarkdown(dir: string): Promise<string[]> {
   try {
-    return (await readdir(dir)).filter((f) => f.endsWith('.md')).sort().map((f) => join(dir, f));
+    return (await readdir(dir))
+      .filter((f) => f.endsWith('.md'))
+      .sort()
+      .map((f) => join(dir, f));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw error;
@@ -57,7 +60,12 @@ export async function loadContent(contentDir: string): Promise<LoadResult> {
   const sources: SourceMap = new Map();
   const rel = (file: string) => relative(contentDir, file);
 
-  function check<S extends z.ZodType>(schema: S, data: unknown, file: string, fallbackId: string): z.infer<S> | null {
+  function check<S extends z.ZodType>(
+    schema: S,
+    data: unknown,
+    file: string,
+    fallbackId: string,
+  ): z.infer<S> | null {
     const result = schema.safeParse(data);
     if (result.success) return result.data;
     for (const issue of result.error.issues) {
@@ -78,7 +86,11 @@ export async function loadContent(contentDir: string): Promise<LoadResult> {
     const parsed = check(profileSchema, doc.data, profilePath, 'profile');
     if (parsed) {
       const { email, ...rest } = parsed;
-      profile = { ...rest, summaryHtml: renderMarkdown(doc.body), contactToken: email ? encodeContact(email) : null };
+      profile = {
+        ...rest,
+        summaryHtml: renderMarkdown(doc.body),
+        contactToken: email ? encodeContact(email) : null,
+      };
       sources.set(sourceKey('profile', 'profile'), rel(profilePath));
     }
   } catch (error) {
@@ -126,12 +138,22 @@ export async function loadContent(contentDir: string): Promise<LoadResult> {
   const skills: Skill[] = [];
   const skillCategories: SkillCategory[] = [];
   try {
-    const parsed = check(skillsFileSchema, parseYaml(await readFile(skillsPath, 'utf8')), skillsPath, 'skills');
+    const parsed = check(
+      skillsFileSchema,
+      parseYaml(await readFile(skillsPath, 'utf8')),
+      skillsPath,
+      'skills',
+    );
     for (const category of parsed?.categories ?? []) {
-      skillCategories.push({ id: category.id, name: category.name, skills: category.skills.map((s) => s.id) });
+      skillCategories.push({
+        id: category.id,
+        name: category.name,
+        skills: category.skills.map((s) => s.id),
+      });
       for (const skill of category.skills) {
         skills.push({ ...skill, category: category.id });
-        if (!sources.has(sourceKey('skill', skill.id))) sources.set(sourceKey('skill', skill.id), rel(skillsPath));
+        if (!sources.has(sourceKey('skill', skill.id)))
+          sources.set(sourceKey('skill', skill.id), rel(skillsPath));
       }
     }
   } catch (error) {

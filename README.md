@@ -2,13 +2,13 @@
 
 [![CI/CD](https://github.com/befree-colo/befreeman-com/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/befree-colo/befreeman-com/actions/workflows/ci.yml)
 
-Brian Freeman's professional site, built to *be* the portfolio: four micro frontends in **Angular**, **React**, **Vue**, and **Svelte**, composed at runtime into one site by a framework-neutral shell and served from the Cloudflare edge.
+Brian Freeman's professional site, built to _be_ the portfolio: five micro frontends in **Angular**, **React**, **Vue**, and **Svelte**, composed at runtime into one site by a framework-neutral shell and served from the Cloudflare edge.
 
 - **Runtime composition**: the shell reads `/mfe-manifest.json` and loads each remote with Module Federation 2.0. Every remote is built, versioned, released, and rolled back on its own.
 - **Framework-agnostic contract**: each remote exposes one `mount(el, ctx)` function and renders in its own shadow root. Remotes coordinate only through a typed event bus.
 - **Shared design system**: a Tailwind CSS v4 theme with light and dark modes, plus Lit Web Components (`bf-button`, `bf-card`, ...) used by every framework.
 - **Crawlable first**: every page is pre-rendered from the career content, so it works without JavaScript and remotes enhance it. A failed remote leaves the static version in place.
-- **Agent-ready**: the content package already exports a citeable corpus, and the event bus already supports navigation and focus requests, for the upcoming career agent.
+- **Career agent**: a fifth remote answers questions about Brian's career from the curated content only, and cites each claim. Its launcher sits on every page and loads nothing until it is used; `/ask` is its own page. The Worker's `/api/agent/*` API streams the answers and enforces the guardrails: Turnstile, per-IP and per-session limits, a daily budget, and anonymized transcripts kept for 30 days.
 
 Press the `</>` button in the site header to outline each remote with its framework and deployed version.
 
@@ -32,10 +32,13 @@ apps/
   remote-timeline/       Vue 3 remote: interactive career timeline
   remote-skills/         React 19 remote: skills radar
   remote-patents/        Svelte 5 remote: issued patents
-  edge/                  Cloudflare Worker: manifest, versioned artifacts, security headers
-  e2e/                   Playwright suite + local compose server
+  remote-agent/          React 19 remote: the career agent's panel (every page) and /ask
+  edge/                  Cloudflare Worker: manifest, versioned artifacts, security headers, agent API
+  e2e/                   Playwright suite + local compose server (with a stand-in agent API)
+  agent-eval/            the career agent's red-team suite, run against staging on deploy
 libs/
   content/               career content (Markdown/YAML), schemas, validation, bundle, agent corpus
+  agent-core/            the agent's prompt, citation parser, model providers, pricing and redaction
   mfe-contract/          mount contract, typed event bus, manifest schema, preview signing
   design-system/         design tokens → Tailwind theme, mode variables, motion, shadow-DOM styles
   ui-components/         Lit custom elements + React/Vue/Angular typings
@@ -47,6 +50,7 @@ openspec/                specs and change proposals (spec-driven development)
 ```
 
 Nx tags and lint rules keep the boundaries:
+
 - apps and tools may depend only on libraries;
 - remotes never import each other;
 - remotes import `ui-components` types only, never the runtime.

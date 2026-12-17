@@ -4,6 +4,7 @@ summary: As one of the founding architects and lead engineers, I helped take an 
 role: liveperson-principal-engineer
 achievements: [ai-simulation-platform, syntrix-auth-and-deployment, tenant-management-platform]
 ---
+
 ## Problem
 
 AI agents can be confidently wrong. Customers needed to measure an agent's accuracy, tone, and guardrail adherence before

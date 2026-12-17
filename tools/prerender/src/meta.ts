@@ -47,21 +47,33 @@ export function pageMeta(route: RouteMatch, b: CareerContentBundle, site: string
       }
       return {
         title,
-        description: clip(`Achievements and case studies from ${p.name}: outcomes delivered, with the evidence behind them.`),
+        description: clip(
+          `Achievements and case studies from ${p.name}: outcomes delivered, with the evidence behind them.`,
+        ),
         canonical,
         ogType: 'website',
         imagePath,
-        image: { eyebrow: p.name, title: 'Achievements', subtitle: 'Outcomes delivered, with the evidence behind them.' },
+        image: {
+          eyebrow: p.name,
+          title: 'Achievements',
+          subtitle: 'Outcomes delivered, with the evidence behind them.',
+        },
       };
     }
     case 'timeline':
       return {
         title,
-        description: clip(`The career of ${p.name}: ${b.roles.map((r) => `${r.title} at ${r.company}`).join('; ')}.`),
+        description: clip(
+          `The career of ${p.name}: ${b.roles.map((r) => `${r.title} at ${r.company}`).join('; ')}.`,
+        ),
         canonical,
         ogType: 'website',
         imagePath,
-        image: { eyebrow: p.name, title: 'Career timeline', subtitle: `${b.roles.length} roles, newest first.` },
+        image: {
+          eyebrow: p.name,
+          title: 'Career timeline',
+          subtitle: `${b.roles.length} roles, newest first.`,
+        },
       };
     case 'skills':
       return {
@@ -70,7 +82,11 @@ export function pageMeta(route: RouteMatch, b: CareerContentBundle, site: string
         canonical,
         ogType: 'website',
         imagePath,
-        image: { eyebrow: p.name, title: 'Skills', subtitle: b.skillCategories.map((c) => c.name).join(' · ') },
+        image: {
+          eyebrow: p.name,
+          title: 'Skills',
+          subtitle: b.skillCategories.map((c) => c.name).join(' · '),
+        },
       };
     case 'patents': {
       const n = b.patents.length;
@@ -81,9 +97,28 @@ export function pageMeta(route: RouteMatch, b: CareerContentBundle, site: string
         canonical,
         ogType: 'website',
         imagePath,
-        image: { eyebrow: p.name, title: 'Patents', subtitle: `${count}, each linked to its public record on Google Patents.` },
+        image: {
+          eyebrow: p.name,
+          title: 'Patents',
+          subtitle: `${count}, each linked to its public record on Google Patents.`,
+        },
       };
     }
+    case 'ask':
+      return {
+        title,
+        description: clip(
+          `Ask an AI agent about the career of ${p.name}. Every answer comes from this site's content and links to its evidence.`,
+        ),
+        canonical,
+        ogType: 'website',
+        imagePath,
+        image: {
+          eyebrow: p.name,
+          title: 'Ask about my career',
+          subtitle: 'Answers from this site, with links to the evidence.',
+        },
+      };
     case 'not-found':
       return {
         title,
@@ -110,13 +145,20 @@ export function personJsonLd(b: CareerContentBundle, site: string): Record<strin
     ...(p.location ? { address: { '@type': 'PostalAddress', addressRegion: p.location } } : {}),
     sameAs: p.links.map((l) => l.url),
     knowsAbout: b.skills.map((s) => s.name),
-    hasOccupation: b.roles.map((r) => ({ '@type': 'Occupation', name: r.title, ...(r.location ? { occupationLocation: { '@type': 'Place', name: r.location } } : {}) })),
+    hasOccupation: b.roles.map((r) => ({
+      '@type': 'Occupation',
+      name: r.title,
+      ...(r.location ? { occupationLocation: { '@type': 'Place', name: r.location } } : {}),
+    })),
   };
 }
 
 /** JSON-LD safe for embedding in HTML (no `</script>` breakouts). */
 export function jsonLdScript(data: unknown): string {
-  const json = JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+  const json = JSON.stringify(data)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026');
   return `<script type="application/ld+json">${json}</script>`;
 }
 

@@ -26,12 +26,15 @@ describe('server and client agree', () => {
   it.each([
     ['summary', '/'],
     ['page', '/achievements'],
-  ] as const)('%s view: the same achievements in the same order, under the same header', async (view, path) => {
-    const { server, client } = await bothWays(view, path);
-    expect(entries(server).length).toBeGreaterThan(0);
-    expect(entries(server)).toEqual(entries(client));
-    expect(text(server.querySelector('header')!)).toBe(text(client.querySelector('header')!));
-  });
+  ] as const)(
+    '%s view: the same achievements in the same order, under the same header',
+    async (view, path) => {
+      const { server, client } = await bothWays(view, path);
+      expect(entries(server).length).toBeGreaterThan(0);
+      expect(entries(server)).toEqual(entries(client));
+      expect(text(server.querySelector('header')!)).toBe(text(client.querySelector('header')!));
+    },
+  );
 
   it('the list’s result count', async () => {
     const { server, client } = await bothWays('page', '/achievements');

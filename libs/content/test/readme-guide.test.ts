@@ -9,7 +9,10 @@ import { buildBundle } from '../src/bundle';
 describe('README authoring guide', () => {
   it('the documented achievement example validates against the real content', async () => {
     const readme = await readFile(fileURLToPath(new URL('../README.md', import.meta.url)), 'utf8');
-    const example = /Create `libs\/content\/content\/achievements\/([a-z0-9-]+)\.md`:\s*```markdown\n([\s\S]*?)```/.exec(readme);
+    const example =
+      /Create `libs\/content\/content\/achievements\/([a-z0-9-]+)\.md`:\s*```markdown\n([\s\S]*?)```/.exec(
+        readme,
+      );
     expect(example, 'README example not found').not.toBeNull();
     const [, id, body] = example!;
 

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { achievementSchema, idSchema, patentSchema, profileSchema, roleSchema, skillsFileSchema } from './schema';
+import {
+  achievementSchema,
+  idSchema,
+  patentSchema,
+  profileSchema,
+  roleSchema,
+  skillsFileSchema,
+} from './schema';
 
 const achievement = {
   id: 'cloud-migration',
@@ -63,9 +70,9 @@ describe('content schemas', () => {
   });
 
   it('validates profile links and email', () => {
-    expect(profileSchema.safeParse({ name: 'N', headline: 'H', valueStatement: 'V', email: 'nope' }).success).toBe(
-      false,
-    );
+    expect(
+      profileSchema.safeParse({ name: 'N', headline: 'H', valueStatement: 'V', email: 'nope' }).success,
+    ).toBe(false);
     expect(
       profileSchema.parse({
         name: 'N',
@@ -130,7 +137,10 @@ describe('content schemas', () => {
     },
   );
 
-  it.each(['2026-01', '2026-13-01', '2026-01-32', 'Jan 20, 2026'])('rejects patent issue date %s', (issued) => {
-    expect(patentSchema.safeParse({ ...patent, issued }).success).toBe(false);
-  });
+  it.each(['2026-01', '2026-13-01', '2026-01-32', 'Jan 20, 2026'])(
+    'rejects patent issue date %s',
+    (issued) => {
+      expect(patentSchema.safeParse({ ...patent, issued }).success).toBe(false);
+    },
+  );
 });

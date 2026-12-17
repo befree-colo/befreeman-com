@@ -42,7 +42,9 @@ export function createRouter(
 
   const onClick = (e: MouseEvent) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const anchor = e.composedPath().find((n): n is HTMLAnchorElement => n instanceof HTMLAnchorElement && n.hasAttribute('href'));
+    const anchor = e
+      .composedPath()
+      .find((n): n is HTMLAnchorElement => n instanceof HTMLAnchorElement && n.hasAttribute('href'));
     if (!anchor || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
     const url = new URL(anchor.href, win.location.href);
     if (url.origin !== win.location.origin) return;

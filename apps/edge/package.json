@@ -9,6 +9,8 @@
     "wrangler": "4.161.0"
   },
   "dependencies": {
+    "@befreeman/agent-core": "workspace:*",
+    "@befreeman/content": "workspace:*",
     "@befreeman/mfe-contract": "workspace:*"
   }
 }

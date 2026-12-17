@@ -3,7 +3,9 @@ import type { CareerContentBundle } from '@befreeman/content';
 import { content, mountAt, text } from '../test/harness';
 import { formatRange } from './format';
 
-const items = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('[data-testid="timeline-summary"] li')];
+const items = (el: HTMLElement) => [
+  ...el.querySelectorAll<HTMLElement>('[data-testid="timeline-summary"] li'),
+];
 
 async function withRoles(n: number): Promise<CareerContentBundle> {
   const b = await content();
@@ -23,7 +25,9 @@ describe('timeline summary view', () => {
     const header = m.el.querySelector('header')!;
     expect(text(header.querySelector('p'))).toBe('Career');
     expect(text(header.querySelector('h2'))).toBe('Timeline');
-    expect(m.el.querySelector('section')?.getAttribute('aria-labelledby')).toBe(header.querySelector('h2')!.id);
+    expect(m.el.querySelector('section')?.getAttribute('aria-labelledby')).toBe(
+      header.querySelector('h2')!.id,
+    );
     expect(m.el.querySelector('h1')).toBeNull();
     expect(m.el.querySelector('a[href="/timeline"]')?.textContent).toContain('See full timeline');
     // A preview: no interactive timeline, no cards, no toggles.

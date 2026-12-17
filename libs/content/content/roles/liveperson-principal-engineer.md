@@ -20,6 +20,7 @@ responsibilities:
   - Shipped Syntrix and the Conversational Cloud UI with canary deployments
   - Took part in on-call rotations for the Conversational Cloud UI
 ---
+
 I've been the team lead on most of my projects for more than ten years, working with distributed teams in India,
 Israel, Europe, and China. I mentor engineers on coding best practices and help them set learning plans and training
 goals.

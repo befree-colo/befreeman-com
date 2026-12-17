@@ -38,6 +38,16 @@ describe('page event bus', () => {
     );
   });
 
+  it('delivers entity:focus for every entity type, patents included', async () => {
+    const { getBus } = await freshCopy();
+    const received: unknown[] = [];
+    getBus().subscribe('entity:focus', (payload) => received.push(payload.type));
+    for (const type of ['profile', 'role', 'achievement', 'caseStudy', 'skill', 'patent'] as const) {
+      expect(getBus().publish('entity:focus', { type, id: 'x' })).toBe(true);
+    }
+    expect(received).toEqual(['profile', 'role', 'achievement', 'caseStudy', 'skill', 'patent']);
+  });
+
   it('rejects malformed payloads and logs a diagnostic', async () => {
     const { getBus } = await freshCopy();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -111,9 +121,12 @@ describe('page event bus', () => {
     const { getBus } = await freshCopy();
     const handler = vi.fn();
     getBus().subscribe('entity:focus', handler);
-    const target = (globalThis as unknown as { __befreemanBus__: { target: EventTarget } }).__befreemanBus__.target;
+    const target = (globalThis as unknown as { __befreemanBus__: { target: EventTarget } }).__befreemanBus__
+      .target;
     target.dispatchEvent(
-      new CustomEvent('bf:entity:focus', { detail: { v: 99, name: 'entity:focus', payload: { type: 'role', id: 'x' } } }),
+      new CustomEvent('bf:entity:focus', {
+        detail: { v: 99, name: 'entity:focus', payload: { type: 'role', id: 'x' } },
+      }),
     );
     expect(handler).not.toHaveBeenCalled();
   });

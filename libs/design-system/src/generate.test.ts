@@ -36,7 +36,13 @@ describe('generated CSS', () => {
 
   it('document.css registers the @property rules shadows, rings, transforms, and gradients depend on', async () => {
     const doc = await css('document.css');
-    for (const prop of ['--tw-shadow', '--tw-ring-shadow', '--tw-rotate-x', '--tw-gradient-from', '--tw-blur']) {
+    for (const prop of [
+      '--tw-shadow',
+      '--tw-ring-shadow',
+      '--tw-rotate-x',
+      '--tw-gradient-from',
+      '--tw-blur',
+    ]) {
       expect(doc, prop).toMatch(new RegExp(`@property ${prop} \\{`));
     }
     expect(doc).toContain("@import './modes.css';");

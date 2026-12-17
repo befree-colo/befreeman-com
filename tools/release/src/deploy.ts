@@ -4,7 +4,16 @@ import { manifestSchema } from '@befreeman/mfe-contract/manifest';
 import type { DeploymentManifest } from '@befreeman/mfe-contract/manifest';
 import { ensureFragments } from './fragments';
 import type { ArtifactName, ConfirmWait } from './release';
-import { ReleaseError, init, publish, publishContent, readLive, readLiveUntil, updateLive, withVersion } from './release';
+import {
+  ReleaseError,
+  init,
+  publish,
+  publishContent,
+  readLive,
+  readLiveUntil,
+  updateLive,
+  withVersion,
+} from './release';
 import type { SmokeCheck } from './release';
 import type { Stores } from './stores';
 
@@ -21,12 +30,21 @@ export const PROJECT_ARTIFACTS: Record<string, DeployPart> = {
   'remote-timeline': 'timeline',
   'remote-skills': 'skills',
   'remote-patents': 'patents',
+  'remote-agent': 'agent',
   'ui-components': 'ui',
   content: 'content',
 };
 
 /** Promotion order: ui first (smoke-checked against every live remote), then remotes, then content. */
-export const ALL_PARTS: readonly DeployPart[] = ['ui', 'achievements', 'timeline', 'skills', 'patents', 'content'];
+export const ALL_PARTS: readonly DeployPart[] = [
+  'ui',
+  'achievements',
+  'timeline',
+  'skills',
+  'patents',
+  'agent',
+  'content',
+];
 
 /**
  * Map affected Nx projects to the parts to release, in promotion order.
@@ -34,7 +52,9 @@ export const ALL_PARTS: readonly DeployPart[] = ['ui', 'achievements', 'timeline
  */
 export function planDeploy(affectedProjects: readonly string[] | null): DeployPart[] {
   if (affectedProjects === null) return [...ALL_PARTS];
-  const wanted = new Set(affectedProjects.map((p) => PROJECT_ARTIFACTS[p]).filter((a): a is DeployPart => a !== undefined));
+  const wanted = new Set(
+    affectedProjects.map((p) => PROJECT_ARTIFACTS[p]).filter((a): a is DeployPart => a !== undefined),
+  );
   return ALL_PARTS.filter((p) => wanted.has(p));
 }
 
@@ -82,6 +102,8 @@ export interface DeployDeps {
 export interface DeployResult {
   plan: DeployPart[];
   base: string | null;
+  /** The Nx projects affected since `base`, or null when everything was released (no base). */
+  affected: string[] | null;
   promoted: string[];
   initialized: boolean;
 }
@@ -97,7 +119,9 @@ export async function assertVerifiedOnStaging(
   for (let attempt = 1; attempt <= wait.attempts; attempt++) {
     if (await stagingStores.manifests.get(key)) return;
     if (attempt < wait.attempts) {
-      log?.(`verify: staging's marker for ${head.slice(0, 7)} not visible yet; re-checking in ${wait.delayMs / 1000}s (${attempt}/${wait.attempts})`);
+      log?.(
+        `verify: staging's marker for ${head.slice(0, 7)} not visible yet; re-checking in ${wait.delayMs / 1000}s (${attempt}/${wait.attempts})`,
+      );
       await new Promise((resolve) => setTimeout(resolve, wait.delayMs));
     }
   }
@@ -116,7 +140,10 @@ export async function assertVerifiedOnStaging(
 }
 
 export async function markVerified(stagingStores: Stores, head: string, now = new Date()): Promise<void> {
-  await stagingStores.manifests.put(`${VERIFIED_PREFIX}${head}`, JSON.stringify({ verifiedAt: now.toISOString() }));
+  await stagingStores.manifests.put(
+    `${VERIFIED_PREFIX}${head}`,
+    JSON.stringify({ verifiedAt: now.toISOString() }),
+  );
 }
 
 /**
@@ -125,7 +152,11 @@ export async function markVerified(stagingStores: Stores, head: string, now = ne
  */
 export async function deploy(d: DeployDeps): Promise<DeployResult> {
   if (d.env === 'production') {
-    if (!d.stagingStores) throw new ReleaseError('a production deploy needs staging stores for the verification check', 'invalid');
+    if (!d.stagingStores)
+      throw new ReleaseError(
+        'a production deploy needs staging stores for the verification check',
+        'invalid',
+      );
     await assertVerifiedOnStaging(d.stagingStores, d.head, d.verifyWait, d.log);
   }
 
@@ -138,11 +169,14 @@ export async function deploy(d: DeployDeps): Promise<DeployResult> {
   else if (!recorded) d.log('plan: everything (no recorded deploy commit)');
   else {
     affected = await d.affected(recorded);
-    if (affected === null) d.log(`plan: everything (recorded commit ${recorded.slice(0, 7)} is not in this checkout's history)`);
+    if (affected === null)
+      d.log(`plan: everything (recorded commit ${recorded.slice(0, 7)} is not in this checkout's history)`);
     else base = recorded;
   }
   const plan = planDeploy(affected);
-  d.log(`plan: ${plan.length ? plan.join(', ') : 'no artifacts changed'}${base ? ` (since ${base.slice(0, 7)})` : ''}; the Worker and shell are always deployed`);
+  d.log(
+    `plan: ${plan.length ? plan.join(', ') : 'no artifacts changed'}${base ? ` (since ${base.slice(0, 7)})` : ''}; the Worker and shell are always deployed`,
+  );
 
   await d.build(plan);
 
@@ -152,7 +186,8 @@ export async function deploy(d: DeployDeps): Promise<DeployResult> {
   for (const part of plan) {
     if (part === 'content') {
       content = await publishContent(d.stores, d.contentDir).catch(async (e: unknown) => {
-        if (e instanceof ReleaseError && e.code === 'duplicate-version') return readContentLatest(d.contentDir);
+        if (e instanceof ReleaseError && e.code === 'duplicate-version')
+          return readContentLatest(d.contentDir);
         throw e;
       });
       versions.set(part, content.version);
@@ -184,8 +219,11 @@ export async function deploy(d: DeployDeps): Promise<DeployResult> {
   const confirm = d.confirm;
   let initialized = false;
   if (!live) {
-    const remotes = Object.fromEntries(plan.filter((p) => p !== 'ui' && p !== 'content').map((p) => [p, versionOf(p)]));
-    if (!content || !versions.has('ui')) throw new ReleaseError('a first deploy must include ui and content', 'invalid');
+    const remotes = Object.fromEntries(
+      plan.filter((p) => p !== 'ui' && p !== 'content').map((p) => [p, versionOf(p)]),
+    );
+    if (!content || !versions.has('ui'))
+      throw new ReleaseError('a first deploy must include ui and content', 'invalid');
     await init(d.stores, { ui: versionOf('ui'), content, remotes }, new Date(), confirm ? { confirm } : {});
     initialized = true;
     promoted.push(...plan.map((p) => `${p}@${versions.get(p)}`));
@@ -214,7 +252,9 @@ export async function deploy(d: DeployDeps): Promise<DeployResult> {
       // The smoke check's pages are served from the live manifest with these overrides (a preview cannot
       // override content), so render the fragments for exactly that combination first.
       await ensureFragments(d.stores, applyVersions(live, candidates));
-      const toCheck = candidates.some((c) => c.name === 'ui') ? Object.keys(live.remotes) : candidates.map((c) => c.name);
+      const toCheck = candidates.some((c) => c.name === 'ui')
+        ? Object.keys(live.remotes)
+        : candidates.map((c) => c.name);
       const failures = await d.smoke(candidates, toCheck);
       if (failures.length) throw smokeFailed(candidates, failures);
     }
@@ -228,7 +268,10 @@ export async function deploy(d: DeployDeps): Promise<DeployResult> {
         },
         confirm ? { confirm } : {},
       );
-      const names = [...candidates.map((c) => `${c.name}@${c.version}`), ...(contentUpdate ? [`content@${contentUpdate.version}`] : [])];
+      const names = [
+        ...candidates.map((c) => `${c.name}@${c.version}`),
+        ...(contentUpdate ? [`content@${contentUpdate.version}`] : []),
+      ];
       promoted.push(...names);
       d.log(`promoted ${names.join(', ')} in one manifest update`);
     }
@@ -248,7 +291,9 @@ export async function deploy(d: DeployDeps): Promise<DeployResult> {
       const failures = await d.smoke(added, afterWorker);
       if (!failures.length) break;
       if (attempt >= settle.attempts) throw smokeFailed(added, failures);
-      d.log(`${label} failed its smoke check while the new Worker rolls out; re-checking in ${settle.delayMs / 1000}s (${attempt}/${settle.attempts})`);
+      d.log(
+        `${label} failed its smoke check while the new Worker rolls out; re-checking in ${settle.delayMs / 1000}s (${attempt}/${settle.attempts})`,
+      );
       await new Promise((resolve) => setTimeout(resolve, settle.delayMs));
     }
     await updateLive(d.stores, (current) => applyVersions(current, added), confirm ? { confirm } : {});
@@ -260,7 +305,9 @@ export async function deploy(d: DeployDeps): Promise<DeployResult> {
   // (another writer, or a stale read) fails the run here instead of passing silently.
   if (plan.length) {
     const lost = (m: DeploymentManifest | null) =>
-      plan.filter((part) => liveVersionOf(m, part) !== versionOf(part)).map((part) => `${part}: expected ${versionOf(part)}, live ${liveVersionOf(m, part) ?? 'none'}`);
+      plan
+        .filter((part) => liveVersionOf(m, part) !== versionOf(part))
+        .map((part) => `${part}: expected ${versionOf(part)}, live ${liveVersionOf(m, part) ?? 'none'}`);
     const { live: final, accepted } = await readLiveUntil(d.stores, (m) => lost(m).length === 0, confirm);
     if (!accepted) {
       throw new ReleaseError(
@@ -273,7 +320,7 @@ export async function deploy(d: DeployDeps): Promise<DeployResult> {
 
   await d.stores.manifests.put(DEPLOY_COMMIT, d.head);
   d.log(`recorded ${DEPLOY_COMMIT} = ${d.head.slice(0, 7)}`);
-  return { plan, base, promoted, initialized };
+  return { plan, base, affected, promoted, initialized };
 }
 
 /** The version of `part` in `manifest`, or undefined when absent. */
@@ -284,13 +331,19 @@ function liveVersionOf(manifest: DeploymentManifest | null, part: DeployPart): s
   return manifest.remotes[part]?.version;
 }
 
-function applyVersions(manifest: DeploymentManifest, versions: { name: ArtifactName; version: string }[]): DeploymentManifest {
+function applyVersions(
+  manifest: DeploymentManifest,
+  versions: { name: ArtifactName; version: string }[],
+): DeploymentManifest {
   return versions.reduce((m, v) => withVersion(m, v.name, v.version), manifest);
 }
 
 function smokeFailed(candidates: { name: string; version: string }[], failures: string[]): ReleaseError {
   const label = candidates.map((c) => `${c.name}@${c.version}`).join(', ');
-  return new ReleaseError(`smoke check failed for ${label}; nothing was promoted:\n  - ${failures.join('\n  - ')}`, 'smoke-failed');
+  return new ReleaseError(
+    `smoke check failed for ${label}; nothing was promoted:\n  - ${failures.join('\n  - ')}`,
+    'smoke-failed',
+  );
 }
 
 function describeLive(m: DeploymentManifest | null): string {
@@ -300,6 +353,9 @@ function describeLive(m: DeploymentManifest | null): string {
 }
 
 async function readContentLatest(contentDir: string): Promise<{ version: string; url: string }> {
-  const latest = JSON.parse(await readFile(join(contentDir, 'content.latest.json'), 'utf8')) as { version: string; file: string };
+  const latest = JSON.parse(await readFile(join(contentDir, 'content.latest.json'), 'utf8')) as {
+    version: string;
+    file: string;
+  };
   return { version: latest.version, url: `/content/${latest.file}` };
 }

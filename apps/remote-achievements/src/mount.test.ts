@@ -25,7 +25,10 @@ describe('achievements remote: mount contract', () => {
   it('applies route updates without remounting', async () => {
     const m = await mountAt('/achievements');
     const a = (await content()).achievements[1]!;
-    m.instance.update?.({ ...m.ctx, route: { path: `/achievements/${a.id}`, subPath: a.id, query: new URLSearchParams() } });
+    m.instance.update?.({
+      ...m.ctx,
+      route: { path: `/achievements/${a.id}`, subPath: a.id, query: new URLSearchParams() },
+    });
     await settle();
     expect(m.el.querySelector('[data-testid="achievement-detail"] h1')?.textContent).toBe(a.title);
   });

@@ -54,7 +54,10 @@ export interface SlotErrorOptions {
 }
 
 /** Show that a section couldn't be loaded, with a retry and a link to its page. Returns the retry button. */
-export function showSlotError(slot: HTMLElement, { label, href, onRetry }: SlotErrorOptions): HTMLButtonElement {
+export function showSlotError(
+  slot: HTMLElement,
+  { label, href, onRetry }: SlotErrorOptions,
+): HTMLButtonElement {
   const doc = slot.ownerDocument;
   clearSlotError(slot);
   const box = doc.createElement('div');

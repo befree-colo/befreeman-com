@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { formatDate } from '@befreeman/page-templates';
 import { patentNumber, patentUrl } from '@befreeman/content';
-import { content, mountAt, text } from '../test/harness';
+import { getBus } from '@befreeman/mfe-contract';
+import { content, mountAt, settle, text } from '../test/harness';
 
 const items = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('[data-testid="patents"] > li')];
 
@@ -24,6 +25,41 @@ describe('patents remote: mount contract', () => {
   it('adopts its stylesheet into the host shadow root', async () => {
     const m = await mountAt();
     expect(m.root.adoptedStyleSheets.length).toBeGreaterThan(0);
+  });
+});
+
+describe('entity:focus', () => {
+  it('highlights and scrolls to a focused patent', async () => {
+    const b = await content();
+    const target = b.patents[b.patents.length - 1]!;
+    const m = await mountAt();
+    getBus('agent').publish('entity:focus', { type: 'patent', id: target.id });
+    await settle();
+    const li = m.el.querySelector<HTMLElement>(`li[data-entity-id="${target.id}"]`)!;
+    expect(li.dataset['focused']).toBe('true');
+    expect(li.classList.contains('bf-focused')).toBe(true);
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    expect(m.el.querySelectorAll('li.bf-focused')).toHaveLength(1);
+  });
+
+  it('ignores other entity types and patents it does not show', async () => {
+    const b = await content();
+    const m = await mountAt();
+    getBus('agent').publish('entity:focus', { type: 'skill', id: b.patents[0]!.id });
+    getBus('agent').publish('entity:focus', { type: 'patent', id: 'not-here' });
+    await settle();
+    expect(m.el.querySelectorAll('li.bf-focused')).toHaveLength(0);
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('stops listening once unmounted', async () => {
+    const b = await content();
+    const m = await mountAt();
+    await m.instance.unmount();
+    expect(() =>
+      getBus('agent').publish('entity:focus', { type: 'patent', id: b.patents[0]!.id }),
+    ).not.toThrow();
+    expect(m.bus.live()).toBe(0);
   });
 });
 
@@ -70,6 +106,8 @@ describe('patents list', () => {
     history.replaceState({}, '', `/patents#${target.id}`);
     const m = await mountAt();
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts[0]).toBe(m.el.querySelector(`[data-entity-id="${target.id}"]`));
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts[0]).toBe(
+      m.el.querySelector(`[data-entity-id="${target.id}"]`),
+    );
   });
 });

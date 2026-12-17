@@ -67,7 +67,10 @@ export const roleSchema = z
     responsibilities: z.array(z.string().min(1)).min(1),
     placeholder,
   })
-  .refine((r) => r.end === null || r.end >= r.start, { message: 'end must not be before start', path: ['end'] });
+  .refine((r) => r.end === null || r.end >= r.start, {
+    message: 'end must not be before start',
+    path: ['end'],
+  });
 
 export const metricSchema = z.object({
   label: z.string().min(1),

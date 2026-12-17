@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@befreeman/agent-core": "workspace:*",
     "@befreeman/content": "workspace:*",
     "@befreeman/mfe-contract": "workspace:*",
     "@befreeman/page-templates": "workspace:*"

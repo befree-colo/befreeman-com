@@ -4,7 +4,9 @@ import { formatDate } from '@befreeman/page-templates';
 import { patentNumber } from '@befreeman/content';
 import { content, mountAt, text } from '../test/harness';
 
-const items = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('[data-testid="patents-summary"] li')];
+const items = (el: HTMLElement) => [
+  ...el.querySelectorAll<HTMLElement>('[data-testid="patents-summary"] li'),
+];
 
 async function withPatents(n: number): Promise<CareerContentBundle> {
   const b = await content();

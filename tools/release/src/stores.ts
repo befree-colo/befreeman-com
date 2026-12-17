@@ -71,7 +71,12 @@ const REMOTE_CONCURRENCY = 8;
  * - `remote`: real Cloudflare R2/KV (needs CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID).
  * - `local`: the same local storage `wrangler dev` serves (apps/edge/.wrangler/state).
  */
-export function wranglerStores(opts: { cwd: string; bucket: string; env?: string; mode: 'local' | 'remote' }): Stores {
+export function wranglerStores(opts: {
+  cwd: string;
+  bucket: string;
+  env?: string;
+  mode: 'local' | 'remote';
+}): Stores {
   const envArgs = opts.env ? ['--env', opts.env] : [];
   const where = opts.mode === 'local' ? '--local' : '--remote';
   const wrangler = async (args: string[]) =>
@@ -82,7 +87,15 @@ export function wranglerStores(opts: { cwd: string; bucket: string; env?: string
       exists: async (key) => {
         const dir = await mkdtemp(join(tmpdir(), 'bf-r2-'));
         try {
-          await wrangler(['r2', 'object', 'get', `${opts.bucket}/${key}`, '--file', join(dir, 'probe'), where]);
+          await wrangler([
+            'r2',
+            'object',
+            'get',
+            `${opts.bucket}/${key}`,
+            '--file',
+            join(dir, 'probe'),
+            where,
+          ]);
           return true;
         } catch {
           return false;
@@ -109,7 +122,17 @@ export function wranglerStores(opts: { cwd: string; bucket: string; env?: string
         try {
           const file = join(dir, 'body');
           await writeFile(file, body);
-          await wrangler(['r2', 'object', 'put', `${opts.bucket}/${key}`, '--file', file, '--content-type', contentType, where]);
+          await wrangler([
+            'r2',
+            'object',
+            'put',
+            `${opts.bucket}/${key}`,
+            '--file',
+            file,
+            '--content-type',
+            contentType,
+            where,
+          ]);
         } finally {
           await rm(dir, { recursive: true, force: true });
         }
@@ -138,7 +161,16 @@ export function wranglerStores(opts: { cwd: string; bucket: string; env?: string
         await wrangler(['kv', 'key', 'put', key, value, '--binding', 'MANIFESTS', where]);
       },
       list: async (prefix) => {
-        const { stdout } = await wrangler(['kv', 'key', 'list', '--binding', 'MANIFESTS', '--prefix', prefix, where]);
+        const { stdout } = await wrangler([
+          'kv',
+          'key',
+          'list',
+          '--binding',
+          'MANIFESTS',
+          '--prefix',
+          prefix,
+          where,
+        ]);
         return (JSON.parse(stdout) as { name: string }[]).map((k) => k.name);
       },
     },

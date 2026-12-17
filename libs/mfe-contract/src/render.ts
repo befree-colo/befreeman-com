@@ -6,16 +6,27 @@ import type { RemoteRoute } from './route';
  * the release tool stores the result as a fragment and the Worker streams it into
  * the matching slot. See openspec `remote-rendering`.
  */
-export const VIEW_NAMES = ['summary', 'page'] as const;
-/** `summary`: the remote's preview on the home page. `page`: its own route. */
+export const VIEW_NAMES = ['summary', 'page', 'panel'] as const;
+/**
+ * `summary`: the remote's preview on the home page. `page`: its own route.
+ * `panel`: a site-wide view in a slot on every page, outside `<main>` (the agent's launcher).
+ */
 export type ViewName = (typeof VIEW_NAMES)[number];
 
-/** When a view loads its remote's JavaScript. */
-export const JS_POLICIES = ['never', 'visible', 'load'] as const;
+/**
+ * When a view loads its remote's JavaScript. `interaction`: only after the visitor
+ * activates the view (click, Enter or Space inside its slot); allowed only on `panel`.
+ */
+export const JS_POLICIES = ['never', 'visible', 'load', 'interaction'] as const;
 export type JsPolicy = (typeof JS_POLICIES)[number];
 
 export interface ViewSpec {
   js: JsPolicy;
+  /**
+   * Stylesheets this view links in place of the entry's `styles`; `[]` links none. For a view whose server markup
+   * needs far less than the remote (the agent's launcher, on every page), so pages don't pay for the rest.
+   */
+  styles?: string[];
 }
 
 export interface RenderInput<TContent = unknown> {
@@ -40,6 +51,11 @@ export interface RenderEntry<TContent = unknown> {
   subPaths?(content: TContent): string[];
 }
 
+/** The stylesheets a view's fragment links, relative to the remote's versioned root. */
+export function viewStyles(entry: Pick<RenderEntry, 'views' | 'styles'>, view: ViewName): string[] {
+  return entry.views[view]?.styles ?? entry.styles;
+}
+
 /** The route a view is rendered for: `/` for a summary, else the remote's page or one of its sub-pages. */
 export function viewRoute(page: string, view: ViewName, subPath = ''): RemoteRoute {
   const path = view === 'summary' ? '/' : subPath ? `${page}/${subPath}` : page;
@@ -62,8 +78,15 @@ export function isJsPolicy(value: string | null | undefined): value is JsPolicy 
 }
 
 /** Storage key of a fragment, independent of any manifest. */
-export function fragmentKeyFor(name: string, version: string, contentVersion: string, view: ViewName, subPath = ''): string {
-  if (subPath && (view !== 'page' || !isSubPath(subPath))) throw new Error(`"${subPath}" is not a valid sub-page of a ${view} view`);
+export function fragmentKeyFor(
+  name: string,
+  version: string,
+  contentVersion: string,
+  view: ViewName,
+  subPath = '',
+): string {
+  if (subPath && (view !== 'page' || !isSubPath(subPath)))
+    throw new Error(`"${subPath}" is not a valid sub-page of a ${view} view`);
   return `fragments/${name}/${version}/${contentVersion}/${view}${subPath && `/${subPath}`}.html`;
 }
 
@@ -72,14 +95,24 @@ export function fragmentKeyFor(name: string, version: string, contentVersion: st
  * or null when the manifest does not reference that remote or the sub-path can't
  * name a sub-page. Keys come from the manifest, so a page can never pair a fragment with other versions than its manifest.
  */
-export function fragmentKey(manifest: DeploymentManifest, name: string, view: ViewName, subPath = ''): string | null {
+export function fragmentKey(
+  manifest: DeploymentManifest,
+  name: string,
+  view: ViewName,
+  subPath = '',
+): string | null {
   const remote = manifest.remotes[name];
   if (!remote || (subPath && !isSubPath(subPath))) return null;
   return fragmentKeyFor(name, remote.version, manifest.content.version, view, subPath);
 }
 
 /** Same-origin URL the shell fetches a fragment from on in-app navigation. */
-export function fragmentUrl(manifest: DeploymentManifest, name: string, view: ViewName, subPath = ''): string | null {
+export function fragmentUrl(
+  manifest: DeploymentManifest,
+  name: string,
+  view: ViewName,
+  subPath = '',
+): string | null {
   const key = fragmentKey(manifest, name, view, subPath);
   return key ? `/${key}` : null;
 }
@@ -118,7 +151,7 @@ export function fragmentEnvelope(p: FragmentParts): string {
   );
 }
 
-/** A remote slot a page declares, e.g. `patents:summary` or `achievements:page/<id>`. */
+/** A remote slot a page declares, e.g. `patents:summary`, `achievements:page/<id>` or `agent:panel`. */
 export interface DeclaredSlot {
   name: string;
   view: ViewName;
@@ -126,7 +159,7 @@ export interface DeclaredSlot {
   subPath: string;
 }
 
-const DECLARED_SLOT = /^([a-z][a-z0-9-]*):(summary|page)(?:\/(.+))?$/;
+const DECLARED_SLOT = /^([a-z][a-z0-9-]*):(summary|page|panel)(?:\/(.+))?$/;
 
 /** `<meta name="bf-slots" content="patents:summary,…">`: the remote slots on a pre-rendered page. */
 const SLOTS_META = /<meta name="bf-slots" content="([^"]*)"/;
@@ -157,9 +190,12 @@ export function stylesheetPreloads(fragments: Iterable<string>): string {
 export function fillSlotsText(html: string, fragments: Map<string, string>): string {
   const preloads = stylesheetPreloads(fragments.values());
   let out = preloads ? html.replace('</head>', `${preloads}</head>`) : html;
-  out = out.replace(/(<(\w+)\b[^>]*\bdata-slot="([a-z][a-z0-9-]*)"[^>]*\bdata-view="(summary|page)"[^>]*>)(<\/\2>)/g, (whole, open: string, _tag, name: string, view: string, close: string) => {
-    const fragment = fragments.get(`${name}/${view}`);
-    return fragment ? `${open}${fragment}${close}` : whole;
-  });
+  out = out.replace(
+    /(<(\w+)\b[^>]*\bdata-slot="([a-z][a-z0-9-]*)"[^>]*\bdata-view="(summary|page|panel)"[^>]*>)(<\/\2>)/g,
+    (whole, open: string, _tag, name: string, view: string, close: string) => {
+      const fragment = fragments.get(`${name}/${view}`);
+      return fragment ? `${open}${fragment}${close}` : whole;
+    },
+  );
   return out;
 }

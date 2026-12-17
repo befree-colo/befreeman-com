@@ -3,10 +3,7 @@
   "name": "edge",
   "projectType": "application",
   "sourceRoot": "apps/edge/src",
-  "tags": [
-    "type:app",
-    "platform:cloudflare"
-  ],
+  "tags": ["type:app", "platform:cloudflare"],
   "targets": {
     "test": {
       "command": "vitest run",
@@ -28,9 +25,7 @@
       "continuous": true,
       "dependsOn": [
         {
-          "projects": [
-            "prerender"
-          ],
+          "projects": ["prerender"],
           "target": "run"
         }
       ]
@@ -42,9 +37,7 @@
       },
       "dependsOn": [
         {
-          "projects": [
-            "prerender"
-          ],
+          "projects": ["prerender"],
           "target": "run"
         }
       ]

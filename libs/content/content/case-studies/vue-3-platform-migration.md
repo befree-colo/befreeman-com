@@ -4,6 +4,7 @@ summary: As technical lead, I staged the application shell's upgrade so the team
 role: liveperson-principal-engineer
 achievements: [vue-3-migration]
 ---
+
 ## Problem
 
 Our platform ran on Vue 2, which was heading out of support. It was not one application but a shared UI shell hosting

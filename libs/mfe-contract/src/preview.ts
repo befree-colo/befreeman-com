@@ -13,7 +13,13 @@ export interface PreviewOverride {
 const encoder = new TextEncoder();
 
 async function hmacHex(secret: string, message: string): Promise<string> {
-  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(message)));
   return [...sig].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
@@ -48,14 +54,22 @@ export async function signPreview(
 ): Promise<Record<string, string>> {
   const override = formatOverrides(overrides);
   const exp = String(Math.floor(now / 1000) + ttlSeconds);
-  return { [PREVIEW_PARAMS.override]: override, [PREVIEW_PARAMS.exp]: exp, [PREVIEW_PARAMS.token]: await hmacHex(secret, `${override}|${exp}`) };
+  return {
+    [PREVIEW_PARAMS.override]: override,
+    [PREVIEW_PARAMS.exp]: exp,
+    [PREVIEW_PARAMS.token]: await hmacHex(secret, `${override}|${exp}`),
+  };
 }
 
 export type PreviewVerdict =
   | { ok: true; overrides: PreviewOverride[] }
   | { ok: false; reason: 'missing' | 'malformed' | 'expired' | 'bad-signature' | 'no-secret' };
 
-export async function verifyPreview(params: URLSearchParams, secret: string | undefined, now: number = Date.now()): Promise<PreviewVerdict> {
+export async function verifyPreview(
+  params: URLSearchParams,
+  secret: string | undefined,
+  now: number = Date.now(),
+): Promise<PreviewVerdict> {
   const override = params.get(PREVIEW_PARAMS.override);
   const exp = params.get(PREVIEW_PARAMS.exp);
   const token = params.get(PREVIEW_PARAMS.token);

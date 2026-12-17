@@ -12,13 +12,18 @@ const bundle = {
 beforeEach(() => {
   vi.restoreAllMocks();
   document.title = 'as served';
-  document.body.innerHTML = '<span data-brand> Ada </span><main id="main" data-route-path="/"><p>pre-rendered</p></main>';
+  document.body.innerHTML =
+    '<span data-brand> Ada </span><main id="main" data-route-path="/"><p>pre-rendered</p></main>';
 });
 
 function setup(fetchBundle: () => Promise<CareerContentBundle> = async () => bundle) {
   const fetched = vi.fn(fetchBundle);
   const reload = vi.fn();
-  return { fetched, reload, view: createView({ doc: document, content: createContentLoader(fetched), reload }) };
+  return {
+    fetched,
+    reload,
+    view: createView({ doc: document, content: createContentLoader(fetched), reload }),
+  };
 }
 const main = () => document.getElementById('main')!;
 

@@ -1,10 +1,12 @@
 import type { DeploymentManifest } from '@befreeman/mfe-contract';
+import { statusKey } from './mounts';
 import type { RemoteStatus } from './mounts';
 
 /**
  * Visitor-toggleable view that outlines every remote and labels it with its name,
  * framework, and deployed version (or "unavailable" with the attempted version).
- * A section shown from the HTML its remote published, with no JavaScript, is labeled "summary".
+ * A section shown from the HTML its remote published, with no JavaScript, is labeled "summary". The site-wide
+ * agent slot is labeled "panel", and until its first use, "loads when used"; without its remote, it has no label.
  */
 export class ArchitectureView {
   private enabled = false;
@@ -39,8 +41,13 @@ export class ArchitectureView {
     if (shellLabel) shellLabel.textContent = `shell · host · ${this.manifest?.shell?.version ?? 'dev'}`;
     for (const slot of this.doc.querySelectorAll<HTMLElement>('[data-slot]')) {
       const name = slot.dataset['slot'] ?? '?';
-      const status = this.statuses().get(name);
+      const panel = slot.dataset['view'] === 'panel';
+      const status = this.statuses().get(statusKey(name, slot.dataset['view']));
       const entry = this.manifest?.remotes[name];
+      if (panel && !entry && !status) {
+        slot.querySelector(':scope > .bf-arch-label')?.remove();
+        continue;
+      }
       let label = slot.querySelector<HTMLElement>(':scope > .bf-arch-label');
       if (!label) {
         label = this.doc.createElement('span');
@@ -50,8 +57,13 @@ export class ArchitectureView {
       const framework = entry?.framework ?? status?.framework ?? 'unknown';
       const version = entry?.version ?? status?.version ?? 'n/a';
       label.dataset['state'] = status?.state ?? 'pending';
-      const suffix = status?.state === 'mounted' ? '' : status?.state === 'summary' ? ' · summary' : ' · loading';
-      label.textContent = status?.state === 'failed' ? `${name} · unavailable · tried ${version}` : `${name} · ${framework} · ${version}${suffix}`;
+      const waiting = panel ? ' · loads when used' : ' · summary';
+      const suffix = status?.state === 'mounted' ? '' : status?.state === 'summary' ? waiting : ' · loading';
+      const kind = panel ? ' · panel' : '';
+      label.textContent =
+        status?.state === 'failed'
+          ? `${name}${kind} · unavailable · tried ${version}`
+          : `${name} · ${framework} · ${version}${kind}${suffix}`;
     }
   }
 }

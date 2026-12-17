@@ -5,8 +5,10 @@ import { content, mountAt, run, text } from '../test/harness';
 import { fills } from '../test/setup';
 import { buildRadar } from './radar';
 
-const skillButton = (el: HTMLElement, id: string) => el.querySelector<HTMLButtonElement>(`button[data-skill="${id}"]`)!;
-const key = (target: Element, k: string) => target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true }));
+const skillButton = (el: HTMLElement, id: string) =>
+  el.querySelector<HTMLButtonElement>(`button[data-skill="${id}"]`)!;
+const key = (target: Element, k: string) =>
+  target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true }));
 
 beforeEach(() => {
   fills.length = 0;
@@ -61,14 +63,18 @@ describe('skills radar', () => {
     expect(skillButton(m.el, skill).getAttribute('aria-pressed')).toBe('true');
     const detail = m.el.querySelector('[data-testid="skill-detail"]')!;
     const expected = b.achievements.filter((a) => a.skills.includes(skill));
-    expect([...detail.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(expected.map((a) => `/achievements/${a.id}`));
+    expect([...detail.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(
+      expected.map((a) => `/achievements/${a.id}`),
+    );
   });
 
   it('is fully keyboard operable: one tab stop, arrows move, Enter selects, links reachable', async () => {
     const b = await content();
     const m = await mountAt();
     const ordered = b.skillCategories.flatMap((c) => c.skills);
-    const tabbable = [...m.el.querySelectorAll<HTMLButtonElement>('button[data-skill]')].filter((x) => x.tabIndex === 0);
+    const tabbable = [...m.el.querySelectorAll<HTMLButtonElement>('button[data-skill]')].filter(
+      (x) => x.tabIndex === 0,
+    );
     expect(tabbable.map((x) => x.dataset['skill'])).toEqual([ordered[0]]); // roving tabindex
 
     skillButton(m.el, ordered[0]!).focus();
@@ -95,7 +101,10 @@ describe('skills radar', () => {
     const e = new MouseEvent('click', { bubbles: true, cancelable: true });
     await run(() => link.dispatchEvent(e));
     expect(e.defaultPrevented).toBe(true);
-    expect(m.bus.published.at(-1)).toEqual({ name: 'nav:request', payload: { path: link.getAttribute('href') } });
+    expect(m.bus.published.at(-1)).toEqual({
+      name: 'nav:request',
+      payload: { path: link.getAttribute('href') },
+    });
   });
 
   it('offers a table view as the text alternative', async () => {
@@ -124,7 +133,9 @@ describe('entity:focus and theme:changed', () => {
     await run(() => void getBus('agent').publish('entity:focus', { type: 'skill', id: 'java' }));
     expect(skillButton(m.el, 'java').getAttribute('aria-pressed')).toBe('true');
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
-    expect(m.el.querySelector<HTMLCanvasElement>('[data-testid="radar-canvas"]')!.dataset['selected']).toBe('java');
+    expect(m.el.querySelector<HTMLCanvasElement>('[data-testid="radar-canvas"]')!.dataset['selected']).toBe(
+      'java',
+    );
   });
 
   it('ignores focus on entities it does not display', async () => {

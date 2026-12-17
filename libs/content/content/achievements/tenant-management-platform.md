@@ -10,5 +10,6 @@ metrics:
   - { label: Built solo in, value: "4 weeks" }
 caseStudy: syntrix-concept-to-production
 ---
+
 The application signs people in through company SSO and authorizes them per resource. It collects data from the
 deployed Syntrix systems on a schedule, over secure machine-to-machine tokens, and stores it in Couchbase.

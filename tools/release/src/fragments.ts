@@ -4,7 +4,16 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { DeploymentManifest } from '@befreeman/mfe-contract/manifest';
 import { REMOTE_REGISTRY, isRegisteredRemote } from '@befreeman/mfe-contract/registry';
-import { fragmentEnvelope, fragmentKeyFor, isSubPath, remoteAssetUrl, viewRoute } from '@befreeman/mfe-contract/render';
+import {
+  fragmentEnvelope,
+  fragmentKeyFor,
+  isJsPolicy,
+  isSubPath,
+  isViewName,
+  remoteAssetUrl,
+  viewRoute,
+  viewStyles,
+} from '@befreeman/mfe-contract/render';
 import type { RenderEntry, ViewName } from '@befreeman/mfe-contract/render';
 import { ReleaseError } from './errors';
 import type { ArtifactStore, Stores } from './stores';
@@ -21,7 +30,12 @@ const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
 /** Import a stored server-render entry from a temp file (never from a URL). */
-async function loadEntry(stores: Stores, name: string, version: string, dir: string): Promise<RenderEntry | null> {
+async function loadEntry(
+  stores: Stores,
+  name: string,
+  version: string,
+  dir: string,
+): Promise<RenderEntry | null> {
   const bytes = await stores.artifacts.get(renderEntryKey(name, version));
   if (!bytes) return null;
   const file = join(dir, `${name}-${version}.mjs`);
@@ -30,8 +44,22 @@ async function loadEntry(stores: Stores, name: string, version: string, dir: str
   if (!mod.default || typeof mod.default.render !== 'function' || !mod.default.views) {
     throw new Error('ssr/render.mjs does not export a RenderEntry as its default export');
   }
-  const { summary } = mod.default.views;
-  if (summary && summary.js !== 'never') throw new Error(`its summary view declares js "${summary.js}", but a summary must be "never"`);
+  for (const [view, spec] of Object.entries(mod.default.views) as [
+    string,
+    { js?: string; styles?: unknown } | undefined,
+  ][]) {
+    if (!isViewName(view)) throw new Error(`it declares an unknown view "${view}"`);
+    const js = spec?.js;
+    if (!isJsPolicy(js)) throw new Error(`its ${view} view declares an unknown js policy "${js}"`);
+    if (view === 'summary' && js !== 'never')
+      throw new Error(`its summary view declares js "${js}", but a summary must be "never"`);
+    if (js === 'interaction' && view !== 'panel')
+      throw new Error(`its ${view} view declares js "interaction", which only a panel view may`);
+    const styles = spec?.styles;
+    if (styles !== undefined && !(Array.isArray(styles) && styles.every((s) => typeof s === 'string'))) {
+      throw new Error(`its ${view} view declares styles that are not a list of stylesheet paths`);
+    }
+  }
   return mod.default;
 }
 
@@ -68,7 +96,8 @@ async function inParallel<T>(items: T[], limit: number, task: (item: T) => Promi
   if (failure) throw (failure as { error: unknown }).error;
 }
 
-const describeView = (job: Pick<Job, 'view' | 'subPath'>) => (job.subPath ? `the ${job.view} view of "${job.subPath}"` : `the ${job.view} view`);
+const describeView = (job: Pick<Job, 'view' | 'subPath'>) =>
+  job.subPath ? `the ${job.view} view of "${job.subPath}"` : `the ${job.view} view`;
 
 /**
  * Make sure a fragment exists for every view and sub-page of every remote in `manifest`,
@@ -78,7 +107,11 @@ const describeView = (job: Pick<Job, 'view' | 'subPath'>) => (job.subPath ? `the
  *
  * Storage calls overlap up to the store's `concurrency`; rendering is one at a time.
  */
-export async function ensureFragments(stores: Stores, manifest: DeploymentManifest, opts: { only?: string[] } = {}): Promise<EnsureResult> {
+export async function ensureFragments(
+  stores: Stores,
+  manifest: DeploymentManifest,
+  opts: { only?: string[] } = {},
+): Promise<EnsureResult> {
   const result: EnsureResult = { rendered: [] };
   const known = ensured.get(stores.artifacts) ?? new Set<string>();
   ensured.set(stores.artifacts, known);
@@ -104,10 +137,17 @@ export async function ensureFragments(stores: Stores, manifest: DeploymentManife
       try {
         entry = await loadEntry(stores, name, version, dir);
       } catch (error) {
-        throw new ReleaseError(`could not load the server-render entry of ${where(name, version)}: ${message(error)}`, 'render-failed');
+        throw new ReleaseError(
+          `could not load the server-render entry of ${where(name, version)}: ${message(error)}`,
+          'render-failed',
+        );
       }
       // Every remote renders its own views: a version without an entry can't go live.
-      if (!entry) throw new ReleaseError(`${name}@${version} has no server-render entry (ssr/render.mjs)`, 'render-failed');
+      if (!entry)
+        throw new ReleaseError(
+          `${name}@${version} has no server-render entry (ssr/render.mjs)`,
+          'render-failed',
+        );
       done.add(pair(name, version));
       let subPaths: string[] = [];
       if (entry.subPaths) {
@@ -115,14 +155,28 @@ export async function ensureFragments(stores: Stores, manifest: DeploymentManife
           content ??= await readContent(stores, manifest);
           subPaths = entry.subPaths(content);
         } catch (error) {
-          throw new ReleaseError(`could not list the sub-pages of ${where(name, version)}: ${message(error)}`, 'render-failed');
+          throw new ReleaseError(
+            `could not list the sub-pages of ${where(name, version)}: ${message(error)}`,
+            'render-failed',
+          );
         }
         const bad = subPaths.find((s) => !isSubPath(s));
-        if (bad !== undefined) throw new ReleaseError(`${where(name, version)} lists an invalid sub-page "${bad}"`, 'render-failed');
+        if (bad !== undefined)
+          throw new ReleaseError(
+            `${where(name, version)} lists an invalid sub-page "${bad}"`,
+            'render-failed',
+          );
       }
       for (const view of Object.keys(entry.views) as ViewName[]) {
         for (const subPath of view === 'page' ? ['', ...subPaths] : ['']) {
-          jobs.push({ name, version, view, subPath, key: fragmentKeyFor(name, version, contentVersion, view, subPath), entry });
+          jobs.push({
+            name,
+            version,
+            view,
+            subPath,
+            key: fragmentKeyFor(name, version, contentVersion, view, subPath),
+            entry,
+          });
         }
       }
     }
@@ -139,10 +193,18 @@ export async function ensureFragments(stores: Stores, manifest: DeploymentManife
         content ??= await readContent(stores, manifest);
         const page = isRegisteredRemote(name) ? REMOTE_REGISTRY[name].page : '/';
         const html = await entry.render(view, { content, route: viewRoute(page, view, subPath) });
-        const styles = entry.styles.map((s) => remoteAssetUrl(name, version, s));
-        writes.push({ job, body: encoder.encode(fragmentEnvelope({ name, version, view, js: entry.views[view]?.js ?? 'load', styles, html })) });
+        const styles = viewStyles(entry, view).map((s) => remoteAssetUrl(name, version, s));
+        writes.push({
+          job,
+          body: encoder.encode(
+            fragmentEnvelope({ name, version, view, js: entry.views[view]?.js ?? 'load', styles, html }),
+          ),
+        });
       } catch (error) {
-        throw new ReleaseError(`could not render ${describeView(job)} of ${where(name, version)}: ${message(error)}`, 'render-failed');
+        throw new ReleaseError(
+          `could not render ${describeView(job)} of ${where(name, version)}: ${message(error)}`,
+          'render-failed',
+        );
       }
     }
 
@@ -150,7 +212,10 @@ export async function ensureFragments(stores: Stores, manifest: DeploymentManife
       try {
         await stores.artifacts.put(job.key, body, 'text/html; charset=utf-8');
       } catch (error) {
-        throw new ReleaseError(`could not store ${describeView(job)} of ${where(job.name, job.version)}: ${message(error)}`, 'render-failed');
+        throw new ReleaseError(
+          `could not store ${describeView(job)} of ${where(job.name, job.version)}: ${message(error)}`,
+          'render-failed',
+        );
       }
       result.rendered.push(job.key);
     });

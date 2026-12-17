@@ -20,7 +20,16 @@ Before committing, check `git branch --show-current` matches the convention. If 
 
 The site's point is runtime composition of independently built remotes, and the `microfrontend-composition` spec requires it ("Content sections are remotes"). Any new page or section that presents career content MUST be a remote, never markup the shell renders on its own.
 
-- **The shell owns only:** the header and navigation, the footer and contact path, the theme, the home page hero, routing, the not-found page, the architecture view, and the loading and error states of each remote's slot. It never renders section markup inside a slot.
+- **The shell owns only:** the header and navigation, the footer and contact path, the theme, the home page hero, routing, the not-found page, the architecture view, the loading and error states of each remote's slot, and the placement of the site-wide slot (the agent's panel, after the footer on every page). It never renders section markup inside a slot, the site-wide one included: the agent's launcher and panel belong to the agent remote.
 - **A new content page means a new remote,** or a new route in an existing remote. It owns its prefix in `libs/page-templates/src/routes.ts`, is listed in `REMOTE_REGISTRY` (`libs/mfe-contract/src/registry.ts`) and the release tool's `PROJECT_ARTIFACTS`, mounts through `defineRemote`, and publishes its views as HTML through a server-render entry (`src/ssr.ts` or `src/ssr.tsx`, built to `ssr/render.mjs`). The release tool refuses a remote version without one.
 - **Section labels belong to the section.** A section's eyebrow, heading and introduction are rendered by its remote, in both its server-rendered and mounted views, so they stay inside the slot. Don't put them in shell markup around the slot.
 - **When planning,** state which remote owns the change in the proposal and design. "A shell page with no remote" is not an acceptable option. If a change seems to need one, stop and ask.
+
+## Formatting is Prettier's, and CI enforces it
+
+`pnpm format:check` runs in CI on every pull request and on main, and fails the build on any unformatted file. Don't wrap lines by hand to a width of your own: the config (`.prettierrc.json`, 110 columns) decides.
+
+- **Before committing,** run `pnpm format` (or `pnpm exec prettier --write <files>`). The pre-commit hook (`simple-git-hooks` + `lint-staged`, installed by `pnpm install`) also formats staged files.
+- **Generated files** (`libs/design-system/css`, `libs/ui-components/types` and `custom-elements.json`, the OpenSpec skills in `.agents` and `.claude`) are in `.prettierignore`: their generators own them, and tests compare them with fresh output.
+- **Code inside template literals is never formatted** (`embeddedLanguageFormatting: off`): the `html` templates' whitespace is their output.
+- If `pnpm format:check` fails straight after `pnpm format`, Prettier is unstable on that code: restructure the statement rather than reformatting it by hand.

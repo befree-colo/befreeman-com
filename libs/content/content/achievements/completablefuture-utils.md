@@ -8,6 +8,7 @@ impact:
   - Adds what the JDK still lacks, such as cancellation pass-through and periodic scheduling that returns a CompletableFuture
   - Modernized for Java 25 in November 2026 with Claude Code, fixing two failure-handling bugs and growing the suite to 20 tests
 ---
+
 I wrote [completablefuture-utils](https://bitbucket.org/befree/completablefuture-utils) as an early adopter of
 CompletableFuture. It wraps `ExecutorService` and `ScheduledExecutorService` so that every task you submit or schedule
 comes back as a CompletableFuture you can compose.

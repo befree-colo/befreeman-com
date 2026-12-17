@@ -6,7 +6,14 @@ import { withTimeout } from './timeout';
  * The shell mounts no remote until all of them are defined, so `ui` can't be rolled back to a version missing one
  * (see "Roll back" in docs/operations.md).
  */
-export const UI_TAGS = ['bf-button', 'bf-card', 'bf-chip', 'bf-chip-picker', 'bf-dialog', 'bf-theme-toggle'] as const satisfies readonly BfTag[];
+export const UI_TAGS = [
+  'bf-button',
+  'bf-card',
+  'bf-chip',
+  'bf-chip-picker',
+  'bf-dialog',
+  'bf-theme-toggle',
+] as const satisfies readonly BfTag[];
 /** Fails to compile if the library gains a tag this list is missing. */
 const everyTagListed: [Exclude<BfTag, (typeof UI_TAGS)[number]>] extends [never] ? true : false = true;
 void everyTagListed;
@@ -15,7 +22,11 @@ void everyTagListed;
  * Load the shared component library once (it registers every bf-* tag) and resolve
  * when all tags are defined. Remotes are mounted only after this resolves.
  */
-export async function loadUi(entry: string, timeoutMs: number, importer: (url: string) => Promise<unknown> = (url) => import(/* webpackIgnore: true */ url)): Promise<void> {
+export async function loadUi(
+  entry: string,
+  timeoutMs: number,
+  importer: (url: string) => Promise<unknown> = (url) => import(/* webpackIgnore: true */ url),
+): Promise<void> {
   await withTimeout(
     (async () => {
       await importer(entry);

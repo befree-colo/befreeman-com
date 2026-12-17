@@ -29,7 +29,10 @@ export const sourceKey = (type: EntityType, id: string) => `${type}:${id}`;
  * Cross-entity checks the per-entity schemas cannot express:
  * unique ids within each type and every reference resolving to exactly one entity.
  */
-export function validateReferences(content: UnversionedBundle, sources: SourceMap = new Map()): ContentIssue[] {
+export function validateReferences(
+  content: UnversionedBundle,
+  sources: SourceMap = new Map(),
+): ContentIssue[] {
   const issues: ContentIssue[] = [];
   const where = (type: EntityType, id: string) => sources.get(sourceKey(type, id)) ?? `${type}/${id}`;
 
@@ -37,7 +40,11 @@ export function validateReferences(content: UnversionedBundle, sources: SourceMa
     const seen = new Map<string, T>();
     for (const item of items) {
       if (seen.has(item.id)) {
-        issues.push({ file: where(type, item.id), entity: `${type}:${item.id}`, message: `duplicate ${type} id "${item.id}"` });
+        issues.push({
+          file: where(type, item.id),
+          entity: `${type}:${item.id}`,
+          message: `duplicate ${type} id "${item.id}"`,
+        });
       } else {
         seen.set(item.id, item);
       }
@@ -50,7 +57,14 @@ export function validateReferences(content: UnversionedBundle, sources: SourceMa
   const caseStudies = index('caseStudy', content.caseStudies);
   const skills = index('skill', content.skills);
 
-  const ref = (type: EntityType, id: string, field: string, target: Map<string, unknown>, targetType: EntityType, value: string) => {
+  const ref = (
+    type: EntityType,
+    id: string,
+    field: string,
+    target: Map<string, unknown>,
+    targetType: EntityType,
+    value: string,
+  ) => {
     if (!target.has(value)) {
       issues.push({
         file: where(type, id),
@@ -71,7 +85,10 @@ export function validateReferences(content: UnversionedBundle, sources: SourceMa
   for (const [number, ids] of byNumber) {
     if (ids.length < 2) continue;
     for (const id of ids) {
-      const others = ids.filter((x) => x !== id).map((x) => `"${x}"`).join(', ');
+      const others = ids
+        .filter((x) => x !== id)
+        .map((x) => `"${x}"`)
+        .join(', ');
       issues.push({
         file: where('patent', id),
         entity: `patent:${id}`,

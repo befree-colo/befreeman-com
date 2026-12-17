@@ -6,7 +6,11 @@ import { z } from './zod';
  */
 export const MANIFEST_VERSION = 1 as const;
 
-const versionSchema = z.string().min(1).max(64).regex(/^[0-9A-Za-z.+_-]+$/, 'invalid version string');
+const versionSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[0-9A-Za-z.+_-]+$/, 'invalid version string');
 
 export const remoteEntrySchema = z.object({
   version: versionSchema,

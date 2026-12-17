@@ -1,6 +1,6 @@
 import './styles.css';
 import { configureBus, getBus } from '@befreeman/mfe-contract';
-import { contactLinks, footer, matchRoute } from '@befreeman/page-templates';
+import { contactLinks, footer, matchRoute, panelSlot } from '@befreeman/page-templates';
 import type { RouteMatch } from '@befreeman/page-templates';
 import { ArchitectureView } from './app/arch-view';
 import { initContact } from './app/contact';
@@ -27,6 +27,18 @@ async function renderChrome(doc: Document, content: ContentLoader) {
   if (links) links.innerHTML = contactLinks(bundle).__html;
 }
 
+/** The site-wide slots follow the footer. A pre-rendered page has them; the dev server's template doesn't. */
+function ensureSiteWideSlots(doc: Document) {
+  if (doc.querySelector('[data-slot][data-view="panel"]')) return;
+  doc.getElementById('contact')?.insertAdjacentHTML('afterend', panelSlot().__html);
+}
+
+/** Site-wide slots step aside on their own remote's page (the agent's panel on `/ask`, which is the conversation). */
+function placeSiteWideSlots(doc: Document, route: RouteMatch) {
+  for (const slot of doc.querySelectorAll<HTMLElement>('[data-slot][data-view="panel"]'))
+    slot.hidden = route.owner === slot.dataset['slot'];
+}
+
 async function bootstrap(doc: Document = document): Promise<void> {
   configureBus({ diagnostics: !PRODUCTION });
   const bus = getBus('shell');
@@ -47,7 +59,12 @@ async function bootstrap(doc: Document = document): Promise<void> {
   const ui = loadUi(manifest.ui.entry, UI_TIMEOUT_MS);
   ui.catch((error: unknown) => {
     console.error('[shell] shared ui components failed to load', error);
-    bus.publish('remote:error', { name: 'ui', version: manifest.ui.version, phase: 'load', message: String(error) });
+    bus.publish('remote:error', {
+      name: 'ui',
+      version: manifest.ui.version,
+      phase: 'load',
+      message: String(error),
+    });
   });
 
   mounts = new MountManager({
@@ -76,12 +93,18 @@ async function bootstrap(doc: Document = document): Promise<void> {
       window.scrollTo({ top: 0 });
       main.focus({ preventScroll: true });
     }
+    placeSiteWideSlots(doc, route);
     bus.publish('route:changed', { path: route.path, subPath: route.subPath, owner: route.owner });
     remotes.mountRoute(route, main);
   };
 
   const router = createRouter(bus, (route, prev) => show(route, prev));
-  await show(router.current ?? matchRoute(location.pathname), null);
+  const first = router.current ?? matchRoute(location.pathname);
+  await show(first, null);
+  // Once, outside the route root: navigation never unmounts the panel, so its conversation stays open.
+  ensureSiteWideSlots(doc);
+  placeSiteWideSlots(doc, first);
+  remotes.mountSiteWide(() => router.current, doc);
   doc.documentElement.dataset['shellReady'] = 'true';
 }
 

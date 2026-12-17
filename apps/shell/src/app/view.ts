@@ -22,7 +22,11 @@ export function createView({ doc, content, reload }: ViewDeps) {
      * render replaced this one or the page is being loaded from the server instead. `clear` runs just before
      * the old view is removed.
      */
-    async render(route: RouteMatch, initial: boolean, clear: () => Promise<void> = async () => undefined): Promise<HTMLElement | null> {
+    async render(
+      route: RouteMatch,
+      initial: boolean,
+      clear: () => Promise<void> = async () => undefined,
+    ): Promise<HTMLElement | null> {
       const ticket = ++latest;
       const main = doc.getElementById('main');
       if (!main) throw new Error('missing <main id="main">');

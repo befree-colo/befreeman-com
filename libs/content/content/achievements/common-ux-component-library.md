@@ -10,4 +10,5 @@ impact:
   - Kept the library moving forward while staying backwards compatible, so consuming teams didn't break
 featured: true
 ---
+
 I was the technical owner, lead developer and architect, with contributing developers from multiple teams.

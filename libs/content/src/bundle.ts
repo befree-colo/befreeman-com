@@ -10,7 +10,9 @@ import type { UnversionedBundle } from './validate';
 export function stableStringify(value: unknown): string {
   return JSON.stringify(value, (_key, v: unknown) =>
     v && typeof v === 'object' && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)))
+      ? Object.fromEntries(
+          Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)),
+        )
       : v,
   );
 }
@@ -47,6 +49,9 @@ export async function writeBundle(contentDir: string, outDir: string): Promise<W
     if (/^content\.[0-9a-f]+\.json$/.test(old) && old !== fileName) await rm(join(outDir, old));
   }
   await writeFile(join(outDir, fileName), JSON.stringify(bundle));
-  await writeFile(join(outDir, 'content.latest.json'), JSON.stringify({ version: bundle.version, file: fileName }, null, 2));
+  await writeFile(
+    join(outDir, 'content.latest.json'),
+    JSON.stringify({ version: bundle.version, file: fileName }, null, 2),
+  );
   return { bundle, fileName, warning: formatPlaceholderWarning(bundle.placeholders) };
 }

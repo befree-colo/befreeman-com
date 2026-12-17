@@ -11,6 +11,7 @@ metrics:
   - { label: Jobs monitored per hour, value: "100,000+" }
 featured: true
 ---
+
 The dashboard let users add, remove, and rearrange widgets, and it saved each user's layout.
 
 On the backend, we moved event monitoring from JavaScript to Java, with Akka actors consuming RabbitMQ events

@@ -18,7 +18,8 @@
     "graph": "nx graph",
     "serve:composed": "nx run e2e:serve-composed",
     "dev": "nx run shell:serve",
-    "release": "tsx tools/release/src/cli.ts"
+    "release": "tsx tools/release/src/cli.ts",
+    "prepare": "simple-git-hooks"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
@@ -45,10 +46,12 @@
     "eslint-config-prettier": "10.1.8",
     "eslint-plugin-vue": "10.12.1",
     "jsdom": "^26.1.0",
+    "lint-staged": "17.7.0",
     "nx": "24.0.6",
     "postcss": "8.5.32",
     "postcss-loader": "8.2.1",
     "prettier": "3.10.1",
+    "simple-git-hooks": "2.14.0",
     "tailwindcss": "4.3.5",
     "tslib": "2.8.1",
     "tsx": "4.23.15",
@@ -57,5 +60,11 @@
     "vite": "8.3.8",
     "vitest": "4.1.12",
     "vue-eslint-parser": "10.4.2"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "pnpm exec lint-staged"
+  },
+  "lint-staged": {
+    "*": "prettier --write --ignore-unknown"
   }
 }

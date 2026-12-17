@@ -1,0 +1,27 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "agent-eval",
+  "projectType": "application",
+  "sourceRoot": "apps/agent-eval/src",
+  "tags": ["type:app"],
+  "targets": {
+    "eval": {
+      "command": "tsx src/cli.ts",
+      "options": {
+        "cwd": "{projectRoot}"
+      }
+    },
+    "test": {
+      "command": "vitest run",
+      "options": {
+        "cwd": "{projectRoot}"
+      }
+    },
+    "typecheck": {
+      "command": "tsc -p tsconfig.json --noEmit",
+      "options": {
+        "cwd": "{projectRoot}"
+      }
+    }
+  }
+}

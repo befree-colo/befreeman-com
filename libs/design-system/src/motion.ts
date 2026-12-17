@@ -4,7 +4,9 @@ import type { AnimationName, DurationName, EasingName } from './tokens';
 export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 /** True when the visitor's system asks for reduced motion (false outside the browser). */
-export function prefersReducedMotion(win: Pick<Window, 'matchMedia'> | undefined = globalThis.window): boolean {
+export function prefersReducedMotion(
+  win: Pick<Window, 'matchMedia'> | undefined = globalThis.window,
+): boolean {
   return !!win?.matchMedia?.(REDUCED_MOTION_QUERY).matches;
 }
 
@@ -67,11 +69,18 @@ export function animate(
     if (last && el instanceof HTMLElement) {
       for (const [prop, value] of Object.entries(last)) {
         if (prop !== 'offset' && prop !== 'easing' && prop !== 'composite' && value != null) {
-          el.style.setProperty(prop.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), String(value));
+          el.style.setProperty(
+            prop.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`),
+            String(value),
+          );
         }
       }
     }
     return null;
   }
-  return el.animate(keyframes, { duration, easing: motion.easings[options.easing ?? 'standard'], fill: options.fill ?? 'both' });
+  return el.animate(keyframes, {
+    duration,
+    easing: motion.easings[options.easing ?? 'standard'],
+    fill: options.fill ?? 'both',
+  });
 }

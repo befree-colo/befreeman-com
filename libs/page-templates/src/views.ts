@@ -2,7 +2,7 @@ import type { CareerContentBundle } from '@befreeman/content';
 import { html } from './html';
 import type { SafeHtml } from './html';
 import type { ViewName } from '@befreeman/mfe-contract/render';
-import type { RemoteName, RouteMatch } from './routes';
+import type { RemoteName, RouteMatch, SectionRemote } from './routes';
 
 /*
  * Static, crawlable markup shared by the pre-renderer and the shell's client-side
@@ -16,13 +16,14 @@ const SLOT_MIN_HEIGHT: Record<RemoteName, string> = {
   timeline: 'min-h-[32rem]',
   skills: 'min-h-[30rem]',
   patents: 'min-h-[40rem]',
+  agent: 'min-h-[24rem]',
 };
 
 /**
  * Space each home page section holds while its summary loads: just under its real height at each breakpoint
  * (measured 2026-12-10), so a late summary barely moves what follows. Re-measure when a summary's content changes.
  */
-const SUMMARY_MIN_HEIGHT: Record<RemoteName, string> = {
+const SUMMARY_MIN_HEIGHT: Record<SectionRemote, string> = {
   achievements: 'min-h-[144rem] sm:min-h-[83rem] lg:min-h-[61rem]',
   timeline: 'min-h-[53rem] sm:min-h-[40rem] lg:min-h-[38rem]',
   skills: 'min-h-[54rem] sm:min-h-[46rem] md:min-h-[30rem] lg:min-h-[28rem]',
@@ -30,8 +31,19 @@ const SUMMARY_MIN_HEIGHT: Record<RemoteName, string> = {
 };
 
 function slot(name: RemoteName, view: ViewName = 'page'): SafeHtml {
-  const height = view === 'summary' ? SUMMARY_MIN_HEIGHT[name] : SLOT_MIN_HEIGHT[name];
+  const height = view === 'summary' && name !== 'agent' ? SUMMARY_MIN_HEIGHT[name] : SLOT_MIN_HEIGHT[name];
   return html`<div class="bf-slot relative ${height}" data-slot="${name}" data-view="${view}"></div>`;
+}
+
+/**
+ * The site-wide agent slot, the same on every page and placed after `<main>`. It holds no space: its fragment is a
+ * fixed-position launcher. The shell keeps it outside the route root, so navigation never empties it.
+ * `hidden` on the agent's own page, `/ask`, where the page is the conversation and a launcher would link to itself.
+ */
+export function panelSlot({ hidden = false }: { hidden?: boolean } = {}): SafeHtml {
+  return hidden
+    ? html`<div class="bf-slot" data-slot="agent" data-view="panel" hidden></div>`
+    : html`<div class="bf-slot" data-slot="agent" data-view="panel"></div>`;
 }
 
 /** The content the shell's own markup uses. Sections get theirs from their remote. */
@@ -73,6 +85,9 @@ export function routeView(route: RouteMatch, b: ShellContent | null): SafeHtml {
     case 'patents':
       // Remote-rendered: the patents remote supplies the heading and list.
       return html`<div class="py-16">${slot('patents')}</div>`;
+    case 'ask':
+      // Remote-rendered: the agent remote supplies the introduction, the conversation and the contact path.
+      return html`<div class="py-16">${slot('agent')}</div>`;
     case 'not-found':
       return notFound();
   }

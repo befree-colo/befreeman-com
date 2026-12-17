@@ -32,14 +32,22 @@ export function playwrightSmoke(baseUrl: string, secret: string, timeoutMs = 20_
         page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
         page.on('pageerror', (e) => errors.push(String(e)));
         try {
-          const res = await page.goto(`${baseUrl}${REMOTE_REGISTRY[name].page}?${query}`, { waitUntil: 'domcontentloaded' });
+          const res = await page.goto(`${baseUrl}${REMOTE_REGISTRY[name].page}?${query}`, {
+            waitUntil: 'domcontentloaded',
+          });
           failures.push(...fragmentFailures(name, res?.headers() ?? {}));
-          const preview = await page.evaluate(async () => (await fetch('/mfe-manifest.json', { cache: 'no-store' })).headers.get('x-bf-preview'));
-          if (preview !== 'applied') failures.push(`${name}: preview override not applied (${preview ?? 'no header'})`);
+          const preview = await page.evaluate(async () =>
+            (await fetch('/mfe-manifest.json', { cache: 'no-store' })).headers.get('x-bf-preview'),
+          );
+          if (preview !== 'applied')
+            failures.push(`${name}: preview override not applied (${preview ?? 'no header'})`);
           const slot = page.locator(`[data-slot="${name}"]`);
           await slot.waitFor({ timeout: timeoutMs });
           await page.waitForFunction(
-            (n) => ['mounted', 'failed'].includes(document.querySelector(`[data-slot="${n}"]`)?.getAttribute('data-remote-state') ?? ''),
+            (n) =>
+              ['mounted', 'failed'].includes(
+                document.querySelector(`[data-slot="${n}"]`)?.getAttribute('data-remote-state') ?? '',
+              ),
             name,
             { timeout: timeoutMs },
           );

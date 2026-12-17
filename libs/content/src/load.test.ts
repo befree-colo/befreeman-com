@@ -20,7 +20,8 @@ async function issuesFor(files: FixtureFiles): Promise<string[]> {
   try {
     await load(files);
   } catch (error) {
-    if (error instanceof ContentValidationError) return error.issues.map((i) => `${i.file} [${i.entity}]: ${i.message}`);
+    if (error instanceof ContentValidationError)
+      return error.issues.map((i) => `${i.file} [${i.entity}]: ${i.message}`);
     throw error;
   }
   return [];
@@ -53,7 +54,10 @@ describe('loadContent', () => {
 
   it('fails on a dangling reference, naming the achievement and the missing role', async () => {
     const files = validFiles();
-    files['achievements/ci-speedup.md'] = files['achievements/ci-speedup.md']!.replace('role: globex', 'role: initech');
+    files['achievements/ci-speedup.md'] = files['achievements/ci-speedup.md']!.replace(
+      'role: globex',
+      'role: initech',
+    );
     expect(await issuesFor(files)).toEqual([
       'achievements/ci-speedup.md [achievement:ci-speedup]: role references missing role id "initech"',
     ]);
@@ -94,15 +98,23 @@ describe('loadContent', () => {
 
   it('fails on a malformed patent number, naming the patent', async () => {
     const files = validFiles();
-    files['patents/us12155684b2.md'] = files['patents/us12155684b2.md']!.replace('number: US12155684B2', 'number: "12155684"');
+    files['patents/us12155684b2.md'] = files['patents/us12155684b2.md']!.replace(
+      'number: US12155684B2',
+      'number: "12155684"',
+    );
     const issues = await issuesFor(files);
     expect(issues).toHaveLength(1);
-    expect(issues[0]).toMatch(/^patents\/us12155684b2\.md \[patent:us12155684b2\]: number: must be a U\.S\. publication number/);
+    expect(issues[0]).toMatch(
+      /^patents\/us12155684b2\.md \[patent:us12155684b2\]: number: must be a U\.S\. publication number/,
+    );
   });
 
   it('fails on a duplicate patent number, naming both patents', async () => {
     const files = validFiles();
-    files['patents/us12155684b2.md'] = files['patents/us12155684b2.md']!.replace('US12155684B2', 'US11372705B1');
+    files['patents/us12155684b2.md'] = files['patents/us12155684b2.md']!.replace(
+      'US12155684B2',
+      'US11372705B1',
+    );
     expect(await issuesFor(files)).toEqual([
       'patents/us12155684b2.md [patent:us12155684b2]: publication number US11372705B1 is also used by patent "us11372705b1"',
       'patents/us11372705b1.md [patent:us11372705b1]: publication number US11372705B1 is also used by patent "us12155684b2"',
@@ -111,7 +123,10 @@ describe('loadContent', () => {
 
   it('fails when a patent references a missing role, naming both', async () => {
     const files = validFiles();
-    files['patents/us11372705b1.md'] = files['patents/us11372705b1.md']!.replace('role: globex', 'role: initech');
+    files['patents/us11372705b1.md'] = files['patents/us11372705b1.md']!.replace(
+      'role: globex',
+      'role: initech',
+    );
     expect(await issuesFor(files)).toEqual([
       'patents/us11372705b1.md [patent:us11372705b1]: role references missing role id "initech"',
     ]);
@@ -130,13 +145,17 @@ describe('loadContent', () => {
 
   it('fails on a duplicate skill id across categories', async () => {
     const files = validFiles();
-    files['skills.yaml'] += `  - id: more\n    name: More\n    skills:\n      - { id: aws, name: AWS again, proficiency: 2 }\n`;
+    files['skills.yaml'] +=
+      `  - id: more\n    name: More\n    skills:\n      - { id: aws, name: AWS again, proficiency: 2 }\n`;
     expect((await issuesFor(files)).join('\n')).toMatch(/duplicate skill id "aws"/);
   });
 
   it('fails on a missing impact statement, naming the achievement', async () => {
     const files = validFiles();
-    files['achievements/ci-speedup.md'] = files['achievements/ci-speedup.md']!.replace('impact: [Builds 4x faster]', 'impact: []');
+    files['achievements/ci-speedup.md'] = files['achievements/ci-speedup.md']!.replace(
+      'impact: [Builds 4x faster]',
+      'impact: []',
+    );
     const issues = await issuesFor(files);
     expect(issues).toEqual([
       'achievements/ci-speedup.md [achievement:ci-speedup]: impact: at least one impact statement is required',
@@ -145,8 +164,14 @@ describe('loadContent', () => {
 
   it('reports every problem at once', async () => {
     const files = validFiles();
-    files['achievements/ci-speedup.md'] = files['achievements/ci-speedup.md']!.replace('impact: [Builds 4x faster]', 'impact: []');
-    files['achievements/cloud-migration.md'] = files['achievements/cloud-migration.md']!.replace('role: acme', 'role: nobody');
+    files['achievements/ci-speedup.md'] = files['achievements/ci-speedup.md']!.replace(
+      'impact: [Builds 4x faster]',
+      'impact: []',
+    );
+    files['achievements/cloud-migration.md'] = files['achievements/cloud-migration.md']!.replace(
+      'role: acme',
+      'role: nobody',
+    );
     expect(await issuesFor(files)).toHaveLength(2);
   });
 
@@ -198,11 +223,20 @@ describe('loadContent', () => {
 
   it('counts placeholders by type and formats a warning', async () => {
     const files = validFiles();
-    files['roles/acme.md'] = files['roles/acme.md']!.replace('company: Acme', 'company: Acme\nplaceholder: true');
-    files['skills.yaml'] = files['skills.yaml']!.replace('proficiency: 5, years: 8', 'proficiency: 5, years: 8, placeholder: true');
+    files['roles/acme.md'] = files['roles/acme.md']!.replace(
+      'company: Acme',
+      'company: Acme\nplaceholder: true',
+    );
+    files['skills.yaml'] = files['skills.yaml']!.replace(
+      'proficiency: 5, years: 8',
+      'proficiency: 5, years: 8, placeholder: true',
+    );
     const { content } = await load(files);
     const report = countPlaceholders(content);
-    expect(report).toEqual({ total: 2, byType: { profile: 0, role: 1, achievement: 0, caseStudy: 0, skill: 1, patent: 0 } });
+    expect(report).toEqual({
+      total: 2,
+      byType: { profile: 0, role: 1, achievement: 0, caseStudy: 0, skill: 1, patent: 0 },
+    });
     expect(formatPlaceholderWarning(report)).toBe(
       '⚠ 2 placeholder content entities remain (role: 1, skill: 1). Replace them before launch.',
     );

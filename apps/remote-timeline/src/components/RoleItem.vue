@@ -45,9 +45,17 @@ function enter(el: Element, done: () => void) {
       :class="focused ? 'bg-accent-2' : 'bg-accent'"
       aria-hidden="true"
     />
-    <bf-card :variant="focused ? 'glow' : 'raised'" :highlighted="focused" class="block" :class="{ 'motion-safe:animate-rise': store.entrance }">
+    <bf-card
+      :variant="focused ? 'glow' : 'raised'"
+      :highlighted="focused"
+      class="block"
+      :class="{ 'motion-safe:animate-rise': store.entrance }"
+    >
       <span slot="heading" class="flex flex-col gap-1">
-        <span class="font-mono text-sm font-normal text-ink-muted">{{ formatRange(role.start, role.end) }}</span>
+        <span
+          class="font-mono text-sm font-normal text-ink-muted"
+          >{{ formatRange(role.start, role.end) }}</span
+        >
         <span>{{ role.title }}</span>
         <span class="text-base font-semibold text-accent">{{ role.company }}</span>
       </span>
@@ -61,8 +69,19 @@ function enter(el: Element, done: () => void) {
         @click="store.toggle(role.id)"
       >
         {{ expanded ? 'Show less' : 'Responsibilities & achievements' }}
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
-          class="transition-transform duration-token-base" :class="expanded ? 'rotate-180' : ''"><path d="M6 9l6 6 6-6" /></svg>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          class="transition-transform duration-token-base"
+          :class="expanded ? 'rotate-180' : ''"
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
       </button>
       <Transition :css="false" @enter="enter">
         <div v-if="expanded" :id="panelId" class="mt-5 space-y-5 text-ink" data-testid="panel">
@@ -78,12 +97,24 @@ function enter(el: Element, done: () => void) {
             <h4 class="font-display text-lg font-bold">Achievements</h4>
             <ul class="mt-2 space-y-2">
               <li v-for="a in achievements" :key="a.id">
-                <a :href="`/achievements/${a.id}`" class="font-semibold" @click="store.navigate(`/achievements/${a.id}`, $event)">{{ a.title }}</a>
+                <a
+                  :href="`/achievements/${a.id}`"
+                  class="font-semibold"
+                  @click="store.navigate(`/achievements/${a.id}`, $event)"
+                  >{{ a.title }}</a
+                >
                 <span class="block text-sm text-ink-muted">{{ a.summary }}</span>
               </li>
             </ul>
             <p class="mt-4">
-              <bf-button variant="secondary" size="sm" :href="`/achievements?role=${role.id}`" data-testid="role-achievements" @click="store.navigate(`/achievements?role=${role.id}`, $event)">See achievements from this role</bf-button>
+              <bf-button
+                variant="secondary"
+                size="sm"
+                :href="`/achievements?role=${role.id}`"
+                data-testid="role-achievements"
+                @click="store.navigate(`/achievements?role=${role.id}`, $event)"
+                >See achievements from this role</bf-button
+              >
             </p>
           </div>
         </div>

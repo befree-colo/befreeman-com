@@ -11,6 +11,7 @@ metrics:
   - { label: Faster, value: "93%" }
 featured: true
 ---
+
 I diagnosed the 45-second First Contentful Paint and designed the fix plan the team implemented.
 
 - **Frontend:** lazy-loaded the micro-frontends, deferred non-critical assets to the end of the page, and removed

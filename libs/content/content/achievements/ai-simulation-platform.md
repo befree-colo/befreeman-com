@@ -19,6 +19,7 @@ metrics:
 caseStudy: syntrix-concept-to-production
 featured: true
 ---
+
 Syntrix runs simulated customer conversations to evaluate AI or human agent responses for accuracy, tone, and guardrail
 adherence before real customers are affected. It uses Claude and Gemini to help users create synthetic customers.
 

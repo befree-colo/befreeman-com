@@ -35,7 +35,13 @@ const inlineCssRule = {
 
 for (const config of configs) {
   for (const rule of config.module?.rules ?? []) {
-    if (rule && typeof rule === 'object' && String(rule.test).includes('css') && Array.isArray(rule.oneOf) && !String(rule.test).includes('scss')) {
+    if (
+      rule &&
+      typeof rule === 'object' &&
+      String(rule.test).includes('css') &&
+      Array.isArray(rule.oneOf) &&
+      !String(rule.test).includes('scss')
+    ) {
       rule.oneOf.unshift(inlineCssRule);
     }
   }

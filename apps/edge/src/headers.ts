@@ -1,7 +1,11 @@
-/** Same-origin only: every script (shell, remotes, ui) is served from this origin. */
+/** Turnstile, the agent's human check: loaded only after a visitor opens the agent panel (remote-deployment spec). */
+export const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
+
+/** Same-origin only, except Turnstile: every script of the site itself (shell, remotes, ui) is served from this origin. */
 export const CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  `script-src 'self' ${TURNSTILE_ORIGIN}`,
+  `frame-src ${TURNSTILE_ORIGIN}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",

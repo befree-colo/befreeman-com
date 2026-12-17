@@ -24,6 +24,11 @@ export interface RemoteContext<TContent = unknown> {
    * route. The shell always sets it; treat a missing value as `page`.
    */
   view?: ViewName;
+  /**
+   * Set on a view with the `interaction` policy when the mount was caused by the
+   * visitor activating it, so the remote opens straight away (the agent panel).
+   */
+  activated?: boolean;
   content: TContent;
   bus: EventBus;
   theme: Theme;
@@ -73,7 +78,9 @@ export function defineRemote<TContent = unknown>(mountImpl: Mount<TContent>): Mo
           el.replaceChildren();
         }
       },
-      ...(instance.update ? { update: (next: RemoteContext<TContent>) => instance.update?.({ ...next, bus }) } : {}),
+      ...(instance.update
+        ? { update: (next: RemoteContext<TContent>) => instance.update?.({ ...next, bus }) }
+        : {}),
     };
   };
 }

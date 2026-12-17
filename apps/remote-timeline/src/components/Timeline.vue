@@ -15,7 +15,11 @@ const store = inject(STORE)!;
       <p class="mt-4 text-lg text-ink-muted">The roles that shaped how I build software.</p>
     </header>
     <div class="mb-6 flex justify-end">
-      <div class="inline-flex rounded-pill bg-surface-sunken p-1 ring-1 ring-border" role="group" aria-label="Timeline display">
+      <div
+        class="inline-flex rounded-pill bg-surface-sunken p-1 ring-1 ring-border"
+        role="group"
+        aria-label="Timeline display"
+      >
         <button
           v-for="m in (['timeline', 'list'] as const)"
           :key="m"
@@ -30,7 +34,11 @@ const store = inject(STORE)!;
       </div>
     </div>
 
-    <ol v-if="store.state.mode === 'timeline'" class="relative space-y-8 before:absolute before:top-2 before:bottom-2 before:left-2.5 before:w-0.5 before:bg-linear-to-b before:from-accent before:to-accent-2" data-testid="timeline">
+    <ol
+      v-if="store.state.mode === 'timeline'"
+      class="relative space-y-8 before:absolute before:top-2 before:bottom-2 before:left-2.5 before:w-0.5 before:bg-linear-to-b before:from-accent before:to-accent-2"
+      data-testid="timeline"
+    >
       <RoleItem v-for="(role, i) in store.state.content.roles" :key="role.id" :role="role" :index="i" />
     </ol>
 
@@ -45,7 +53,12 @@ const store = inject(STORE)!;
         </ul>
         <ul class="mt-2">
           <li v-for="a in store.achievementsByRole.value.get(role.id) ?? []" :key="a.id">
-            Achievement: <a :href="`/achievements/${a.id}`" @click="store.navigate(`/achievements/${a.id}`, $event)">{{ a.title }}</a>
+            Achievement:
+            <a
+              :href="`/achievements/${a.id}`"
+              @click="store.navigate(`/achievements/${a.id}`, $event)"
+              >{{ a.title }}</a
+            >
           </li>
         </ul>
       </li>

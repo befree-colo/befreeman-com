@@ -54,7 +54,9 @@ describe('built server-render entry (dist/apps/remote-achievements/ssr/render.mj
   });
 
   it('renders only the app root, not a document', async () => {
-    const html = await (await builtEntry()).render('summary', { content: await content(), route: route('/') });
+    const html = await (
+      await builtEntry()
+    ).render('summary', { content: await content(), route: route('/') });
     expect(html).toMatch(/^<bf-achievements-root[ >]/);
     expect(html).toMatch(/<\/bf-achievements-root>$/);
     expect(html).not.toMatch(/<(html|head|body|script|style)\b/);
@@ -64,8 +66,12 @@ describe('built server-render entry (dist/apps/remote-achievements/ssr/render.mj
     const b = await content();
     const doc = dom(await (await builtEntry()).render('page', { content: b, route: route('/achievements') }));
     const cards = [...doc.querySelectorAll('li[data-entity-id]')];
-    expect(cards.map((c) => c.querySelector('a[slot="heading"]')?.getAttribute('href'))).toEqual(b.achievements.map((a) => `/achievements/${a.id}`));
-    expect(doc.querySelectorAll('button, input, [tabindex], bf-chip-picker, bf-chip[interactive]')).toHaveLength(0);
+    expect(cards.map((c) => c.querySelector('a[slot="heading"]')?.getAttribute('href'))).toEqual(
+      b.achievements.map((a) => `/achievements/${a.id}`),
+    );
+    expect(
+      doc.querySelectorAll('button, input, [tabindex], bf-chip-picker, bf-chip[interactive]'),
+    ).toHaveLength(0);
     const held = [...doc.querySelectorAll('[data-testid="filter-placeholder"]')];
     expect(held).toHaveLength(2);
     for (const row of held) {
@@ -74,17 +80,23 @@ describe('built server-render entry (dist/apps/remote-achievements/ssr/render.mj
     }
     expect(held[0]!.querySelectorAll('bf-chip')).toHaveLength(TOP_TECH_LIMIT);
     expect([...held[1]!.querySelectorAll('bf-chip')].map(squash)).toEqual(b.roles.map((r) => r.company));
-    expect(squash(doc.querySelector('[data-testid="result-count"]'))).toBe(`Showing ${b.achievements.length} of ${b.achievements.length} achievements`);
+    expect(squash(doc.querySelector('[data-testid="result-count"]'))).toBe(
+      `Showing ${b.achievements.length} of ${b.achievements.length} achievements`,
+    );
   });
 
   it('renders every achievement, with real links and no shared buttons', async () => {
     const b = await content();
     const entry = await builtEntry();
     for (const a of b.achievements) {
-      const doc = dom(await entry.render('page', { content: b, route: route(`/achievements/${a.id}`, a.id) }));
+      const doc = dom(
+        await entry.render('page', { content: b, route: route(`/achievements/${a.id}`, a.id) }),
+      );
       expect(doc.querySelector('h1')?.textContent).toBe(a.title);
       expect(doc.querySelector('[data-testid="role-achievements"]')?.outerHTML).toMatch(/^<a /);
-      expect(doc.querySelector('[data-testid="role-achievements"]')?.getAttribute('href')).toBe(`/achievements?role=${a.role}`);
+      expect(doc.querySelector('[data-testid="role-achievements"]')?.getAttribute('href')).toBe(
+        `/achievements?role=${a.role}`,
+      );
       expect(doc.querySelector('bf-button')).toBeNull();
       expect(!!doc.querySelector('[data-testid="case-study"]')).toBe(!!a.caseStudy);
     }
@@ -93,7 +105,9 @@ describe('built server-render entry (dist/apps/remote-achievements/ssr/render.mj
   it('keeps the links written in an achievement’s own text', async () => {
     const b = await content();
     const id = 'data-protection-patents';
-    const html = await (await builtEntry()).render('page', { content: b, route: route(`/achievements/${id}`, id) });
+    const html = await (
+      await builtEntry()
+    ).render('page', { content: b, route: route(`/achievements/${id}`, id) });
     expect(html).toContain('<a href="/patents">all of my issued patents</a>');
   });
 
@@ -103,7 +117,9 @@ describe('built server-render entry (dist/apps/remote-achievements/ssr/render.mj
     const [x, y] = b.achievements as [(typeof b.achievements)[0], (typeof b.achievements)[0]];
     const [first, bad, second] = await Promise.allSettled([
       entry.render('page', { content: b, route: route(`/achievements/${x.id}`, x.id) }),
-      Promise.resolve().then(() => entry.render('page', { content: null as never, route: route('/achievements') })),
+      Promise.resolve().then(() =>
+        entry.render('page', { content: null as never, route: route('/achievements') }),
+      ),
       entry.render('page', { content: b, route: route(`/achievements/${y.id}`, y.id) }),
     ]);
     expect(first.status === 'fulfilled' && dom(first.value).querySelector('h1')?.textContent).toBe(x.title);

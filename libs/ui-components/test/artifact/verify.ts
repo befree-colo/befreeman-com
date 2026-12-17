@@ -18,7 +18,10 @@ try {
   await page.route('https://ui.test/**', (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/ui.js') return route.fulfill({ contentType: 'text/javascript', body: code });
-    return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head></head><body></body></html>' });
+    return route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><html><head></head><body></body></html>',
+    });
   });
   await page.goto('https://ui.test/');
   await page.addScriptTag({ url: 'https://ui.test/ui.js', type: 'module' });
@@ -31,10 +34,14 @@ try {
   }, TAGS);
   const missing = TAGS.filter((t) => !defined.includes(t));
   if (missing.length || errors.length) {
-    console.error(`✖ ui.js artifact check failed. Missing: ${missing.join(', ') || 'none'}. Errors: ${errors.join('; ') || 'none'}`);
+    console.error(
+      `✖ ui.js artifact check failed. Missing: ${missing.join(', ') || 'none'}. Errors: ${errors.join('; ') || 'none'}`,
+    );
     process.exitCode = 1;
   } else {
-    console.log(`✔ ui.js (${(code.length / 1024).toFixed(1)} KiB) defines ${defined.join(', ')} in a blank page`);
+    console.log(
+      `✔ ui.js (${(code.length / 1024).toFixed(1)} KiB) defines ${defined.join(', ')} in a blank page`,
+    );
   }
 } finally {
   await browser.close();

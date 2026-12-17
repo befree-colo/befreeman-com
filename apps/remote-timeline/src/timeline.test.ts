@@ -5,7 +5,8 @@ import { setReducedMotion } from '../test/setup';
 import { formatRange } from './format';
 
 const item = (el: HTMLElement, id: string) => el.querySelector<HTMLElement>(`li[data-entity-id="${id}"]`)!;
-const expandButton = (el: HTMLElement, id: string) => item(el, id).querySelector<HTMLButtonElement>('[data-testid="expand"]')!;
+const expandButton = (el: HTMLElement, id: string) =>
+  item(el, id).querySelector<HTMLButtonElement>('[data-testid="expand"]')!;
 
 beforeEach(() => {
   vi.mocked(Element.prototype.scrollIntoView).mockClear();
@@ -34,7 +35,9 @@ describe('interactive timeline', () => {
   it('lists roles newest first with dates, title, and company', async () => {
     const b = await content();
     const m = await mountAt();
-    const ids = [...m.el.querySelectorAll('[data-testid="timeline"] > li')].map((li) => li.getAttribute('data-entity-id'));
+    const ids = [...m.el.querySelectorAll('[data-testid="timeline"] > li')].map((li) =>
+      li.getAttribute('data-entity-id'),
+    );
     expect(ids).toEqual(b.roles.map((r) => r.id));
     expect(text(item(m.el, b.roles[0]!.id))).toContain(formatRange(b.roles[0]!.start, b.roles[0]!.end));
     expect(text(item(m.el, b.roles[1]!.id))).toContain(b.roles[1]!.company);
@@ -68,7 +71,10 @@ describe('interactive timeline', () => {
     const m = await mountAt();
     expandButton(m.el, b.roles[1]!.id).click();
     await settle();
-    expect(m.bus.published).toContainEqual({ name: 'entity:focus', payload: { type: 'role', id: b.roles[1]!.id } });
+    expect(m.bus.published).toContainEqual({
+      name: 'entity:focus',
+      payload: { type: 'role', id: b.roles[1]!.id },
+    });
   });
 
   it('achievement links ask the shell to navigate', async () => {
@@ -82,13 +88,18 @@ describe('interactive timeline', () => {
     const e = new MouseEvent('click', { bubbles: true, cancelable: true });
     link.dispatchEvent(e);
     expect(e.defaultPrevented).toBe(true);
-    expect(m.bus.published.at(-1)).toEqual({ name: 'nav:request', payload: { path: `/achievements/${a.id}` } });
+    expect(m.bus.published.at(-1)).toEqual({
+      name: 'nav:request',
+      payload: { path: `/achievements/${a.id}` },
+    });
   });
 
   it('offers a text-alternative list view with the same facts', async () => {
     const b = await content();
     const m = await mountAt();
-    const listButton = [...m.el.querySelectorAll('button')].find((x) => x.textContent?.trim() === 'List view')!;
+    const listButton = [...m.el.querySelectorAll('button')].find(
+      (x) => x.textContent?.trim() === 'List view',
+    )!;
     listButton.click();
     await settle();
     expect(listButton.getAttribute('aria-pressed')).toBe('true');

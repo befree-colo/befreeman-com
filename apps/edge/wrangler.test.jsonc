@@ -5,7 +5,26 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  "r2_buckets": [{ "binding": "ARTIFACTS", "bucket_name": "test-artifacts" }],
+  "r2_buckets": [
+    { "binding": "ARTIFACTS", "bucket_name": "test-artifacts" },
+    { "binding": "AGENT_LOGS", "bucket_name": "test-agent-logs" },
+  ],
   "kv_namespaces": [{ "binding": "MANIFESTS", "id": "test-manifests" }],
-  "vars": { "PREVIEW_SECRET": "test-secret", "CANONICAL_HOST": "befreeman.com" },
+  "durable_objects": {
+    "bindings": [
+      { "name": "AGENT_SESSION", "class_name": "AgentSession" },
+      { "name": "AGENT_BUDGET", "class_name": "AgentBudget" },
+    ],
+  },
+  "migrations": [{ "tag": "agent-v1", "new_sqlite_classes": ["AgentSession", "AgentBudget"] }],
+  // Rate limiters are stubbed per test; the fake provider needs no network. The Turnstile secret is
+  // Cloudflare's always-pass test secret (Siteverify itself is stubbed in tests).
+  "vars": {
+    "PREVIEW_SECRET": "test-secret",
+    "CANONICAL_HOST": "befreeman.com",
+    "AGENT_PROVIDER": "fake",
+    "AGENT_SESSION_SECRET": "test-session-secret",
+    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+    "TURNSTILE_SECRET": "1x0000000000000000000000000000000AA",
+  },
 }

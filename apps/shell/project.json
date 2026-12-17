@@ -3,23 +3,15 @@
   "name": "shell",
   "projectType": "application",
   "sourceRoot": "apps/shell/src",
-  "tags": [
-    "type:app",
-    "scope:shell"
-  ],
+  "tags": ["type:app", "scope:shell"],
   "targets": {
     "build": {
       "command": "rspack build -c rspack.config.mjs --mode production",
       "options": {
         "cwd": "{projectRoot}"
       },
-      "inputs": [
-        "production",
-        "^production"
-      ],
-      "outputs": [
-        "{workspaceRoot}/dist/apps/shell"
-      ]
+      "inputs": ["production", "^production"],
+      "outputs": ["{workspaceRoot}/dist/apps/shell"]
     },
     "serve": {
       "command": "rspack serve -c rspack.config.mjs --mode development",

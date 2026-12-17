@@ -1,4 +1,4 @@
-import { mount as mountSvelte, unmount as unmountSvelte } from 'svelte';
+import { flushSync, mount as mountSvelte, unmount as unmountSvelte } from 'svelte';
 import type { CareerContentBundle } from '@befreeman/content';
 import { adoptStyles, createShadowStyles } from '@befreeman/design-system';
 import { defineRemote } from '@befreeman/mfe-contract';
@@ -20,10 +20,22 @@ export const mount = defineRemote<CareerContentBundle>(async (el, ctx) => {
   const app = mountSvelte(component, { target: el, props: { view } });
 
   // Deep links such as /patents#us12530268b2 scroll to that patent.
+  const find = (id: string) =>
+    [...el.querySelectorAll<HTMLElement>('[data-entity-id]')].find((n) => n.dataset['entityId'] === id);
   const hash = ctx.view === 'summary' ? '' : decodeURIComponent(location.hash.slice(1));
-  if (hash) {
-    const target = [...el.querySelectorAll<HTMLElement>('[data-entity-id]')].find((n) => n.dataset['entityId'] === hash);
-    target?.scrollIntoView({ block: 'start' });
+  if (hash) find(hash)?.scrollIntoView({ block: 'start' });
+
+  // A cited patent (from the career agent, say) is highlighted and scrolled into view. Other entity types and
+  // patents this view doesn't show are ignored.
+  if (ctx.view !== 'summary') {
+    ctx.bus.subscribe('entity:focus', ({ type, id }) => {
+      if (type !== 'patent' || !view.content.patents.some((p) => p.id === id)) return;
+      view.focused = id;
+      flushSync();
+      const reduce =
+        typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      find(id)?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+    });
   }
 
   return {

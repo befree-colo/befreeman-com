@@ -1,13 +1,13 @@
 packages:
-  - "apps/*"
-  - "libs/*"
-  - "tools/*"
+  - 'apps/*'
+  - 'libs/*'
+  - 'tools/*'
 
 onlyBuiltDependencies:
-  - "@parcel/watcher"
-  - "@resvg/resvg-js"
-  - "@swc/core"
-  - "@tailwindcss/oxide"
+  - '@parcel/watcher'
+  - '@resvg/resvg-js'
+  - '@swc/core'
+  - '@tailwindcss/oxide'
   - esbuild
   - lmdb
   - msgpackr-extract

@@ -24,16 +24,14 @@ test.describe('content security policy', () => {
           .split(';')
           .map((d) => d.trim())
           .find((d) => d.startsWith('script-src')) ?? '';
-      expect(scriptSrc, path).toBe("script-src 'self'");
+      // Same-origin, except Turnstile: the agent's human check, loaded only once a visitor asks a question.
+      expect(scriptSrc, path).toBe("script-src 'self' https://challenges.cloudflare.com");
       expect(csp, path).toContain("object-src 'none'");
       expect(csp, path).toContain("frame-ancestors 'none'");
     }
   });
 
-  test('the composed site runs every remote without a single violation', async ({
-    page,
-    consoleErrors,
-  }) => {
+  test('the composed site runs every remote without a single violation', async ({ page, consoleErrors }) => {
     await page.addInitScript(recordViolations);
     for (const path of ['/', '/patents']) {
       await page.goto(path);

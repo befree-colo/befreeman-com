@@ -13,9 +13,27 @@ const live: DeploymentManifest = {
   content: { version: 'c1', url: '/content/content.c1.json' },
   ui: { version: 'u1', entry: '/ui/u1/ui.js' },
   remotes: {
-    timeline: { version: '1.0.0-a', entry: '/remotes/timeline/1.0.0-a/remoteEntry.js', type: 'module', scope: 'bf_timeline', framework: 'vue' },
-    skills: { version: '1.0.0-a', entry: '/remotes/skills/1.0.0-a/remoteEntry.js', type: 'script', scope: 'bf_skills', framework: 'react' },
-    patents: { version: '1.0.0-p', entry: '/remotes/patents/1.0.0-p/remoteEntry.js', type: 'module', scope: 'bf_patents', framework: 'svelte' },
+    timeline: {
+      version: '1.0.0-a',
+      entry: '/remotes/timeline/1.0.0-a/remoteEntry.js',
+      type: 'module',
+      scope: 'bf_timeline',
+      framework: 'vue',
+    },
+    skills: {
+      version: '1.0.0-a',
+      entry: '/remotes/skills/1.0.0-a/remoteEntry.js',
+      type: 'script',
+      scope: 'bf_skills',
+      framework: 'react',
+    },
+    patents: {
+      version: '1.0.0-p',
+      entry: '/remotes/patents/1.0.0-p/remoteEntry.js',
+      type: 'module',
+      scope: 'bf_patents',
+      framework: 'svelte',
+    },
   },
 };
 
@@ -36,17 +54,25 @@ const DETAIL_PAGE = SLOT_PAGE.replace('content="patents:page"', 'content="patent
 const assets = {
   fetch: async (req: Request) => {
     const path = new URL(req.url).pathname;
-    if (path === '/' || path === '/skills') return new Response('<!doctype html><title>page</title>', { headers: { 'content-type': 'text/html' } });
-    if (path === '/patents') return new Response(SLOT_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
-    if (path === '/patents/us-123') return new Response(DETAIL_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
-    if (path === '/home-with-preview') return new Response(HOME_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
-    return new Response('<!doctype html><title>404</title>', { status: 404, headers: { 'content-type': 'text/html' } });
+    if (path === '/' || path === '/skills')
+      return new Response('<!doctype html><title>page</title>', { headers: { 'content-type': 'text/html' } });
+    if (path === '/patents')
+      return new Response(SLOT_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    if (path === '/patents/us-123')
+      return new Response(DETAIL_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    if (path === '/home-with-preview')
+      return new Response(HOME_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    return new Response('<!doctype html><title>404</title>', {
+      status: 404,
+      headers: { 'content-type': 'text/html' },
+    });
   },
 } as unknown as Fetcher;
 
 // Explicit secret: a developer's local .dev.vars must not change test outcomes.
 const testEnv = (): Env => ({ ...(env as unknown as Env), ASSETS: assets, PREVIEW_SECRET: 'test-secret' });
-const call = (path: string, init?: RequestInit) => worker.fetch(new Request(`${ORIGIN}${path}`, init), testEnv());
+const call = (path: string, init?: RequestInit) =>
+  worker.fetch(new Request(`${ORIGIN}${path}`, init), testEnv());
 
 beforeEach(async () => {
   await env.MANIFESTS.put(LIVE_MANIFEST_KEY, JSON.stringify(live));
@@ -54,7 +80,9 @@ beforeEach(async () => {
   await env.ARTIFACTS.put('remotes/timeline/1.1.0-b/remoteEntry.js', 'export const b = 2;');
   await env.ARTIFACTS.put('ui/u2/ui.js', 'export {};');
   await env.ARTIFACTS.put('remotes/patents/0.0.0-p1/remoteEntry.js', 'export const p = 1;');
-  await env.ARTIFACTS.put('content/content.c1.json', '{"version":"c1"}', { httpMetadata: { contentType: 'application/json' } });
+  await env.ARTIFACTS.put('content/content.c1.json', '{"version":"c1"}', {
+    httpMetadata: { contentType: 'application/json' },
+  });
 });
 
 describe('static assets (shell + pre-rendered pages)', () => {
@@ -148,12 +176,18 @@ describe('signed preview override (?mfe-override)', () => {
     expect(res.headers.get('x-bf-preview')).toBe('applied');
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     const body = (await res.json()) as DeploymentManifest;
-    expect(body.remotes['timeline']).toMatchObject({ version: '1.1.0-b', entry: '/remotes/timeline/1.1.0-b/remoteEntry.js', scope: 'bf_timeline' });
+    expect(body.remotes['timeline']).toMatchObject({
+      version: '1.1.0-b',
+      entry: '/remotes/timeline/1.1.0-b/remoteEntry.js',
+      scope: 'bf_timeline',
+    });
     expect(body.remotes['skills']!.version).toBe('1.0.0-a');
   });
 
   it('can preview a ui version', async () => {
-    const body = (await (await call(`/mfe-manifest.json?${await qs([{ name: 'ui', version: 'u2' }])}`)).json()) as DeploymentManifest;
+    const body = (await (
+      await call(`/mfe-manifest.json?${await qs([{ name: 'ui', version: 'u2' }])}`)
+    ).json()) as DeploymentManifest;
     expect(body.ui).toEqual({ version: 'u2', entry: '/ui/u2/ui.js' });
   });
 
@@ -164,7 +198,9 @@ describe('signed preview override (?mfe-override)', () => {
   });
 
   it('a forged token is rejected', async () => {
-    const res = await call(`/mfe-manifest.json?${await qs([{ name: 'timeline', version: '1.1.0-b' }], 'wrong-secret')}`);
+    const res = await call(
+      `/mfe-manifest.json?${await qs([{ name: 'timeline', version: '1.1.0-b' }], 'wrong-secret')}`,
+    );
     expect(res.headers.get('x-bf-preview')).toBe('rejected: bad-signature');
     expect(((await res.json()) as DeploymentManifest).remotes['timeline']!.version).toBe('1.0.0-a');
   });
@@ -173,7 +209,13 @@ describe('signed preview override (?mfe-override)', () => {
     const res = await call(`/mfe-manifest.json?${await qs([{ name: 'patents', version: '0.0.0-p1' }])}`);
     expect(res.headers.get('x-bf-preview')).toBe('applied');
     const body = (await res.json()) as DeploymentManifest;
-    expect(body.remotes['patents']).toEqual({ version: '0.0.0-p1', entry: '/remotes/patents/0.0.0-p1/remoteEntry.js', type: 'module', scope: 'bf_patents', framework: 'svelte' });
+    expect(body.remotes['patents']).toEqual({
+      version: '0.0.0-p1',
+      entry: '/remotes/patents/0.0.0-p1/remoteEntry.js',
+      type: 'module',
+      scope: 'bf_patents',
+      framework: 'svelte',
+    });
     expect(body.remotes['timeline']!.version).toBe('1.0.0-a');
   });
 
@@ -280,30 +322,47 @@ describe('remote-rendered slots', () => {
   beforeEach(async () => {
     await env.ARTIFACTS.put('remotes/patents/1.0.0-p/remoteEntry.js', 'export {};');
     await env.ARTIFACTS.put('remotes/patents/1.1.0-q/remoteEntry.js', 'export {};');
-    await env.ARTIFACTS.put('fragments/patents/1.0.0-p/c1/page.html', fragmentFor('1.0.0-p', 'page', '<p>live page</p>'));
-    await env.ARTIFACTS.put('fragments/patents/1.0.0-p/c1/summary.html', fragmentFor('1.0.0-p', 'summary', '<p>live summary</p>'));
-    await env.ARTIFACTS.put('fragments/patents/1.1.0-q/c1/page.html', fragmentFor('1.1.0-q', 'page', '<p>candidate page</p>'));
+    await env.ARTIFACTS.put(
+      'fragments/patents/1.0.0-p/c1/page.html',
+      fragmentFor('1.0.0-p', 'page', '<p>live page</p>'),
+    );
+    await env.ARTIFACTS.put(
+      'fragments/patents/1.0.0-p/c1/summary.html',
+      fragmentFor('1.0.0-p', 'summary', '<p>live summary</p>'),
+    );
+    await env.ARTIFACTS.put(
+      'fragments/patents/1.1.0-q/c1/page.html',
+      fragmentFor('1.1.0-q', 'page', '<p>candidate page</p>'),
+    );
   });
 
   it('fills an empty slot with the live fragment and preloads its stylesheet', async () => {
     const res = await call('/patents');
     const html = await res.text();
     expect(res.status).toBe(200);
-    expect(html).toContain('<div class="bf-slot" data-slot="patents" data-view="page"><div class="bf-remote-host" data-remote="patents" data-version="1.0.0-p"');
+    expect(html).toContain(
+      '<div class="bf-slot" data-slot="patents" data-view="page"><div class="bf-remote-host" data-remote="patents" data-version="1.0.0-p"',
+    );
     expect(html).toContain('<p>live page</p>');
-    expect(html).toContain('<link rel="preload" href="/remotes/patents/1.0.0-p/styles.css" as="style"></head>');
+    expect(html).toContain(
+      '<link rel="preload" href="/remotes/patents/1.0.0-p/styles.css" as="style"></head>',
+    );
     expect(res.headers.get('x-bf-fragment-missing')).toBeNull();
     expect(res.headers.get('content-security-policy')).toContain("script-src 'self'");
   });
 
   it('fills the slots it has fragments for and leaves the others empty', async () => {
     const html = await (await call('/home-with-preview')).text();
-    expect(html).toContain('<section id="timeline"><div class="bf-slot" data-slot="timeline" data-view="summary"></div></section>');
+    expect(html).toContain(
+      '<section id="timeline"><div class="bf-slot" data-slot="timeline" data-view="summary"></div></section>',
+    );
     expect(html).toContain('<p>live summary</p>');
   });
 
   it('serves a signed preview with the candidate fragments, privately', async () => {
-    const q = new URLSearchParams(await signPreview([{ name: 'patents', version: '1.1.0-q' }], 'test-secret')).toString();
+    const q = new URLSearchParams(
+      await signPreview([{ name: 'patents', version: '1.1.0-q' }], 'test-secret'),
+    ).toString();
     const res = await call(`/patents?${q}`);
     expect(await res.text()).toContain('<p>candidate page</p>');
     expect(res.headers.get('cache-control')).toBe('private, no-store');
@@ -329,11 +388,20 @@ describe('remote-rendered slots', () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toContain('<div class="bf-slot" data-slot="patents" data-view="page"></div>');
     expect(res.headers.get('x-bf-fragment-missing')).toBe('patents/page');
-    expect(JSON.parse(String(errors[0]))).toMatchObject({ event: 'fragment-missing', remote: 'patents', version: '1.0.0-p', content: 'c9', view: 'page' });
+    expect(JSON.parse(String(errors[0]))).toMatchObject({
+      event: 'fragment-missing',
+      remote: 'patents',
+      version: '1.0.0-p',
+      content: 'c9',
+      view: 'page',
+    });
   });
 
   it('fills a sub-page with its own fragment', async () => {
-    await env.ARTIFACTS.put('fragments/patents/1.0.0-p/c1/page/us-123.html', fragmentFor('1.0.0-p', 'page', '<p>detail of us-123</p>'));
+    await env.ARTIFACTS.put(
+      'fragments/patents/1.0.0-p/c1/page/us-123.html',
+      fragmentFor('1.0.0-p', 'page', '<p>detail of us-123</p>'),
+    );
     const html = await (await call('/patents/us-123')).text();
     expect(html).toContain('<p>detail of us-123</p>');
     expect(html).not.toContain('<p>live page</p>');
@@ -345,13 +413,21 @@ describe('remote-rendered slots', () => {
     const next = structuredClone(live);
     next.content = { version: 'c8', url: '/content/content.c8.json' };
     await env.MANIFESTS.put(LIVE_MANIFEST_KEY, JSON.stringify(next));
-    await env.ARTIFACTS.put('fragments/patents/1.0.0-p/c8/page.html', fragmentFor('1.0.0-p', 'page', '<p>live page</p>'));
+    await env.ARTIFACTS.put(
+      'fragments/patents/1.0.0-p/c8/page.html',
+      fragmentFor('1.0.0-p', 'page', '<p>live page</p>'),
+    );
     const res = await call('/patents/us-123');
     spy.mockRestore();
     expect(res.status).toBe(200);
     expect(await res.text()).toContain('data-view="page"></div>');
     expect(res.headers.get('x-bf-fragment-missing')).toBe('patents/page/us-123');
-    expect(JSON.parse(String(errors[0]))).toMatchObject({ event: 'fragment-missing', remote: 'patents', view: 'page', subPath: 'us-123' });
+    expect(JSON.parse(String(errors[0]))).toMatchObject({
+      event: 'fragment-missing',
+      remote: 'patents',
+      view: 'page',
+      subPath: 'us-123',
+    });
   });
 
   it('revalidates with an ETag that changes when the manifest changes', async () => {
@@ -361,9 +437,16 @@ describe('remote-rendered slots', () => {
     expect(etag).toMatch(/^"[0-9a-f]{24}"$/);
     expect((await call('/patents', { headers: { 'if-none-match': etag! } })).status).toBe(304);
 
-    await env.ARTIFACTS.put('fragments/patents/1.1.0-q/c1/page.html', fragmentFor('1.1.0-q', 'page', '<p>candidate page</p>'));
+    await env.ARTIFACTS.put(
+      'fragments/patents/1.1.0-q/c1/page.html',
+      fragmentFor('1.1.0-q', 'page', '<p>candidate page</p>'),
+    );
     const next = structuredClone(live);
-    next.remotes['patents'] = { ...live.remotes['patents']!, version: '1.1.0-q', entry: '/remotes/patents/1.1.0-q/remoteEntry.js' };
+    next.remotes['patents'] = {
+      ...live.remotes['patents']!,
+      version: '1.1.0-q',
+      entry: '/remotes/patents/1.1.0-q/remoteEntry.js',
+    };
     await env.MANIFESTS.put(LIVE_MANIFEST_KEY, JSON.stringify(next));
     const after = await call('/patents', { headers: { 'if-none-match': etag! } });
     expect(after.status).toBe(200);
@@ -383,7 +466,9 @@ describe('/fragments artifacts', () => {
 
   it('serves a sub-page fragment', async () => {
     await env.ARTIFACTS.put('fragments/patents/1.0.0-p/c1/page/us-123.html', '<div>detail</div>');
-    expect(await (await call('/fragments/patents/1.0.0-p/c1/page/us-123.html')).text()).toBe('<div>detail</div>');
+    expect(await (await call('/fragments/patents/1.0.0-p/c1/page/us-123.html')).text()).toBe(
+      '<div>detail</div>',
+    );
   });
 
   it('404s a missing fragment without caching, and refuses other paths', async () => {
@@ -391,7 +476,13 @@ describe('/fragments artifacts', () => {
     expect(miss.status).toBe(404);
     expect(miss.headers.get('cache-control')).toBe('no-store');
     expect((await call('/fragments/patents/1.0.0-p/c1/other.html')).status).toBe(404);
-    for (const path of ['page/Upper.html', 'page/a/b.html', 'page/.html', 'summary/us-123.html', 'page/a--b.html']) {
+    for (const path of [
+      'page/Upper.html',
+      'page/a/b.html',
+      'page/.html',
+      'summary/us-123.html',
+      'page/a--b.html',
+    ]) {
       await env.ARTIFACTS.put(`fragments/patents/1.0.0-p/c1/${path}`, 'x');
       expect((await call(`/fragments/patents/1.0.0-p/c1/${path}`)).status).toBe(404);
     }
