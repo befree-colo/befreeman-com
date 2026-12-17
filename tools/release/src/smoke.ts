@@ -11,8 +11,12 @@ import type { SmokeCheck } from './release';
  */
 export function fragmentFailures(name: string, headers: Record<string, string>): string[] {
   if (!isRegisteredRemote(name)) return [];
-  const missing = headers['x-bf-fragment-missing'];
-  return missing ? [`${name}: page served without its fragment (${missing})`] : [];
+  // The header lists every empty slot as `name/view`; another remote's (such as the
+  // site-wide agent panel, before the agent is promoted) is not this remote's failure.
+  const missing = (headers['x-bf-fragment-missing'] ?? '')
+    .split(',')
+    .filter((key) => key.startsWith(`${name}/`));
+  return missing.length ? [`${name}: page served without its fragment (${missing.join(',')})`] : [];
 }
 
 export function playwrightSmoke(baseUrl: string, secret: string, timeoutMs = 20_000): SmokeCheck {

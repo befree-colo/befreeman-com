@@ -19,4 +19,14 @@ describe('smoke: remote fragments', () => {
     ]);
     expect(fragmentFailures('ui', { 'x-bf-fragment-missing': 'skills/page' })).toEqual([]);
   });
+
+  it("ignores another remote's missing fragment, such as the site-wide agent panel", () => {
+    expect(fragmentFailures('patents', { 'x-bf-fragment-missing': 'agent/panel' })).toEqual([]);
+    expect(fragmentFailures('patents', { 'x-bf-fragment-missing': 'agent/panel,patents/page' })).toEqual([
+      'patents: page served without its fragment (patents/page)',
+    ]);
+    expect(fragmentFailures('agent', { 'x-bf-fragment-missing': 'agent/page,agent/panel' })).toEqual([
+      'agent: page served without its fragment (agent/page,agent/panel)',
+    ]);
+  });
 });
