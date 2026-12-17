@@ -41,14 +41,16 @@ export function playwrightSmoke(baseUrl: string, secret: string, timeoutMs = 20_
           );
           if (preview !== 'applied')
             failures.push(`${name}: preview override not applied (${preview ?? 'no header'})`);
-          const slot = page.locator(`[data-slot="${name}"]`);
+          // The page view only: a remote with a site-wide slot (the agent's panel) has two.
+          const selector = `[data-slot="${name}"][data-view="page"]`;
+          const slot = page.locator(selector);
           await slot.waitFor({ timeout: timeoutMs });
           await page.waitForFunction(
-            (n) =>
+            (sel) =>
               ['mounted', 'failed'].includes(
-                document.querySelector(`[data-slot="${n}"]`)?.getAttribute('data-remote-state') ?? '',
+                document.querySelector(sel)?.getAttribute('data-remote-state') ?? '',
               ),
-            name,
+            selector,
             { timeout: timeoutMs },
           );
           const state = await slot.getAttribute('data-remote-state');
