@@ -18,11 +18,14 @@ test.describe('shell layout', () => {
       await expect(nav.getByRole('link', { name: label })).toBeVisible();
     await expect(page.locator('[data-brand]')).toHaveText(bundle.profile.name);
     await expect(page.locator('#contact')).toContainText('Let’s build something.');
-    expect(
-      await page.evaluate(() =>
-        ['bf-button', 'bf-dialog', 'bf-theme-toggle'].every((t) => !!customElements.get(t)),
-      ),
-    ).toBe(true);
+    // The shell is ready before the shared ui library finishes loading (it gates only the remotes): wait for it.
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          ['bf-button', 'bf-dialog', 'bf-theme-toggle'].every((t) => !!customElements.get(t)),
+        ),
+      )
+      .toBe(true);
     expect(consoleErrors).toEqual([]);
   });
 

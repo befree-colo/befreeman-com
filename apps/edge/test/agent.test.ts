@@ -247,6 +247,14 @@ describe('status and config', () => {
     ).toMatchObject({ state: 'off' });
   });
 
+  it('is off while Turnstile is not configured, since no visitor could pass the human check', async () => {
+    for (const missing of [{ TURNSTILE_SITE_KEY: '' }, { TURNSTILE_SECRET: undefined }]) {
+      expect(await (await call('/api/agent/status', {}, testEnv(missing))).json()).toMatchObject({
+        state: 'off',
+      });
+    }
+  });
+
   it('is resting until the next UTC midnight when the day can not afford another question', async () => {
     await env.MANIFESTS.put(AGENT_CONFIG_KEY, JSON.stringify({ enabled: true, dailyBudgetUsd: 0 }));
     expect(await (await call('/api/agent/status')).json()).toMatchObject({

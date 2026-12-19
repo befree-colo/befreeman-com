@@ -180,6 +180,9 @@ async function agentState(env: Env, config: AgentConfig): Promise<State> {
   // The same bindings `chat` needs, so the status never offers a question that would be answered `off`.
   if (!config.enabled || !env.AGENT_BUDGET || !env.AGENT_SESSION || !env.AGENT_SESSION_SECRET)
     return { state: 'off' };
+  // Without both halves of Turnstile no visitor can pass the human check: say the agent is off rather
+  // than let every question end in "the check didn't pass".
+  if (!env.TURNSTILE_SITE_KEY || !env.TURNSTILE_SECRET) return { state: 'off' };
   const corpus = await liveCorpus(env);
   if (!corpus) return { state: 'off' };
   const spent = (await budgetFor(env)?.spent()) ?? 0;

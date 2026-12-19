@@ -155,6 +155,10 @@ An operator SHALL be able to switch the agent off without a deploy. While it is 
 - **WHEN** an operator switches the agent off and a visitor opens the panel
 - **THEN** the panel says the agent is unavailable and shows the contact path
 
+#### Scenario: Human check not configured
+- **WHEN** the environment has no Turnstile site key or secret and a visitor opens the panel
+- **THEN** the panel says the agent is unavailable, as if it were switched off, instead of failing the visitor's human check
+
 ### Requirement: Failures stay inside the panel
 When the model provider fails or times out, the panel SHALL show an error with a way to try again, and the rest of the page SHALL be unaffected. A failure to load the agent remote SHALL NOT affect any other part of the page.
 

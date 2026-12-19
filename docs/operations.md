@@ -350,7 +350,7 @@ Run these from `apps/edge`. Staging first, then production with the same command
    pnpm exec wrangler secret list --env staging             # ANTHROPIC_API_KEY, TURNSTILE_SECRET, AGENT_SESSION_SECRET, AGENT_EVAL_SECRET, PREVIEW_SECRET
    ```
 
-   `"state":"off"` means a secret is missing, the content isn't published, or the agent is switched off (next section).
+   `"state":"off"` means a secret or the Turnstile site key is missing, the content isn't published, or the agent is switched off (next section).
 
 The rate limits (6 questions a minute and 3 new sessions a minute per IP) are `ratelimits` in `wrangler.jsonc`. The per-question limits (500 characters, 10 turns of history, 20 questions a session, 2,000 output tokens) are `LIMITS` in `apps/edge/src/agent/handler.ts`.
 
